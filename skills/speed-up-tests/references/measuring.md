@@ -33,6 +33,7 @@ Start from the issues CI files for flakes and failures on `main`, and what other
 
 ## Comparing before and after
 
+- **Judge a change by its task's time in CI, not the file's time locally.** A lower longest file is not less work: a split that fell from 18.1 s to 8.3 s locally took its CI task from 63.5 s to 78.9 s, and another cut its target's cases while the task moved from 47.8 s to 46.8 s, as the cases it left alone slowed. Report the task beside the file.
 - **The same command, field and conditions on both sides.** A split compares per-file totals. A wait compares test time without the shared setup. Don't mix them.
 - **Take a test file apart.** A small warm file's time splits into fixed process cost, harness start and its tests, and a rebuild of a bundle can add as much again. Locally, waits for a shared test slot can be most of a run. Measure the part you change.
 - **Time the wait itself when the total is noisy:** when setup dominates a run, the waits can fall clearly while the total barely moves. A saving under a second a case is smaller than a whole file's swing on a loaded machine: read it from the case's own times in the job's records, or run the cases alone, interleaved.
