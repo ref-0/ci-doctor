@@ -61,6 +61,8 @@ Part of the [`optimize-graphs`](../SKILL.md) skill. Each fix is a change to the 
 
 - Start setup that doesn't depend on the blocker in parallel with it, or depend on the step that makes what's needed instead of the whole job.
 - Shorten the critical path before buying cores, as [guide section 7](https://ci-doctor.ref0.dev/guide/docs/pages/07-shards-runners-and-billing.md#shorten-the-critical-path-before-buying-cores) says. Queued time is runners, not the graph.
+- **Start order isn't a dependency.** Where one task must finish before another, such as a build one seeds and the other reads under a lock, give the second a real dependency edge. A launch order or priority holds only while earlier tasks take time: when they replay from a cache in milliseconds, both start together and one waits on the lock inside a worker slot. Check it with every earlier task cached.
+- **A lock's wait belongs outside the slots.** Tasks that share a lock go in one job when jobs are split, with a dependency in place of the wait, and the lock is released when the protected phase ends, not when the process exits.
 - A change to `needs:` changes what CI runs: inside the ci-doctor plan, it needs the user's yes.
 
 ## Adopt the checks
