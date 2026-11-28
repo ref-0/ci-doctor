@@ -25,6 +25,8 @@ Random values rarely land where code goes wrong, so generate them there.
 - **Plant each bound:** lengths and counts at, just under and just past each limit, where a carry or an off-by-one lives.
 - **Split chunks everywhere.** For code that reads in chunks, try every cut, or arbitrary partitions, not one random cut: where the chunks break must change nothing.
 - **Draw related values together.** A path drawn apart from its pattern seldom matches it; draw half of them from the pattern.
+- **A size setting can cap a generator below its bound.** A run sized at 50 held a 4,096-byte generator to 50 bytes, so nothing past 50 was ever drawn. After mixing small, full-range and edge draws, 57 of 200 passed 50 bytes and 22 landed on the limit or one under it.
+- **A larger run is not the small run plus more.** Where a library sizes each draw by its position in the run, the first 50 of 200 draws are smaller inputs than a run of 50. To widen a deeper tier and keep the pull request's cases in it, run more seeds of the same count.
 - **Count what a generator draws before a break run.** Make a scratch property that fails at its last case and prints how many draws hit each edge that matters. Reshape the generator until they do.
 
 ## A maintained break per property

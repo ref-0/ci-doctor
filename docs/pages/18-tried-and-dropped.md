@@ -57,6 +57,10 @@ See what we tried and dropped, the evidence that ruled each out, and what would 
 | Undated | Low-priced external sandboxes as runners | Measured and rejected | About a third slower on average, and flaky | Don't trade every-PR wait for cents | — |
 | By week 2 | Long-lived test boxes | Rejected | Idle time billed up to a 30-minute timeout | Lifecycle economics matter | — |
 | — | A separate "fast" local command | Rejected on principle | — | Make the default command fast | — |
+| After week 6 | Splitting one slow test file into four isolated ones, in a second repo | Shipped then removed | 18.1 s to 8.3 s locally, but its CI task rose from 63.5 s to 78.9 s | Each new file repeats its imports and first-test warm-up; judge a split by the task in CI | One file again, with the setup cuts kept: 60.4 s |
+| After week 6 | Running the twelve slowest files alone and first, in a second repo | Modelled | A cold run's model moved from 425 s to 422 s, and each new task's start-up cost test-seconds | A run bound by total CPU isn't shortened by splitting | Retry when one file, not total work, ends the run |
+| After week 6 | A gate that skips a cache restore when nothing changed, in a second repo | Shipped then removed | Skipped none of 12 runs; about 2 s a run against a 1 to 5 s restore | Count how often a gate fires before keeping it | Restore every run |
+| After week 6 | Excluding files from a task's cache inputs to stop misses, in a second repo | Rejected before merge | A scanner test read those files by content; an exclusion would replay a stale pass | Remove the unneeded read, don't hide the input | A guarded import, so the task never reads them |
 | — | A test mode in production code | Rejected on principle | — | One code path; a period differs by setting | — |
 | — | Making a fake slow to mimic a real rate limit | Rejected on principle | — | Prove behaviour at the limit instead | — |
 | — | Widening a production API to remove a test's last wait | Rejected on principle | — | The API is the product | — |
