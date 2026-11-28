@@ -14,6 +14,16 @@ Agents wait on local checks far more often than on CI, so local feedback got the
   - While working: run one test file by path (`vp test run <file> -t '<name>'`) and format and lint just the changed files.
   - Before pushing: run `check`, `build` and `test:cached`.
   - The commands are spelled out in `AGENTS.md`, so agents don't invent broader ones.
+- **Between edits, rerun what the last run recorded as changed.** Vitest 5.1's `--since-last-run` (in Vite+ 1.8) records each test file's module imports on every run, in the checkout's `node_modules`, and next time runs a file again when a recorded import is missing or newer, when it has no record, or when it failed. `--last-failed` reruns only the tests that failed. Both are for the loop of edit and rerun in one checkout, and neither replaces the set before a push.
+  - **Scope `forceRerunTriggers` first.** The default, `**/package.json` and `**/{vitest,vite}.config.*`, reruns every test when any related file matches. In one package of ours a test imported a `vite.config.ts` from a temporary repo it then deleted, so every run ran the whole suite. With the triggers set to the package's own manifest and config, the first run ran all 20 files and the next two ran the 2 the edit reached:
+
+    ```ts
+    forceRerunTriggers: [`${import.meta.dirname}/package.json`, `${import.meta.dirname}/{vite,vitest}.config.*`],
+    ```
+  - **It follows imports only.** A fixture, a built bundle or a Worker's output a test reads from disk isn't recorded, so an edit there reruns nothing. Those are the edges `test:cached` names.
+  - **It ignores path filters and `--changed`'s ref.** `--changed <ref> --since-last-run` behaves as `--since-last-run` alone.
+  - **A fresh worktree's first run runs everything,** since the records live in that checkout. Seeding them from another checkout works (copy the records, restamp them, touch the files that differ) and wasn't worth the machinery.
+  - **Not in CI.** A fresh checkout has no records, and restoring them from a cache would be unsound: a checkout's mtimes aren't edit times ([section 18](18-tried-and-dropped.md)).
 - **`test:cached` picks tests near the diff.** It takes committed and uncommitted changes since the merge base: changed tests, name matches and direct importers, plus explicit config, bundle and disk-read edges. Locally, selection takes 0.8–1.8 s, against 8.6–13.5 s for Vitest's own changed-file mode. Cached passes replay from the local and remote task cache. `--all` and folder paths stay available. We rejected a separate "fast" command; the default command is the fast one. [`scripts/local/`](../../scripts/local/) has the selection. The local cached-test driver isn't ported; write it to the contract in [`scripts/local/README.md`, section 3](../../scripts/local/README.md#3-testcached-the-near-tests-as-cached-groups) (group before filtering, bounded by the slot cap, fall back to everything, validate paths, serialize the summary folder, account for every file, fail on interrupted or not-run), summarized below.
 - **Everything replays across worktrees.**
   - Builds, lint and test passes come from the task cache, local first, then remote.
