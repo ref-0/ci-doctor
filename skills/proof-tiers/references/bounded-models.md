@@ -20,6 +20,17 @@ Part of the [`proof-tiers`](../SKILL.md) skill. A model check is only worth what
 7. **Record its scope:** the bound, the assumptions, what it leaves out, and the commit it was last checked against.
 8. **Prove the wiring.** A standalone model doesn't read the code, so a scratch edit to the code can't fail it: mutate the model action that stands for the code instead, and assert the named rule fails. Where the check is linked to the source, importing or running it, make a scratch break in the code: the check must fail on the expected rule. Then remove it.
 
+## Make a slow model faster without checking less
+
+A model that outgrew its tier is first made cheaper, then moved. The figures are from a second source repo's TLA+ models, in November 2026.
+
+- **Speed up evaluation, and show the state counts didn't move.** Hoisting guards and splitting a wide action took nine deep worlds from 575 s to 210 s with the same distinct and generated state counts: identical counts are the proof that nothing was dropped.
+- **Merge only what nothing can observe.** Reset a field once no rule or later step reads it, and treat arrivals no rule tells apart as one. Audit every reader first, and compare every rule's verdict in every world and every break before and after. One reduction was dropped when a later failure turned out to read the field it had merged.
+- **Constrain a break's search, never the design's.** A break needs one counterexample, so its run may be narrowed to the path that reaches it: one fell from 445,455 states to 373 and still failed on its rule. The unbroken design, its reachability checks and its liveness rules run unconstrained.
+- **Say what a reduction gives up.** Splitting one world into independent ones is not exact: the combinations across them are no longer checked. Name them in the model's scope, and keep the whole world in the deep tier.
+- **Check that each state a rule guards is reached.** Fold reachability checks for one world into its one search, and add a control that lists an unreachable state with a reachable one, in both orders, and must report it either way, so a check that reads only the first or the last is caught.
+- **Pin the work with the deadline.** Assert the count of states explored, and derive the timeout from it and a measured rate. A model that shrinks by accident then fails on its count, and doesn't pass sooner.
+
 ## When covered code changed, or the check fails
 
 Give each check one outcome: **in sync**, **updated**, **bug** (the model describes the code and the code breaks a rule) or **blocked** (say exactly why). It can be updated and a bug.

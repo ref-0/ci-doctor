@@ -9,7 +9,7 @@ Reference implementation from a production monorepo; adapt to your repo.
 
 Part of the [`speed-up-tests`](../SKILL.md) skill. Read it once you've named what a slow file waits for. Each kind gives the fix that worked and the rule that kept the test's proof. The examples are from campaigns on a server tested in a local copy of its runtime; durations in them are illustrative. If your stack runs on Cloudflare Workers, [Workers](workers.md) has what's specific to it. Your repo's `.agents/repo/speed-up-tests.md` names its own settings and holds.
 
-The kinds and their fixes give the fix that worked for each: a production period or retry the test inherits; a sleep that arranges a race; a poll; a pace or floor in production code; a rate limit; a slow fake; a wall-clock window; a fake clock; a long file; an expensive prerequisite; a fixture builder's own CPU; deep setup built one step at a time; a proof that waits for a terminal to go still; and real work, which stays or moves to a later tier.
+The kinds and their fixes give the fix that worked for each: a production period or retry the test inherits; a sleep that arranges a race; a poll; a pace or floor in production code; a rate limit; a slow fake; a wall-clock window; a speed limit the test asserts; a fake clock; a long file; an expensive prerequisite; a fixture builder's own CPU; deep setup built one step at a time; a proof that waits for a terminal to go still; and real work, which stays or moves to a later tier. Two kinds have pages of their own: [a test that bounds memory](memory.md), and files whose time is import and collection, in [sharing the module graph](shared-modules.md).
 
 ## A production period or retry the test inherits
 
@@ -76,6 +76,15 @@ The code delays work on purpose: a fixed sleep beside each read, so a walk stays
 
 A rate limiter's minute, or a counter keyed by time, made a test wait for a fresh window. Count with a stand-in that has no window, and keep one test on the real binding.
 
+## A speed limit the test asserts
+
+A test that proves code isn't quadratic by a limit in seconds fails on a slow runner and passes a regression on a fast one. Time two sizes and bound their ratio instead.
+
+- **Pick sizes the broken code still finishes at.** Inputs so large that the quadratic version ran past the test's timeout gave a timeout, not a failed bound. At 8 KiB against 512 KiB, correct code read 12 to 58 across local and CI runs and a planted quadratic rescan read 1,300 to 1,700, under a bound of 300.
+- **Alternate the sizes and keep each size's faster reading,** so one stall on the machine doesn't land on one side.
+- **Set the bound from both measurements,** the correct code's worst in CI and the planted regression's best, and keep the planted regression as the mutation.
+- **Or count instead of timing:** store calls and bytes held at N and 4N, against the cost the code should have.
+
 ## A fake clock
 
 - Fake only the clock APIs the waited code uses. Faking `setImmediate` as well stopped React's scheduler and another runtime's ([Effect](effect.md#a-fake-clock), if your stack uses it).
@@ -86,7 +95,7 @@ A rate limiter's minute, or a counter keyed by time, made a test wait for a fres
 
 ## A long file
 
-A shard can't end before its longest file. Split one past the shard cap ci.md names (about 90 s in the source repo) by what its tests are about, into files named for the source they test, without changing a test body, as the check [keep slow test files out of the shards](https://github.com/ref-0/ci-doctor/blob/v0.4.0/skills/ci-doctor/references/checks/ci-keep-slow-files-out-of-the-shards.md) says. Stop where the next file would cost another harness start for a few seconds of tests. How the shards place the new files, and estimate them until they have times, is [`ci-runners`](https://github.com/ref-0/ci-doctor/blob/v0.4.0/skills/ci-runners/references/shards.md)'.
+A shard can't end before its longest file. Split one past the shard cap ci.md names (about 90 s in the source repo) by what its tests are about, into files named for the source they test, without changing a test body, as the check [keep slow test files out of the shards](https://github.com/ref-0/ci-doctor/blob/v0.4.0/skills/ci-doctor/references/checks/ci-keep-slow-files-out-of-the-shards.md) says. Stop where the next file would cost another harness start for a few seconds of tests. A split shortens the longest file, not the work: where a run is bound by its total CPU and not its longest file, it buys nothing, and each new file pays its imports and first-test warm-up again. One split fell locally and rose in CI, and was put back ([judge it in CI](shared-modules.md#judge-it-in-ci)). How the shards place the new files, and estimate them until they have times, is [`ci-runners`](https://github.com/ref-0/ci-doctor/blob/v0.4.0/skills/ci-runners/references/shards.md)'.
 
 After a split, replay representative production edits through both the local and the CI selector. A new file that imports only shared helpers may have no production edge to select it: add the explicit coverage mapping and a regression test that the relevant source edit selects it, keeping any intended difference between local and CI reach. Then update proof references and timing estimates. A green direct run doesn't prove later automatic selection.
 
@@ -143,6 +152,7 @@ With the same sessions, checks and end state, the proof step shrank by about a t
 
 Many checks with full outputs, a large graph, a tree of tens of thousands of files: smaller would no longer prove the bound. Leave these, or move them to a later tier with the paths they cover ([guide section 5](https://ci-doctor.ref0.dev/guide/docs/pages/05-tiers-what-runs-where.md)), keeping them honest as [`proof-tiers`](https://github.com/ref-0/ci-doctor/blob/v0.4.0/skills/proof-tiers/SKILL.md) says.
 
+- **A case that is real CPU at its size may need a longer timeout.** Show it first: its time alone and beside its neighbours, and what share is the product's own work. One case took 2.1 to 2.3 s alone and 5.7 s in a batch, about 85% of it product CPU; it got a 15 s timeout, and its fixture stayed the size that crosses the bound. That is not raising a timeout alone: the measurement is the reason, and it goes in the test's comment.
 - **Moving a proof to a slower tier must keep it honest:** its breaks still run, as [`proof-tiers`](https://github.com/ref-0/ci-doctor/blob/v0.4.0/skills/proof-tiers/SKILL.md) says for models and property tests.
 
 ## What not to build

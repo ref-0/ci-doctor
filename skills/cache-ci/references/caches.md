@@ -50,6 +50,8 @@ Cache a pinned toolchain by its pin file and the action that installs it. **Take
 
 ## Not worth caching
 
+**A gate that skips a restore must be shown to skip.** A dry run that decided whether to restore npm's cache skipped nothing in 12 runs, since the key it checked moved with almost every pull request, and cost about 2 s a run against a restore of 1 to 5 s. It was deleted. Count how often a gate fires before keeping it.
+
 Measure before adding a layer. Sub-second generation, a large tarball restore that costs as much as it saves, and an extra layer whose total daily saving is trivial next to its upkeep were each dropped in the source repo ([guide section 6](https://ci-doctor.ref0.dev/guide/docs/pages/06-reuse-work-by-its-real-inputs.md#not-worth-caching)).
 
 ## Task results

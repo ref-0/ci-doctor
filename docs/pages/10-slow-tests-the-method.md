@@ -53,6 +53,8 @@ A wait can hide behind another: a server retry *and* an SDK's own retry loop bot
 - **Repeat the whole file with no retry,** since a fix can break neighbours. One fix passed its target 50/50 while neighbouring cases failed; after fixing those it ran 2,400 executions clean.
 - **A shortened shared setting reaches tests your run didn't select.** Find and run every reader.
 - **A shorter period changes what's due.** When you lower a retry or wake period, look at helpers that run all due work: they may now run unrelated jobs too. If the test concerns one job while another must stay pending, drive exactly the selected jobs. Turn off automatic scheduling before releasing a hold when that order is part of the fixture. Recheck both the explicit-job and the automatic-wake proofs, and don't restore a delay to hide an ordering error.
+- **A speed limit becomes a ratio.** A test that bounds a cost in seconds times two sizes instead and bounds their ratio, at sizes the broken code still finishes: correct code read 12 to 58, a planted quadratic 1,300 to 1,700, under a bound of 300.
+- **A memory bound has to see its peak.** Sample where the phase can't be skipped, not on a timer, which missed a 16 MB phase in two runs of three; take the floor as the lowest reading before each sample; and force a collection only near the ceiling, which took one CI task from 27.7 s to 9.9 s. The skill's [memory page](../../skills/speed-up-tests/references/memory.md) has the rest.
 - **Faster tests expose real bugs.** Shorter timing revealed a missing alarm, a lock released before waiters were notified, and fixture races. Fix the bug; don't slow the test back down.
 
 ## Measure honestly
@@ -65,6 +67,7 @@ The [`prove-it`](../../skills/prove-it/SKILL.md) skill carries these rules for a
 - **Interleave** before/after/before/after on a loaded machine, and state the load.
 - **Like hours on the same files:** full-run totals swung ~50% between morning and afternoon on the same day. Compare a file with its own history.
 - **Judge a file against its shard:** shards in one run differed as wholes by 1.35–1.62×.
+- **Judge by the task in CI, not the file locally.** A file split into four fell from 18.1 s to 8.3 s locally and took its CI task from 63.5 s to 78.9 s, from imports and warm-up each file repeated. It was put back together.
 - **A static estimate is a guess.** A code read once estimated a poll at many times what it measured. A ceiling, a cancelled hold or a step count costs no time.
 - **Label models and replays as such,** and check them against real runs.
 - **Report the honest outcome.** One campaign cut the total test-seconds of files past 10 s by about a quarter, but its briefs reached only 48 of 119 wrong-reason files. The report said so, and the rest was queued.

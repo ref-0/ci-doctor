@@ -27,7 +27,7 @@ For each file, name the wait before you change anything: what it waits for, how 
 
 Give each file a verdict: slow for a wrong reason (which), real work, or unknown with what to measure. Look across the verdicts for shared causes before fixing any one file, and check the biggest claims against the code yourself.
 
-Once you've named the wait, read [the kinds and their fixes](references/fixes.md) for the fix that kept the proof. A wait may sit behind another: trace every layer before you pick one.
+Once you've named the wait, read [the kinds and their fixes](references/fixes.md) for the fix that kept the proof. A wait may sit behind another: trace every layer before you pick one. A test that bounds memory has [its own page](references/memory.md), and so do files whose time is import and collection, in [sharing the module graph](references/shared-modules.md).
 
 ## 3. Keep what each test proves
 
@@ -63,11 +63,4 @@ The method holds on any stack. Where your stack matches, these say what was spec
 
 ## Not here
 
-- A test that fails sometimes, or passes only on a retry: [`fix-flaky-test`](https://github.com/ref-0/ci-doctor/blob/v0.4.0/skills/fix-flaky-test/SKILL.md). A flake is a wrong answer, not a slow one.
-- Shards, planned and run by measured time: [`ci-runners`](https://github.com/ref-0/ci-doctor/blob/v0.4.0/skills/ci-runners/references/shards.md). Tiers: [`ci-workflows`](https://github.com/ref-0/ci-doctor/blob/v0.4.0/skills/ci-workflows/SKILL.md); caches, [`cache-ci`](https://github.com/ref-0/ci-doctor/blob/v0.4.0/skills/cache-ci/SKILL.md); selection, [`optimize-graphs`](https://github.com/ref-0/ci-doctor/blob/v0.4.0/skills/optimize-graphs/references/selection.md); runner size, queues and cost, [`ci-runners`](https://github.com/ref-0/ci-doctor/blob/v0.4.0/skills/ci-runners/SKILL.md). How far an edit reaches through the workspace: `optimize-graphs`.
-- Whether a test is worth keeping at all: [`test-audit`](https://github.com/ref-0/ci-doctor/blob/v0.4.0/skills/test-audit/SKILL.md); its authoring gate applies to any test you add.
-- Taking a PR through CI: [`ci-merge-workflow`](https://github.com/ref-0/ci-doctor/blob/v0.4.0/skills/ci-merge-workflow/SKILL.md); [`review-gate`](https://github.com/ref-0/ci-doctor/blob/v0.4.0/skills/review-gate/SKILL.md) for its tests reviewer.
-
-## Outside this skill
-
-Every link that leaves this folder is a full link, so it reads the same with this skill installed alone: the guide at [ci-doctor.ref0.dev/guide/](https://ci-doctor.ref0.dev/guide/), and the hub, the other skills and the tools in [the ci-doctor repo](https://github.com/ref-0/ci-doctor) at the tag `v<version>`, the release this skill names in `metadata.version`.
+When the test is flaky rather than slow, the question is shards, tiers, caches or selection, a test's worth or a PR's CI result, or you follow a link out of this folder, read [not here](references/not-here.md).
