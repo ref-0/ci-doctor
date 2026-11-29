@@ -12,7 +12,13 @@ import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { after, describe, it } from 'node:test';
 
-import { checkedBy, isRelease, missingChecks, type ReleaseConfig, shippedPaths } from './release-checked.ts';
+import {
+  checkedBy,
+  isRelease,
+  missingChecks,
+  type ReleaseConfig,
+  shippedPaths,
+} from './release-checked.ts';
 
 const shape: ReleaseConfig = {
   released: ['packages/cli', 'packages/sdk'],
@@ -24,14 +30,24 @@ const shape: ReleaseConfig = {
 };
 
 // The runner's own git config can't change what git does here.
-const gitEnv = { ...process.env, GIT_CONFIG_NOSYSTEM: '1', GIT_CONFIG_GLOBAL: '/dev/null', GIT_AUTHOR_NAME: 'a', GIT_AUTHOR_EMAIL: 'a@example.com', GIT_COMMITTER_NAME: 'a', GIT_COMMITTER_EMAIL: 'a@example.com' };
+const gitEnv = {
+  ...process.env,
+  GIT_CONFIG_NOSYSTEM: '1',
+  GIT_CONFIG_GLOBAL: '/dev/null',
+  GIT_AUTHOR_NAME: 'a',
+  GIT_AUTHOR_EMAIL: 'a@example.com',
+  GIT_COMMITTER_NAME: 'a',
+  GIT_COMMITTER_EMAIL: 'a@example.com',
+};
 
 const root = mkdtempSync(join(tmpdir(), 'release-checked-'));
 after(() => rmSync(root, { recursive: true, force: true }));
 
-const git = (...args: ReadonlyArray<string>) => execFileSync('git', args, { cwd: root, env: gitEnv, encoding: 'utf8' }).trim();
+const git = (...args: ReadonlyArray<string>) =>
+  execFileSync('git', args, { cwd: root, env: gitEnv, encoding: 'utf8' }).trim();
 
-const manifest = (name: string, version: string, dependencies: Record<string, string> = {}) => `${JSON.stringify({ name, version, dependencies }, null, 2)}\n`;
+const manifest = (name: string, version: string, dependencies: Record<string, string> = {}) =>
+  `${JSON.stringify({ name, version, dependencies }, null, 2)}\n`;
 
 const commit = (subject: string, files: Readonly<Record<string, string>>) => {
   for (const [path, text] of Object.entries(files)) {
@@ -46,7 +62,10 @@ const commit = (subject: string, files: Readonly<Record<string, string>>) => {
 };
 
 const withVersion = (version: string) => ({
-  'packages/cli/package.json': manifest('cli', version, { sdk: 'workspace:*', shared: 'workspace:*' }),
+  'packages/cli/package.json': manifest('cli', version, {
+    sdk: 'workspace:*',
+    shared: 'workspace:*',
+  }),
   'packages/sdk/package.json': manifest('sdk', version),
 });
 
@@ -70,7 +89,14 @@ describe('missingChecks', () => {
 
 describe('checkedBy', () => {
   it('reaches workspace packages through workspace: dependencies, and leaves out what no tarball holds', () => {
-    assert.deepEqual(shippedPaths(root, 'HEAD', shape), ['packages/cli', 'packages/sdk', 'packages/shared', 'pnpm-workspace.yaml', 'pnpm-lock.yaml', ':(exclude,glob)**/*.test.ts']);
+    assert.deepEqual(shippedPaths(root, 'HEAD', shape), [
+      'packages/cli',
+      'packages/sdk',
+      'packages/shared',
+      'pnpm-workspace.yaml',
+      'pnpm-lock.yaml',
+      ':(exclude,glob)**/*.test.ts',
+    ]);
   });
 
   it('publishes only what a passing sweep checked, whatever merged beside it', () => {
@@ -78,13 +104,13 @@ describe('checkedBy', () => {
     commit('Server: a route', { 'apps/server/src/b.ts': 'b' });
     commit('CLI: a test', { 'packages/cli/src/a.test.ts': 't' });
     commit('Other: unreached', { 'packages/other/src/x.ts': 'x' });
-    const first = commit('Release: 0.2.0', withVersion('0.2.0'));
+    const first = commit('chore: release 0.2.0', withVersion('0.2.0'));
 
     assert.equal(isRelease(root, first, shape.released), true);
     assert.equal(checkedBy(root, first, [checked], shape), checked);
 
     const unchecked = commit('Shared: a helper', { 'packages/shared/src/c.ts': 'c' });
-    const second = commit('Release: 0.3.0', withVersion('0.3.0'));
+    const second = commit('chore: release 0.3.0', withVersion('0.3.0'));
 
     assert.equal(checkedBy(root, second, [checked], shape), undefined);
     assert.equal(checkedBy(root, unchecked, [checked], shape), undefined);
@@ -100,11 +126,20 @@ describe('checkedBy', () => {
   });
 
   it('refuses a version raised beside other changes, or to a version no release raises it to', () => {
-    const beside = commit('CLI: 0.4.0 and a fix', { ...withVersion('0.4.0'), 'packages/cli/src/g.ts': 'g' });
-    assert.throws(() => isRelease(root, beside, shape.released), /raises the version, and changes packages\/cli\/src\/g\.ts beside the versions/);
+    const beside = commit('CLI: 0.4.0 and a fix', {
+      ...withVersion('0.4.0'),
+      'packages/cli/src/g.ts': 'g',
+    });
+    assert.throws(
+      () => isRelease(root, beside, shape.released),
+      /raises the version, and changes packages\/cli\/src\/g\.ts beside the versions/,
+    );
 
-    const skipped = commit('Release: 0.9.0', withVersion('0.9.0'));
-    assert.throws(() => isRelease(root, skipped, shape.released), /raises 0\.4\.0 to 0\.9\.0, where a release raises it to 0\.5\.0, or to 0\.4\.1 as a patch/);
+    const skipped = commit('chore: release 0.9.0', withVersion('0.9.0'));
+    assert.throws(
+      () => isRelease(root, skipped, shape.released),
+      /raises 0\.4\.0 to 0\.9\.0, where a release raises it to 0\.5\.0, or to 0\.4\.1 as a patch/,
+    );
 
     const plain = commit('CLI: a flag', { 'packages/cli/src/h.ts': 'h' });
     assert.equal(isRelease(root, plain, shape.released), false);

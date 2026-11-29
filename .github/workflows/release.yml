@@ -1,5 +1,5 @@
 # Publishes the scorer, @ref0/ci-doctor, from the release pull request's merge. A release is a pull request,
-# "Release: <version>", into `main`, that bumps the version in plugin.json to one no tag names yet:
+# `chore: release <version>`, into `main`, that bumps the version in plugin.json to one no tag names yet:
 #
 # - On that pull request, the plan checks the release's versions and CHANGELOG entry, then the build checks and
 #   the scorer's tests run, and the scorer is packed and dry-run published. They pass, then the user merges.
@@ -8,8 +8,8 @@
 #
 # Any other pull request into main, or merge to main, finds its version tagged already, and the plan skips the
 # rest. It has no paths filter: GitHub matches one against only the first 300 changed files, and a release can
-# change more. Nothing else runs here: the repo has no CI of its own, and contributors run `node scripts/check.ts`
-# before pushing.
+# change more. The only other workflow is title.yml, which checks a pull request's title; contributors run
+# `node scripts/check.ts` before pushing.
 #
 # A version npm has is never published again, so rerunning a half-done release, its failed jobs or all of them,
 # publishes or tags only what's left.
