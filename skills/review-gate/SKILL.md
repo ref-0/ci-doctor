@@ -1,8 +1,8 @@
 ---
 name: review-gate
-description: "Runs the review gate in CI, for a repo that adopted it: a draft PR reviewed before its one CI run, and the review record CI checks. Use when reviewing a PR before marking it ready, or when CI fails on a missing review record. Not for merging (ci-merge-workflow); a test's value (test-audit)."
+description: "Runs the review gate in CI, for a repo that adopted it: a draft PR reviewed before its one CI run, and the review record CI checks. Use when reviewing a PR before marking it ready, when CI fails on a missing review record, or when a PR changes tests. Not for merging (ci-merge-workflow); a test's value (test-audit)."
 metadata:
-  version: "0.4.0"
+  version: '0.4.0'
 ---
 
 <!--
@@ -14,7 +14,7 @@ Reference implementation from a production monorepo; adapt to your repo.
 
 # The review gate before the one CI run
 
-A PR is reviewed while it's a draft, so its one CI run tests reviewed code, and CI's result job fails a ready PR without a valid review record. This skill is that gate: what it requires, the tests reviewer, the record and the reviewed head. **Use it only if the repo adopted the gate,** with `.agents/repo/review.md` (template: [`repo-facts/review.md`](https://github.com/ref-0/ci-doctor/blob/v0.4.0/skills/agent-knowledge/templates/repo-facts/review.md)). Otherwise the repo's own review process applies, and nothing here does.
+A PR is reviewed while it's a draft, so its one CI run tests reviewed code, and CI's result job fails a ready PR without a valid review record. This skill is that gate: what it requires, the tests reviewer, the record and the reviewed head. **Use it only if the repo adopted the gate,** with `.agents/repo/review.md` (template: [`repo-facts/review.md`](https://github.com/ref-0/ci-doctor/blob/v0.4.0/skills/agent-knowledge/templates/repo-facts/review.md)). Otherwise the repo's own review process applies, and only [the tests reviewer](references/tests-reviewer.md#without-the-gate) can be used alone.
 
 Who reviews, with which reviewer types and in how many rounds is the repo's own choice, written in review.md and the checker's settings, and it wins on policy. [Guide section 15](https://ci-doctor.ref0.dev/guide/docs/pages/15-the-agent-workflow-around-ci.md#how-we-run-a-review) describes the review we ran: reviewers by what a change reaches, up to three rounds, and how each finding is checked. [`ci-merge-workflow`](https://github.com/ref-0/ci-doctor/blob/v0.4.0/skills/ci-merge-workflow/SKILL.md), if the repo adopted it, takes the PR from here to merged; otherwise the repo's own merge path does.
 

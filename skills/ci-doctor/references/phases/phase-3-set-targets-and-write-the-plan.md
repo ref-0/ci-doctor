@@ -14,6 +14,7 @@
    - which standing automations to propose, if any.
 
    Then the baseline and targets.
+
 2. **Stack map and technique table** from Phase 1.
 3. **Ordered changes,** as a table: a row for each change, with a column for each of these.
    - what it changes, by file;
@@ -44,6 +45,8 @@
    The runner platform is `ci-runners`' (and `blacksmith`'s, if chosen); a test whose value is in doubt goes to `test-audit` before it's cut or merged; a model check or property test, to `proof-tiers`.
 
    Treat our thresholds (5/3/2 minutes, p95 + 15%, 90 s files) as examples to tune, not targets to copy. Prefer existing job dependencies and artifacts. Start setup early with a polling wait only when an approved model shows it wins after idle runner cost and queueing.
+   **When the plan changes tests,** recommend two guards with it, each a question for the user: [the tests reviewer](../../../review-gate/references/tests-reviewer.md#without-the-gate) on every pull request that changes tests, which needs no review gate, and [the slow-test note](https://github.com/ref-0/ci-doctor/blob/v0.4.0/scripts/records/README.md#6-the-slow-test-note) once CI prints per-file records. Speed work is where a test loses what it proves, and where a fast file quietly gets slow again.
+
 4. **Slow-test inventory,** only once timings identify an expensive cohort and the user agrees to the reading work (and any model spend it needs). Until then, say which files you'd read and why. When you do it: every test file over the agreed cutoff (ours was 10 s), with a verdict and a `file:line` reading, from [`speed-up-tests`' read-only review](../../../speed-up-tests/references/campaign.md#reviewing-every-slow-file) (see below).
 5. **Setup the user must do,** for the approved items only, in order. For example: create a GitHub budget; approve a repo secret; on Blacksmith, if selected, install its GitHub app and run `blacksmith auth login`; for a self-hosted cache, `wrangler login` and choose the account. Give the exact commands, and say which steps you'll do once they're done.
 6. **Parallel work,** if any: which items go to which agent, how many at once, and which model does the reading.
@@ -57,19 +60,19 @@
 
 The plan lists, for each kind of action, whether the user authorizes it, and its limits:
 
-| Action | Record |
-|---|---|
-| Local edits | Which repo and paths |
-| Push a branch, open a draft PR | Which branches, and the PRs' targets |
-| Mark ready, which triggers normal CI | Which PRs, and who marks them |
-| Manual dispatch or rerun | The workflow, ref, inputs and a ceiling on runs |
-| Merge | Who merges, by which method, under which approvals |
-| Issues and comments | Which repo, and which automation may write them |
-| Settings, secrets and permissions | Each one, by name |
-| Schedules and standing automations | Each one, its kind and cadence |
-| Accounts and external services | Each one, and who signs in |
-| Skills | **Required:** `prove-it`, always, and every skill the changes' Skills column names. **Conditional:** each other skill Phase 4 may load, with its condition, such as `fix-flaky-test` when a ready run fails, `review-gate` and `ci-merge-workflow` where the repo adopted them, and `agent-knowledge` for `progress.md`. A missing one is the user's to install (Phase 0) |
-| Progress file | Where `progress.md` lives from now on, such as `.agents/ci-doctor/progress.md`, and whether it's committed |
+| Action                               | Record                                                                                                                                                                                                                                                                                                                                                                    |
+| ------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Local edits                          | Which repo and paths                                                                                                                                                                                                                                                                                                                                                      |
+| Push a branch, open a draft PR       | Which branches, and the PRs' targets                                                                                                                                                                                                                                                                                                                                      |
+| Mark ready, which triggers normal CI | Which PRs, and who marks them                                                                                                                                                                                                                                                                                                                                             |
+| Manual dispatch or rerun             | The workflow, ref, inputs and a ceiling on runs                                                                                                                                                                                                                                                                                                                           |
+| Merge                                | Who merges, by which method, under which approvals                                                                                                                                                                                                                                                                                                                        |
+| Issues and comments                  | Which repo, and which automation may write them                                                                                                                                                                                                                                                                                                                           |
+| Settings, secrets and permissions    | Each one, by name                                                                                                                                                                                                                                                                                                                                                         |
+| Schedules and standing automations   | Each one, its kind and cadence                                                                                                                                                                                                                                                                                                                                            |
+| Accounts and external services       | Each one, and who signs in                                                                                                                                                                                                                                                                                                                                                |
+| Skills                               | **Required:** `prove-it`, always, and every skill the changes' Skills column names. **Conditional:** each other skill Phase 4 may load, with its condition, such as `fix-flaky-test` when a ready run fails, `review-gate` and `ci-merge-workflow` where the repo adopted them, and `agent-knowledge` for `progress.md`. A missing one is the user's to install (Phase 0) |
+| Progress file                        | Where `progress.md` lives from now on, such as `.agents/ci-doctor/progress.md`, and whether it's committed                                                                                                                                                                                                                                                                |
 
 Some changes need their own explicit yes even inside an approved plan: a tier or coverage reduction, extra spend, and recurring or destructive automation. A campaign may implement approved items; it proposes any new coverage or tier change.
 

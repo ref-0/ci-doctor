@@ -6,17 +6,19 @@ Why logs and not artifacts, and why agents never run the bulk collection: [guide
 
 ## Files
 
-| File | What it does | Where it runs |
-| --- | --- | --- |
-| `test-record.ts` | Vitest reporter, for Vitest 4 or later. Prints `ci-record {json}` when a run ends: each file with its state and Vitest's module duration in ms (its own test time; collection is reported separately, and neither is the file command's wall time), failed tests, tests that passed only on retry (with retry count), errors outside tests, and each file's import time with its 5 slowest imports. Can also write a flakes file with error excerpts. | Every CI job that runs Vitest |
-| `ci-records.ts` | Collector. Reads the record lines back from job logs with `gh`, one log zip per attempt, 6 attempts at once. One invocation stops at `--calls` API calls (1,500 by default), counting its own, and keeps 1,000 of the hour's calls in reserve. Incremental with `--out`. A record whose job log it couldn't read is marked `complete: false` and read again on the next collection. A day past GitHub's 1,000-run listing cap is listed by the hour, and a listing still short of GitHub's count is reported. `--run <id>` prints one run's attempts, to check against its page. Exits 3 when it stops at the budget. | Maintainer's machine |
-| `ci-records.test.ts` | Tests for the log parsing and the zip reader. `node --test ci-records.test.ts` | Anywhere |
-| `ci-records.sh` | The nightly job. Looks back 21 days, writes `<records-dir>/<YYYY-Www>.jsonl.gz` atomically, drops a truncated last line, optionally commits. Runs the collector from `<remote>/<branch>` (configurable), not a working checkout's, and passes `--repo` when set. It shares one nightly budget across the days from the calls each invocation reports it made. | Systemd user timer |
-| `ci-records.service`, `ci-records.timer` | Systemd user units: 03:30 nightly, `Persistent=true`, `Nice=19`. | Maintainer's machine |
-| `ci-slow-files.ts` | Ranks files, from complete records only, by the median of their newest 5 passing runs (flagging fewer than 3 as thin), widest spread, failures and retry-passes, and large runs' fresh recorded test-seconds. A run is large when its plan selected everything, or by a shard-count heuristic it labels as such; replays aren't recorded, so neither is a whole-suite time. `--sha-file` keeps a sample to chosen commits. It prints each failure's first runs as JSON `[run, event, branch, when]` arrays. Its helpers for reading records, the median and the command line are shared with `ci-wait-hints.ts`. | By hand |
-| `ci-slow-files.test.ts` | Tests for the ranking, the large-run reasons, the median, the row order and reading a large records file. `node --test ci-slow-files.test.ts` | Anywhere |
-| `ci-wait-hints.ts` | Lists files past 10 s with counts of sleeps, timeouts, polls, retries, fake clocks and literal periods, in TSV batches by area for parallel review. | By hand, in a checkout |
-| `ci-wait-hints.test.ts` | Tests for the hint counts, the areas, the timing and the batches. `node --test ci-wait-hints.test.ts` | Anywhere |
+| File                                     | What it does                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                          | Where it runs                                      |
+| ---------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------- |
+| `test-record.ts`                         | Vitest reporter, for Vitest 4 or later. Prints `ci-record {json}` when a run ends: each file with its state and Vitest's module duration in ms (its own test time; collection is reported separately, and neither is the file command's wall time), failed tests, tests that passed only on retry (with retry count), errors outside tests, and each file's import time with its 5 slowest imports. Can also write a flakes file with error excerpts.                                                                                                                                                                 | Every CI job that runs Vitest                      |
+| `ci-records.ts`                          | Collector. Reads the record lines back from job logs with `gh`, one log zip per attempt, 6 attempts at once. One invocation stops at `--calls` API calls (1,500 by default), counting its own, and keeps 1,000 of the hour's calls in reserve. Incremental with `--out`. A record whose job log it couldn't read is marked `complete: false` and read again on the next collection. A day past GitHub's 1,000-run listing cap is listed by the hour, and a listing still short of GitHub's count is reported. `--run <id>` prints one run's attempts, to check against its page. Exits 3 when it stops at the budget. | Maintainer's machine                               |
+| `ci-records.test.ts`                     | Tests for the log parsing and the zip reader. `node --test ci-records.test.ts`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                        | Anywhere                                           |
+| `ci-records.sh`                          | The nightly job. Looks back 21 days, writes `<records-dir>/<YYYY-Www>.jsonl.gz` atomically, drops a truncated last line, optionally commits. Runs the collector from `<remote>/<branch>` (configurable), not a working checkout's, and passes `--repo` when set. It shares one nightly budget across the days from the calls each invocation reports it made.                                                                                                                                                                                                                                                         | Systemd user timer                                 |
+| `ci-records.service`, `ci-records.timer` | Systemd user units: 03:30 nightly, `Persistent=true`, `Nice=19`.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                      | Maintainer's machine                               |
+| `ci-slow-files.ts`                       | Ranks files, from complete records only, by the median of their newest 5 passing runs (flagging fewer than 3 as thin), widest spread, failures and retry-passes, and large runs' fresh recorded test-seconds. A run is large when its plan selected everything, or by a shard-count heuristic it labels as such; replays aren't recorded, so neither is a whole-suite time. `--sha-file` keeps a sample to chosen commits. It prints each failure's first runs as JSON `[run, event, branch, when]` arrays. Its helpers for reading records, the median and the command line are shared with `ci-wait-hints.ts`.      | By hand                                            |
+| `ci-slow-files.test.ts`                  | Tests for the ranking, the large-run reasons, the median, the row order and reading a large records file. `node --test ci-slow-files.test.ts`                                                                                                                                                                                                                                                                                                                                                                                                                                                                         | Anywhere                                           |
+| `slow-test-note.ts`                      | The note on a pull request's own run: each test file it added or changed, against the median of the base branch's newest 3 runs of that file. It flags a new file past 10 s and a changed file that grew by more than 5 s or half its median, whichever is larger. One `Slow tests` annotation a run, a notice or a warning, and a table in the job's summary. It never fails the job. `--save` keeps the base branch's times.                                                                                                                                                                                        | CI: the base branch's run, and each pull request's |
+| `slow-test-note.test.ts`                 | Tests for the reading, the baseline, the limits and what it prints. `node --test slow-test-note.test.ts`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                              | Anywhere                                           |
+| `ci-wait-hints.ts`                       | Lists files past 10 s with counts of sleeps, timeouts, polls, retries, fake clocks and literal periods, in TSV batches by area for parallel review.                                                                                                                                                                                                                                                                                                                                                                                                                                                                   | By hand, in a checkout                             |
+| `ci-wait-hints.test.ts`                  | Tests for the hint counts, the areas, the timing and the batches. `node --test ci-wait-hints.test.ts`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                 | Anywhere                                           |
 
 The per-job CI time spot-check (`ci-time.ts`) belongs to the `ci-workflows` skill: see [`skills/ci-workflows/scripts/`](../../skills/ci-workflows/scripts/). It reads a recent sample of runs, from each run's latest attempt only, and prints two clocks: "checks", from the first job's start to the last non-gate job's end, and "to gate", from the first job's start to the gate's end, where there is one. Neither counts queueing before the first job. It names the job that ended last, which isn't necessarily the limiter. Its cost is started minutes times each label's vCPUs (the `runners` setting in `.agents/repo/ci-time.json`), or billed vCPU-minutes with `--bill blacksmith`, which counts every attempt; a money total prints only when the `prices` setting (label pattern, price per started minute) prices every job. Its file timings are log matches of unknown freshness. Use it to look around, not as a baseline; the baseline and the archive come from complete collection, here and in guide section 13.
 
@@ -130,14 +132,62 @@ node scripts/records/ci-slow-files.ts records.jsonl --event pull_request --top 3
 node scripts/records/ci-wait-hints.ts records.jsonl --over 10 --out batches/
 ```
 
+### 6. The slow-test note
+
+The ranking finds a slow file days later. The note says so on the pull request that made it slow, while its author is still there. It needs the reporter (step 1) and nothing else: no archive and no collector.
+
+**On the base branch,** in a run that runs test files fresh, such as a sweep, keep each file's newest three times in the Actions cache. A cache is never overwritten, so each run saves under its own key and the prefix restores the newest:
+
+```yaml
+- uses: actions/cache/restore@<sha>
+  with:
+    path: ${{ runner.temp }}/test-times.json
+    key: test-times-${{ github.ref_name }}-${{ github.run_id }}
+    restore-keys: test-times-${{ github.ref_name }}-
+- name: Tests
+  shell: bash # for pipefail, so a failing test still fails the step
+  env:
+    CI_RECORD: '1'
+  run: pnpm exec vitest run | tee "$RUNNER_TEMP/tests.log"
+- name: Keep the test times
+  run: node scripts/records/slow-test-note.ts --save "$RUNNER_TEMP/test-times.json" --prev "$RUNNER_TEMP/test-times.json" "$RUNNER_TEMP/tests.log"
+- uses: actions/cache/save@<sha>
+  with:
+    path: ${{ runner.temp }}/test-times.json
+    key: test-times-${{ github.ref_name }}-${{ github.run_id }}
+```
+
+A file the run replayed from a task cache has no record, so it keeps the times it had; a file deleted from the checkout is dropped.
+
+**On a pull request,** after the tests, with the base branch fetched:
+
+```yaml
+- uses: actions/cache/restore@<sha>
+  with:
+    path: ${{ runner.temp }}/test-times.json
+    key: test-times-${{ github.base_ref }}-none
+    restore-keys: test-times-${{ github.base_ref }}-
+- name: Note slow test files
+  if: ${{ !cancelled() }}
+  continue-on-error: true
+  run: |
+    git diff --no-renames --name-status "origin/$GITHUB_BASE_REF...HEAD" > "$RUNNER_TEMP/changed.txt"
+    node scripts/records/slow-test-note.ts --note --changed "$RUNNER_TEMP/changed.txt" --baseline "$RUNNER_TEMP/test-times.json" "$RUNNER_TEMP/tests.log"
+```
+
+- **Shards:** on a pull request, each shard runs the note on its own log with `--only-ran`, so it notes the files it ran and leaves the rest to their shards. On the base branch, save once, from a job that has every shard's log: each shard keeps its log in the cache under the run's ID, and a last job restores them and runs `--save` on them all. Two shards saving one file would each drop the other's times.
+- **Like for like:** the two sides are compared as measured, so they need the same runner size and the same workers beside each file. A base time from a sweep on a larger runner flags nothing. The time is Vitest's own for the file's tests: import and collection aren't in it.
+- **Read it before merging:** the warning is on the run's page and in the checks' annotations. A flagged file is made faster, as [`speed-up-tests`](../../skills/speed-up-tests/SKILL.md) says, or the pull request says why its time is real work. The limits are the script's flags: tune them to your own noise.
+- **A file it couldn't compare is counted, not passed:** a changed file with no base time, or one that failed, shows as "not compared" in the annotation.
+
 ## Placeholders
 
-| Placeholder | Where | What to put |
-| --- | --- | --- |
-| `<org>/<repo>` | `ci-records.ts` `REPO`, or `repo` in `ci-records.sh` (which passes `--repo`) | The GitHub repository whose runs to read |
-| `<checkout-dir>` | `ci-records.sh` | A clone of that repo, with the `remote` and `branch` the script names |
-| `<records-dir>` | `ci-records.sh` | Where the weekly `.jsonl.gz` files go, ideally a private repo |
-| `<project>` | `ci-records.sh` | A short name for the cache folder |
-| `<ci-records-script>` | `ci-records.service` | The absolute path of `ci-records.sh` |
+| Placeholder           | Where                                                                        | What to put                                                           |
+| --------------------- | ---------------------------------------------------------------------------- | --------------------------------------------------------------------- |
+| `<org>/<repo>`        | `ci-records.ts` `REPO`, or `repo` in `ci-records.sh` (which passes `--repo`) | The GitHub repository whose runs to read                              |
+| `<checkout-dir>`      | `ci-records.sh`                                                              | A clone of that repo, with the `remote` and `branch` the script names |
+| `<records-dir>`       | `ci-records.sh`                                                              | Where the weekly `.jsonl.gz` files go, ideally a private repo         |
+| `<project>`           | `ci-records.sh`                                                              | A short name for the cache folder                                     |
+| `<ci-records-script>` | `ci-records.service`                                                         | The absolute path of `ci-records.sh`                                  |
 
-Also match `RECORDED_JOBS`, `PLAN_JOB` and `WORKFLOW` in `ci-records.ts` to your job names, and keep `RECORD_PREFIX` the same in `test-record.ts` and `ci-records.ts`.
+Also match `RECORDED_JOBS`, `PLAN_JOB` and `WORKFLOW` in `ci-records.ts` to your job names, and keep `RECORD_PREFIX` the same in `test-record.ts`, `ci-records.ts` and `slow-test-note.ts`. `<sha>` in a `uses:` line is the action's pinned commit.

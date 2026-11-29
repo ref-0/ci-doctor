@@ -11,11 +11,11 @@ Run PRs with coding agents so each one aims at a single CI run: drafts until don
   - Running a draft's tests by hand doubles its cost, because the ready run repeats them.
 - **Before merging, read the run's logs:** the plan chose the changed files, they ran, and their times match. Then post a short `Verification:` comment: head SHA, tested base, jobs and totals, review status.
 - **Watch CI through events, not polling loops.** Three-second watchers drained the shared 5,000/hour API quota for everyone.
-- **Ready-after-push race:** `gh pr ready` straight after a push can start CI on the *old* head. Compare the remote head before trusting the run.
+- **Ready-after-push race:** `gh pr ready` straight after a push can start CI on the _old_ head. Compare the remote head before trusting the run.
 - **Failed-job reruns keep the old merge ref.** To pick up main's fix, push.
 - **Type-check test-only changes too.** CI runs type-aware lint on every file.
 - **Review:**
-  - Changed tests, helpers or test config need a **test-focused reviewer** (a second model), apart from tiny low-risk changes (≤ 20 changed test lines). Speed work can silently weaken proof.
+  - Changed tests, helpers or test config need a **test-focused reviewer** (a second model), apart from tiny low-risk changes (≤ 20 changed test lines). Speed work can silently weaken proof. Of the whole gate this helped most, and a repo can take it alone: one reviewer in a fresh context, a comment on the PR, and no record or checker, as [the tests reviewer](../../skills/review-gate/references/tests-reviewer.md#without-the-gate) says.
   - Large production changes (for us, at least 300 net production lines, `largeChange` in [`review-record.ts`](../../skills/review-gate/scripts/review-record.ts)) need a code-quality review. The [`review-gate`](../../skills/review-gate/SKILL.md) skill holds the gate CI checks; [how we run a review](#how-we-run-a-review) is below.
   - Rounds are capped.
   - If only the review record was missing, a small workflow reruns **just the aggregate result job** once a valid record lands. It doesn't rerun everything else.
@@ -34,11 +34,13 @@ The review gate checks that a record exists and is well formed. This is the revi
 **Plan the reviewers.** Read the diff, and give each area the change reaches a reviewer of the type that fits it: red team for a token, system design for a lease, storage for a migration, program design for a contract, fuzzing for a parser, bounded verification for a model's rules, stress test for inputs, experiment and skeptic for a spike's results, with the bar in the [`prove-it`](../../skills/prove-it/SKILL.md) skill. A type that reaches several areas gets one reviewer per area. We used 1 to 8 reviewers a round.
 
 **Rounds, at most three.** Keep the PR a draft, and keep a ledger of the reviewers, the types not run and why, and every finding, written before the first reviewer starts, so a restart can resume from it.
+
 - Round 1 runs every planned reviewer at once, each on its scope.
 - Round 2 runs again only the reviewers whose findings a fix answered, on those fixes alone, when a fix changed behaviour, added a step or touched code near a finding. Small local fixes, a word or a guard, the author checks. Tests and code quality reviewers get no round 2: tests check their fixes.
 - Round 3 runs only the reviewers that found a P0 or P1 in round 2, on those fixes alone. Nothing after it.
 
 **Check each finding.** Reproduce it with a failing test, a command or a code trace: agreement is not evidence, and without a real consumer and a reproduction it's dismissed. Untouched work goes in a follow-up issue. Rate it P0 to P3, then:
+
 - **Fixed** on the PR's branch, with a regression that fails before and passes after. Every in-scope P0 and P1 is fixed in the PR.
 - **Filed:** real but out of scope or below P1, as an issue linked from the PR.
 - **Kept:** retained on purpose by a brief or a decision, naming the reason and who decided.
@@ -59,4 +61,4 @@ A finding reopens only with evidence its dismissal was wrong or its fix failed. 
 6. **Write lessons back** into the skills (section 17).
 7. **Report and rewrite the ledger.** The ledger is a short (~120-line) file of what's open, owned, queued and decided, including every "leave as real work" verdict so it isn't re-reviewed unless its times change. Detail goes in dated reports.
    - **Reconcile coverage.** The report maps every original actionable item to fixed, owned elsewhere, still open, reclassified with evidence, or deliberately deferred, and gives each unresolved item an owner or next action. It keeps modelled savings of merged work, observed post-merge savings and "not yet observed" apart, with counts and sample eligibility for both periods. Don't dispatch extra broad CI just to fill the report.
-   - **Epics:** each run opens an epic issue. Every issue and PR it touches becomes a sub-issue, and the epic closes when all sub-issues are closed, the original completion test holds, *and* the next run's records at like hours show the saving.
+   - **Epics:** each run opens an epic issue. Every issue and PR it touches becomes a sub-issue, and the epic closes when all sub-issues are closed, the original completion test holds, _and_ the next run's records at like hours show the saving.

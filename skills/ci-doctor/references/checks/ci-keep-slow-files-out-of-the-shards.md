@@ -16,6 +16,7 @@ This check owns the split. It covers the files eligible for the ordinary shards;
 - [ ] No file eligible for the ordinary shards is over the shard cap ci.md names, by its statistic, from fresh elapsed times of runs that executed it.
 - [ ] A file that is over it is split along its `describe`s, or its waits are shortened.
 - [ ] No test waits out a timer in the code it runs, such as a hold, a silence, a deploy's reach or a step's sleep. The harness shortens it, or the test moves the recorded time back instead.
+- [ ] A pull request that adds or changes a test file has read its run's `Slow tests` note, where the repo runs one, and each flagged file is faster or its time is explained.
 - [ ] Files with no fresh time are listed, not assumed fast. A shard can't end before its longest file does.
 
 ## How
