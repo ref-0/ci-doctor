@@ -1,5 +1,5 @@
 <!--
-What: the tests reviewer: one reader of a PR's test code, in round 1 only.
+What: the tests reviewer: one reader of a PR's test code, in round 1 only, with or without the review gate.
 Where: read by the agent that runs a PR's review, or by the reviewer itself.
 Configure: what your repo counts as test code, and any line count under which a small test change needs no review.
 Reference implementation from a production monorepo; adapt to your repo.
@@ -7,7 +7,18 @@ Reference implementation from a production monorepo; adapt to your repo.
 
 # The tests reviewer
 
-Part of the [`review-gate`](../SKILL.md) skill. Speed work and flake fixes can quietly weaken what a test proves, so a PR that adds or changes tests, test helpers or test settings gets one reviewer who reads only for that, as [guide section 15](https://ci-doctor.ref0.dev/guide/docs/pages/15-the-agent-workflow-around-ci.md) says. Use a second model where you can. Only a tiny, low-risk test change skips it, with a `No review: low risk` line (20 changed test lines or fewer here). [The skill](../SKILL.md) has the gate; this page is the tests reviewer's own.
+Part of the [`review-gate`](../SKILL.md) skill. Speed work and flake fixes can quietly weaken what a test proves, so a PR that adds or changes tests, test helpers or test settings gets one reviewer who reads only for that, as [guide section 15](https://ci-doctor.ref0.dev/guide/docs/pages/15-the-agent-workflow-around-ci.md) says. Use a second model where you can. Only a tiny, low-risk test change skips it, with a `No review: low risk` line (20 changed test lines or fewer here). [The skill](../SKILL.md) has the gate; this page is the tests reviewer's own, and a repo can use it [without the gate](#without-the-gate).
+
+## Without the gate
+
+Of everything in the gate, this reviewer did the most for the least: in the repos this came from, it caught the weakened test before it merged, where an audit finds it months later. So a repo can take it alone, with no review record, no checker and no change to its required checks or its own review:
+
+- **When:** a pull request changes test code, a test helper or a test setting by more than a few lines (20 here), before its CI run where the repo keeps drafts, and before merge otherwise.
+- **Who:** one reviewer in a fresh context, on a different model from the author's where you can, given the pushed head, this page, and nothing of the author's reasoning.
+- **Its result:** a short comment on the pull request, with each finding, its priority, and what was done about it. In-scope P0 and P1 findings are fixed before merge.
+- **Where the rule lives:** one line in the repo's always-loaded agent file, such as "A pull request that changes tests gets one tests reviewer before it merges", pointing here. Agents follow it; nothing in CI enforces it, which is what the gate adds.
+
+It adds one model run to each such pull request, so the user approves it as a standing rule, as the plan's authorization record says.
 
 ## Rounds and findings
 

@@ -61,6 +61,7 @@ Every technique in guide sections 2–17 and 21, by section, each with when it a
   - [Find them from CI's own records, not intuition](../../../../docs/pages/10-slow-tests-the-method.md#find-them-from-cis-own-records-not-intuition): **Applies when:** Test time bears on the measured limiter, and CI's records give per-file durations. **Skip when:** There are no per-file records yet: recording them comes first (section 13).
   - [Name the wait before changing anything](../../../../docs/pages/10-slow-tests-the-method.md#name-the-wait-before-changing-anything): **Applies when:** A file past 10 s, or one that ends its shard, is on the inventory. **Skip when:** The inventory is empty.
   - [Keep what each test proves](../../../../docs/pages/10-slow-tests-the-method.md#keep-what-each-test-proves): **Applies when:** Any test is made faster. **Skip when:** No test changes.
+  - [Catch a slow file on the pull request that makes it](../../../../docs/pages/10-slow-tests-the-method.md#catch-a-slow-file-on-the-pull-request-that-makes-it): **Applies when:** CI prints per-file records, and the base branch has a run that runs test files fresh. **Skip when:** There are no per-file records yet, or pull requests and the base branch run tests on different runner sizes.
   - [Measure honestly](../../../../docs/pages/10-slow-tests-the-method.md#measure-honestly): **Applies when:** A before and after, or any timing comparison, is reported. **Skip when:** Nothing is compared.
 - **[Flakes](../../../../docs/pages/11-flakes.md)**: **Applies when:** CI's records show tests that failed and then passed, or jobs that passed on rerun. **Skip when:** The records show no failed-then-passed tests or jobs.
   - [Cause, symptom, fix](../../../../docs/pages/11-flakes.md#cause-symptom-fix): **Applies when:** A failure's symptom matches one below, or a fixture forks, spawns, binds a socket, runs Git or uploads a stream. **Skip when:** None of the tests start processes, open sockets or run Git.
@@ -164,32 +165,33 @@ Look up the starting values we used for slow files, shards, budgets and flakes, 
 
 Our starting values, as examples from one repo. Don't adopt them as targets: derive yours from your own bottlenecks and comparable runs.
 
-| Setting | Value |
-|---|---|
-| Slow test file | > 10 s in CI |
-| Split a file | > ~90 s, by subject (ordinary shard files; container files have a 10-minute file timeout) |
-| Shard target | 75 s of tests per worker, 6 workers, ≤ 16 shards |
-| Shard length | ≤ ~2 min elapsed including setup, on a provider that rounds per job; p95 warning at 110 s |
-| Full PR run / small run budget | 5 min / 3 min |
-| Job budget | p95 + 15%, rounded up to 5 s |
-| Small runner | `server_files + other/10 ≤ 6` → 2 vCPU, 2 workers |
-| Work stealing | ~50% of estimated work fixed; queued batches of whole groups summing ~60 s of estimated work |
-| Near-selection fan-in cutoff | 20 importers |
-| Rust pass reuse window | 30 h (sweep refreshes at 20 h) |
-| Flake priority bump | 3 in 7 days |
-| Flake close | ≥ 7 quiet days and 50 clean executions (7 clean executions for sweep-only and job-level issues) |
-| In-CI retry | 1, in-process; 0 locally and in proof repeats |
-| Runner resize | Only when 3 runs agree on CPU |
-| Re-estimate container test time | Off by > 20% |
-| Local test slots | `max(2, floor(cores / 4))`, unless `TEST_SLOTS` is set |
-| Wait hints | Files > 10 s |
-| Like-for-like noise band | ~±40% on single comparisons in our CI; measure your own |
-| Records collector | ≤ 1,500 API calls a night, counted as made; keep 1,000 spare |
-| Startup gate | Bytes allocated at module load, 15% over the measured value, for each deploy bundle; CPU only as a gross ceiling |
-| Build-once fixture | Only where setup is at least ~⅓ of the file's time |
-| Unix socket path | ≤ 107 bytes on Linux, ≤ 103 on macOS: check before binding |
-| Interactive proof wait | Completion evidence, polled every 0.2 s; stillness only for the first prompt, or as a logged fallback after 20 s |
-| Persisted-wait replay test | First pass sleeps 10 min, replay 1 s |
+| Setting                          | Value                                                                                                            |
+| -------------------------------- | ---------------------------------------------------------------------------------------------------------------- |
+| Slow test file                   | > 10 s in CI                                                                                                     |
+| Slow-test note on a pull request | New file > 10 s; changed file more than 5 s or 50% over the base branch's median of 3 runs, whichever is larger  |
+| Split a file                     | > ~90 s, by subject (ordinary shard files; container files have a 10-minute file timeout)                        |
+| Shard target                     | 75 s of tests per worker, 6 workers, ≤ 16 shards                                                                 |
+| Shard length                     | ≤ ~2 min elapsed including setup, on a provider that rounds per job; p95 warning at 110 s                        |
+| Full PR run / small run budget   | 5 min / 3 min                                                                                                    |
+| Job budget                       | p95 + 15%, rounded up to 5 s                                                                                     |
+| Small runner                     | `server_files + other/10 ≤ 6` → 2 vCPU, 2 workers                                                                |
+| Work stealing                    | ~50% of estimated work fixed; queued batches of whole groups summing ~60 s of estimated work                     |
+| Near-selection fan-in cutoff     | 20 importers                                                                                                     |
+| Rust pass reuse window           | 30 h (sweep refreshes at 20 h)                                                                                   |
+| Flake priority bump              | 3 in 7 days                                                                                                      |
+| Flake close                      | ≥ 7 quiet days and 50 clean executions (7 clean executions for sweep-only and job-level issues)                  |
+| In-CI retry                      | 1, in-process; 0 locally and in proof repeats                                                                    |
+| Runner resize                    | Only when 3 runs agree on CPU                                                                                    |
+| Re-estimate container test time  | Off by > 20%                                                                                                     |
+| Local test slots                 | `max(2, floor(cores / 4))`, unless `TEST_SLOTS` is set                                                           |
+| Wait hints                       | Files > 10 s                                                                                                     |
+| Like-for-like noise band         | ~±40% on single comparisons in our CI; measure your own                                                          |
+| Records collector                | ≤ 1,500 API calls a night, counted as made; keep 1,000 spare                                                     |
+| Startup gate                     | Bytes allocated at module load, 15% over the measured value, for each deploy bundle; CPU only as a gross ceiling |
+| Build-once fixture               | Only where setup is at least ~⅓ of the file's time                                                               |
+| Unix socket path                 | ≤ 107 bytes on Linux, ≤ 103 on macOS: check before binding                                                       |
+| Interactive proof wait           | Completion evidence, polled every 0.2 s; stillness only for the first prompt, or as a logged fallback after 20 s |
+| Persisted-wait replay test       | First pass sleeps 10 min, replay 1 s                                                                             |
 
 ## Affected checks
 
