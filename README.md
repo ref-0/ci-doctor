@@ -29,22 +29,22 @@ Your agent maps your stack, measures your CI's median and p90, and writes a plan
 
 ## Skills
 
-| Skill | For |
-|---|---|
-| [`ci-doctor`](skills/ci-doctor/SKILL.md) | The whole plan: measure CI, write a plan you review, work through it |
-| [`ci-runners`](skills/ci-runners/SKILL.md) | A high bill or jobs waiting to start: runner size, spend caps, providers |
-| [`blacksmith`](skills/blacksmith/SKILL.md) | Running on Blacksmith, or moving there |
-| [`speed-up-tests`](skills/speed-up-tests/SKILL.md) | Slow tests: find what they wait on, without proving less |
-| [`cache-ci`](skills/cache-ci/SKILL.md) | Slow installs and caches that never hit |
-| [`optimize-graphs`](skills/optimize-graphs/SKILL.md) | An edit that reruns most of the workspace |
-| [`fix-flaky-test`](skills/fix-flaky-test/SKILL.md) | Tests that pass only on a retry |
-| [`ci-workflows`](skills/ci-workflows/SKILL.md) | Editing workflows without making CI slower or cost more |
-| [`test-audit`](skills/test-audit/SKILL.md) | Tests that prove little, and duplicate coverage |
-| [`proof-tiers`](skills/proof-tiers/SKILL.md) | Model checks and property tests that stay honest |
-| [`prove-it`](skills/prove-it/SKILL.md) | Checking a claim that something got faster, costs less or is fixed |
-| [`review-gate`](skills/review-gate/SKILL.md) | Reviewing a PR while it’s a draft |
-| [`ci-merge-workflow`](skills/ci-merge-workflow/SKILL.md) | A PR from draft to merged on one CI run |
-| [`agent-knowledge`](skills/agent-knowledge/SKILL.md) | Keeping AGENTS.md, CLAUDE.md and skills current |
+| Skill                                                    | For                                                                      |
+| -------------------------------------------------------- | ------------------------------------------------------------------------ |
+| [`ci-doctor`](skills/ci-doctor/SKILL.md)                 | The whole plan: measure CI, write a plan you review, work through it     |
+| [`ci-runners`](skills/ci-runners/SKILL.md)               | A high bill or jobs waiting to start: runner size, spend caps, providers |
+| [`blacksmith`](skills/blacksmith/SKILL.md)               | Running on Blacksmith, or moving there                                   |
+| [`speed-up-tests`](skills/speed-up-tests/SKILL.md)       | Slow tests: find what they wait on, without proving less                 |
+| [`cache-ci`](skills/cache-ci/SKILL.md)                   | Slow installs and caches that never hit                                  |
+| [`optimize-graphs`](skills/optimize-graphs/SKILL.md)     | An edit that reruns most of the workspace                                |
+| [`fix-flaky-test`](skills/fix-flaky-test/SKILL.md)       | Tests that pass only on a retry                                          |
+| [`ci-workflows`](skills/ci-workflows/SKILL.md)           | Editing workflows without making CI slower or cost more                  |
+| [`test-audit`](skills/test-audit/SKILL.md)               | Tests that prove little, and duplicate coverage                          |
+| [`proof-tiers`](skills/proof-tiers/SKILL.md)             | Model checks and property tests that stay honest                         |
+| [`prove-it`](skills/prove-it/SKILL.md)                   | Checking a claim that something got faster, costs less or is fixed       |
+| [`review-gate`](skills/review-gate/SKILL.md)             | Reviewing a PR while it’s a draft                                        |
+| [`ci-merge-workflow`](skills/ci-merge-workflow/SKILL.md) | A PR from draft to merged on one CI run                                  |
+| [`agent-knowledge`](skills/agent-knowledge/SKILL.md)     | Keeping AGENTS.md, CLAUDE.md and skills current                          |
 
 ## Installation
 
@@ -88,13 +88,13 @@ Select your agent when it asks, and update with `npx skills update`. This copies
 
 Clone this repo at its newest release tag and copy each folder in `skills/` into your agent's skills folder:
 
-| Agent | Skills folder |
-| --- | --- |
+| Agent       | Skills folder                                       |
+| ----------- | --------------------------------------------------- |
 | Claude Code | `~/.claude/skills/`, or `.claude/skills/` in a repo |
-| Codex | `~/.agents/skills/`, or `.agents/skills/` in a repo |
-| Cursor | `~/.cursor/skills/` |
-| OpenCode | `~/.config/opencode/skills/` |
-| Pi | `~/.pi/agent/skills/` |
+| Codex       | `~/.agents/skills/`, or `.agents/skills/` in a repo |
+| Cursor      | `~/.cursor/skills/`                                 |
+| OpenCode    | `~/.config/opencode/skills/`                        |
+| Pi          | `~/.pi/agent/skills/`                               |
 
 [`docs/harnesses.md`](docs/harnesses.md#skills-folder-and-instruction-file) lists more. Updating is each harness's own; for a copy by hand, read [`CHANGELOG.md`](CHANGELOG.md) and copy again.
 
@@ -104,17 +104,17 @@ Paste the [AI Quickstart](#ai-quickstart)'s first prompt: it picks the method fo
 
 ## Contents
 
-| Path | What |
-|---|---|
-| [`PROMPT.md`](PROMPT.md) | Points your agent at the `ci-doctor` skill |
-| [`CHANGELOG.md`](CHANGELOG.md) | What changed in each release, and what to do about it |
-| [`docs/`](docs/) | The guide and harness notes |
-| [`skills/`](skills/README.md) | The plugin’s skills, as [Skills](#skills) lists |
-| [`scorer/`](scorer/README.md) | `@ref0/ci-doctor`: scores a repo's CI on your machine through `gh`, and prints how to install the skills |
-| [`scripts/`](scripts/README.md) | Timing, budgets, flakes, sweeps and local test slots. Shards are the `ci-runners` skill's |
-| [`tools/`](tools/) | Workspace tools and upstream skill sync |
-| [`templates/`](templates/) | CI workflows and the selection planner |
-| [`cache/remote/`](cache/remote/README.md) | Vite+ remote cache on Cloudflare |
+| Path                                      | What                                                                                                     |
+| ----------------------------------------- | -------------------------------------------------------------------------------------------------------- |
+| [`PROMPT.md`](PROMPT.md)                  | Points your agent at the `ci-doctor` skill                                                               |
+| [`CHANGELOG.md`](CHANGELOG.md)            | What changed in each release, and what to do about it                                                    |
+| [`docs/`](docs/)                          | The guide and harness notes                                                                              |
+| [`skills/`](skills/README.md)             | The plugin’s skills, as [Skills](#skills) lists                                                          |
+| [`scorer/`](scorer/README.md)             | `@ref0/ci-doctor`: scores a repo's CI on your machine through `gh`, and prints how to install the skills |
+| [`scripts/`](scripts/README.md)           | Timing, budgets, flakes, sweeps and local test slots. Shards are the `ci-runners` skill's                |
+| [`tools/`](tools/)                        | Workspace tools and upstream skill sync                                                                  |
+| [`templates/`](templates/)                | CI workflows and the selection planner                                                                   |
+| [`cache/remote/`](cache/remote/README.md) | Vite+ remote cache on Cloudflare                                                                         |
 
 Everything is a reference implementation with `<placeholders>`. Adapt it; don't copy it unchanged.
 
@@ -134,7 +134,7 @@ node scripts/check.ts
 
 After editing a source an excerpt copies, run `node scripts/skills/excerpts.ts` first. `node scripts/site/build.ts` builds the guide site into `dist/site/`; `scripts/site/README.md` says how it's deployed.
 
-A release is a pull request into `main`, `Release: <version>`, that bumps every `version` (the checks keep them equal, and Claude Code updates a plugin only when it changes), points the skills' GitHub links at the new tag and turns the CHANGELOG's Unreleased section into the version's entry. [`release.yml`](.github/workflows/release.yml) checks the release pull request, and once it passes, merging it publishes the scorer to npm and tags the merge.
+A release is a pull request into `main`, `chore: release <version>`, that bumps every `version` (the checks keep them equal, and Claude Code updates a plugin only when it changes), points the skills' GitHub links at the new tag and turns the CHANGELOG's Unreleased section into the version's entry. [`release.yml`](.github/workflows/release.yml) checks the release pull request, and once it passes, merging it publishes the scorer to npm and tags the merge.
 
 ## License
 
