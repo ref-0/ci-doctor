@@ -61,7 +61,9 @@ const json = (root: string, path: string, problems: string[]): Json => {
   try {
     return JSON.parse(readFileSync(full, 'utf8')) as Json;
   } catch (error) {
-    problems.push(`${path}: not valid JSON: ${error instanceof Error ? error.message : String(error)}`);
+    problems.push(
+      `${path}: not valid JSON: ${error instanceof Error ? error.message : String(error)}`,
+    );
     return {};
   }
 };
@@ -105,62 +107,119 @@ export const validate = (root: string): string[] => {
     ['.cursor-plugin/plugin.json', json(root, '.cursor-plugin/plugin.json', problems)],
   ];
 
-  if (portable.name !== 'ci-doctor') problems.push(`plugin.json: name is ${String(portable.name)}, not ci-doctor`);
-  if (portable.$schema !== 'https://agent-plugins.org/schemas/1.0.0/plugin.schema.json') problems.push('plugin.json: must declare the Agent Plugins 1.0 schema');
-  if (typeof portable.description !== 'string' || portable.description.length === 0) problems.push('plugin.json: no description');
+  if (portable.name !== 'ci-doctor')
+    problems.push(`plugin.json: name is ${String(portable.name)}, not ci-doctor`);
+  if (portable.$schema !== 'https://agent-plugins.org/schemas/1.0.0/plugin.schema.json')
+    problems.push('plugin.json: must declare the Agent Plugins 1.0 schema');
+  if (typeof portable.description !== 'string' || portable.description.length === 0)
+    problems.push('plugin.json: no description');
   for (const [path, manifest] of manifests) {
     for (const key of ['name', 'version', 'description', 'keywords', 'license', 'repository']) {
-      if (!same(manifest[key], portable[key])) problems.push(`${path}: ${key} differs from plugin.json's`);
+      if (!same(manifest[key], portable[key]))
+        problems.push(`${path}: ${key} differs from plugin.json's`);
     }
   }
 
   const codex = manifests[1]?.[1] ?? {};
-  if (codex.skills !== './skills/') problems.push('.codex-plugin/plugin.json: skills must be ./skills/');
+  if (codex.skills !== './skills/')
+    problems.push('.codex-plugin/plugin.json: skills must be ./skills/');
   const iface = (codex.interface ?? {}) as Json;
-  for (const key of ['displayName', 'shortDescription', 'longDescription', 'developerName', 'category', 'capabilities', 'defaultPrompt']) {
+  for (const key of [
+    'displayName',
+    'shortDescription',
+    'longDescription',
+    'developerName',
+    'category',
+    'capabilities',
+    'defaultPrompt',
+  ]) {
     if (!iface[key]) problems.push(`.codex-plugin/plugin.json: interface.${key} missing`);
   }
-  if (typeof iface.shortDescription === 'string' && iface.shortDescription.length > 30) problems.push('.codex-plugin/plugin.json: interface.shortDescription over 30 characters');
+  if (typeof iface.shortDescription === 'string' && iface.shortDescription.length > 30)
+    problems.push('.codex-plugin/plugin.json: interface.shortDescription over 30 characters');
   // OpenAI's manifest reference: up to three starter prompts, at most 128 characters each, unique.
   const prompts = Array.isArray(iface.defaultPrompt) ? iface.defaultPrompt : [iface.defaultPrompt];
-  if (prompts.length > 3) problems.push(`.codex-plugin/plugin.json: interface.defaultPrompt has ${prompts.length} prompts, over 3`);
-  for (const prompt of prompts) if (typeof prompt !== 'string' || prompt.length > 128) problems.push(`.codex-plugin/plugin.json: interface.defaultPrompt "${String(prompt)}" must be a string of at most 128 characters`);
-  if (new Set(prompts).size !== prompts.length) problems.push('.codex-plugin/plugin.json: interface.defaultPrompt repeats a prompt');
+  if (prompts.length > 3)
+    problems.push(
+      `.codex-plugin/plugin.json: interface.defaultPrompt has ${prompts.length} prompts, over 3`,
+    );
+  for (const prompt of prompts)
+    if (typeof prompt !== 'string' || prompt.length > 128)
+      problems.push(
+        `.codex-plugin/plugin.json: interface.defaultPrompt "${String(prompt)}" must be a string of at most 128 characters`,
+      );
+  if (new Set(prompts).size !== prompts.length)
+    problems.push('.codex-plugin/plugin.json: interface.defaultPrompt repeats a prompt');
   for (const key of ['composerIcon', 'logo']) {
     const path = iface[key];
-    if (typeof path !== 'string' || !path.startsWith('./') || !existsSync(join(root, path))) problems.push(`.codex-plugin/plugin.json: interface.${key} must be an existing ./ path`);
+    if (typeof path !== 'string' || !path.startsWith('./') || !existsSync(join(root, path)))
+      problems.push(`.codex-plugin/plugin.json: interface.${key} must be an existing ./ path`);
   }
   const cursorLogo = manifests[2]?.[1].logo;
-  if (typeof cursorLogo !== 'string' || !existsSync(join(root, cursorLogo))) problems.push('.cursor-plugin/plugin.json: logo must be an existing path');
+  if (typeof cursorLogo !== 'string' || !existsSync(join(root, cursorLogo)))
+    problems.push('.cursor-plugin/plugin.json: logo must be an existing path');
 
   const listing = (path: string, marketplace: Json) => {
     if (marketplace.name !== MARKETPLACE) problems.push(`${path}: name must be ${MARKETPLACE}`);
-    const entry = (Array.isArray(marketplace.plugins) ? marketplace.plugins : []).find((p: Json) => p.name === 'ci-doctor') as Json | undefined;
+    const entry = (Array.isArray(marketplace.plugins) ? marketplace.plugins : []).find(
+      (p: Json) => p.name === 'ci-doctor',
+    ) as Json | undefined;
     if (!entry) problems.push(`${path}: doesn't list ci-doctor`);
     return entry ?? {};
   };
-  const claudeEntry = listing('.claude-plugin/marketplace.json', json(root, '.claude-plugin/marketplace.json', problems));
-  const cursorEntry = listing('.cursor-plugin/marketplace.json', json(root, '.cursor-plugin/marketplace.json', problems));
-  const codexEntry = listing('.agents/plugins/marketplace.json', json(root, '.agents/plugins/marketplace.json', problems));
-  for (const [path, entry] of [['.claude-plugin/marketplace.json', claudeEntry], ['.cursor-plugin/marketplace.json', cursorEntry]] as const) {
+  const claudeEntry = listing(
+    '.claude-plugin/marketplace.json',
+    json(root, '.claude-plugin/marketplace.json', problems),
+  );
+  const cursorEntry = listing(
+    '.cursor-plugin/marketplace.json',
+    json(root, '.cursor-plugin/marketplace.json', problems),
+  );
+  const codexEntry = listing(
+    '.agents/plugins/marketplace.json',
+    json(root, '.agents/plugins/marketplace.json', problems),
+  );
+  for (const [path, entry] of [
+    ['.claude-plugin/marketplace.json', claudeEntry],
+    ['.cursor-plugin/marketplace.json', cursorEntry],
+  ] as const) {
     if (entry.source !== './') problems.push(`${path}: ci-doctor's source must be ./`);
-    if (!same(entry.description, portable.description)) problems.push(`${path}: ci-doctor's description differs from plugin.json's`);
-    if (!same(entry.keywords, portable.keywords)) problems.push(`${path}: ci-doctor's keywords differ from plugin.json's`);
+    if (!same(entry.description, portable.description))
+      problems.push(`${path}: ci-doctor's description differs from plugin.json's`);
+    if (!same(entry.keywords, portable.keywords))
+      problems.push(`${path}: ci-doctor's keywords differ from plugin.json's`);
   }
   const source = (codexEntry.source ?? {}) as Json;
   // The marketplace's own checkout, so a local folder installs without GitHub, and `--ref` pins the plugin too.
   // A url source clones the default branch again, whatever ref the marketplace was added at.
-  if (source.source !== 'local' || source.path !== './') problems.push(`.agents/plugins/marketplace.json: ci-doctor's source must be {"source": "local", "path": "./"}`);
+  if (source.source !== 'local' || source.path !== './')
+    problems.push(
+      `.agents/plugins/marketplace.json: ci-doctor's source must be {"source": "local", "path": "./"}`,
+    );
 
-  const readme = existsSync(join(root, 'README.md')) ? readFileSync(join(root, 'README.md'), 'utf8') : '';
-  for (const line of INSTALL_LINES) if (!readme.includes(line)) problems.push(`README.md: missing the install line "${line}"`);
+  const readme = existsSync(join(root, 'README.md'))
+    ? readFileSync(join(root, 'README.md'), 'utf8')
+    : '';
+  for (const line of INSTALL_LINES)
+    if (!readme.includes(line)) problems.push(`README.md: missing the install line "${line}"`);
   const scorer = installText();
-  for (const line of INSTALL_LINES) if (!scorer.includes(line)) problems.push(`scorer/src/install-steps.ts: missing the install line "${line}", which the README has`);
+  for (const line of INSTALL_LINES)
+    if (!scorer.includes(line))
+      problems.push(
+        `scorer/src/install-steps.ts: missing the install line "${line}", which the README has`,
+      );
   const license = join(root, 'scorer', 'LICENSE');
-  if (!existsSync(license) || readFileSync(license, 'utf8') !== readFileSync(join(root, 'LICENSE'), 'utf8')) problems.push('scorer/LICENSE: must be a copy of LICENSE, since npm packs only scorer/');
+  if (
+    !existsSync(license) ||
+    readFileSync(license, 'utf8') !== readFileSync(join(root, 'LICENSE'), 'utf8')
+  )
+    problems.push('scorer/LICENSE: must be a copy of LICENSE, since npm packs only scorer/');
 
   // A skills-only install carries no manifest, so each skill names its release in its own frontmatter.
-  const versionOf = (text: string) => /^---\n[\s\S]*?^metadata:\n(?:[ \t]+.*\n)*?[ \t]+version:\s*"?([^"\n]+)"?\s*$/m.exec(text)?.[1];
+  const versionOf = (text: string) =>
+    /^---\n[\s\S]*?^metadata:\n(?:[ \t]+.*\n)*?[ \t]+version:\s*["']?([^"'\n]+)["']?\s*$/m.exec(
+      text,
+    )?.[1];
 
   const skills = skillNames(root);
   for (const name of skills) {
@@ -171,17 +230,30 @@ export const validate = (root: string): string[] => {
     }
     const text = readFileSync(path, 'utf8');
     const { name: declared, description } = frontmatter(text);
-    if (declared !== name) problems.push(`skills/${name}/SKILL.md: frontmatter name is ${String(declared)}, not ${name}`);
+    if (declared !== name)
+      problems.push(
+        `skills/${name}/SKILL.md: frontmatter name is ${String(declared)}, not ${name}`,
+      );
     if (!description) problems.push(`skills/${name}/SKILL.md: no description`);
-    else if (description.length > 320) problems.push(`skills/${name}/SKILL.md: description is ${description.length} characters, over 320`);
+    else if (description.length > 320)
+      problems.push(
+        `skills/${name}/SKILL.md: description is ${description.length} characters, over 320`,
+      );
     if (statSync(path).size > 10_000) problems.push(`skills/${name}/SKILL.md: over 10 KB`);
     const version = versionOf(text);
-    if (version !== portable.version) problems.push(`skills/${name}/SKILL.md: metadata.version is ${String(version)}, not plugin.json's ${String(portable.version)}`);
-    if (!readme.includes(`\`${name}\``)) problems.push(`README.md: doesn't name the skill \`${name}\``);
+    if (version !== portable.version)
+      problems.push(
+        `skills/${name}/SKILL.md: metadata.version is ${String(version)}, not plugin.json's ${String(portable.version)}`,
+      );
+    if (!readme.includes(`\`${name}\``))
+      problems.push(`README.md: doesn't name the skill \`${name}\``);
   }
   for (const file of skillFiles(join(root, 'skills'))) {
     const path = relative(root, file);
-    if (!/^skills\/[^/]+\/SKILL\.md$/.test(path)) problems.push(`${path}: only a skill's top folder may hold a SKILL.md; Codex would load this as a skill`);
+    if (!/^skills\/[^/]+\/SKILL\.md$/.test(path))
+      problems.push(
+        `${path}: only a skill's top folder may hold a SKILL.md; Codex would load this as a skill`,
+      );
   }
 
   return problems;
@@ -191,7 +263,10 @@ export const validate = (root: string): string[] => {
 export const harnessChecks = (root: string): [string, number | null, string][] => {
   const runs: [string, number | null, string][] = [];
   for (const target of ['.', '.claude-plugin/plugin.json']) {
-    const run = spawnSync('claude', ['plugin', 'validate', target], { cwd: root, encoding: 'utf8' });
+    const run = spawnSync('claude', ['plugin', 'validate', target], {
+      cwd: root,
+      encoding: 'utf8',
+    });
     if (run.error) return [['claude plugin validate', null, 'claude is not on PATH: skipped']];
     runs.push([`claude plugin validate ${target}`, run.status, `${run.stdout}${run.stderr}`]);
   }
@@ -205,10 +280,15 @@ if (argv[1] === fileURLToPath(import.meta.url)) {
   if (argv.includes('--harnesses')) {
     for (const [what, status, output] of harnessChecks(root)) {
       if (status === null) console.log(output);
-      else if (status !== 0) problems.push(`${what} failed:\n${output}`), console.log(`${what} failed:\n${output}`);
+      else if (status !== 0)
+        (problems.push(`${what} failed:\n${output}`), console.log(`${what} failed:\n${output}`));
       else console.log(`${what}: passed`);
     }
   }
-  console.log(problems.length === 0 ? `plugin: ${skillNames(root).length} skills, manifests agree` : `plugin: ${problems.length} problems`);
+  console.log(
+    problems.length === 0
+      ? `plugin: ${skillNames(root).length} skills, manifests agree`
+      : `plugin: ${problems.length} problems`,
+  );
   process.exitCode = problems.length === 0 ? 0 : 1;
 }
