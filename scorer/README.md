@@ -29,11 +29,11 @@ The score reads only GitHub Actions. So it's withheld, with the reason, when wha
 
 A scored report carries its confidence, in `evidence.confidence` and on a line under the score:
 
-| Confidence | When |
-| --- | --- |
-| `high` | 20 or more pushes timed, every measure made, no other CI seen, at least half the job minutes on runners of a known size |
-| `medium` | 10 to 19 pushes timed, a measure missing, reruns whose first attempt wasn't read, another CI seen that didn't finish after Actions, the other checks unreadable on any push read, a file tree GitHub cut short under Actions checks small for the repo's size, or under half the job minutes on runners of a known size |
-| `low` | under 10 pushes timed, or under 80% of the score's weight measured |
+| Confidence | When                                                                                                                                                                                                                                                                                                                    |
+| ---------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `high`     | 20 or more pushes timed, every measure made, no other CI seen, at least half the job minutes on runners of a known size                                                                                                                                                                                                 |
+| `medium`   | 10 to 19 pushes timed, a measure missing, reruns whose first attempt wasn't read, another CI seen that didn't finish after Actions, the other checks unreadable on any push read, a file tree GitHub cut short under Actions checks small for the repo's size, or under half the job minutes on runners of a known size |
+| `low`      | under 10 pushes timed, or under 80% of the score's weight measured                                                                                                                                                                                                                                                      |
 
 `evidence.reasons` says which, `evidence.measured` is the share of the score's weight that was measured, `evidence.missing` names each measure that wasn't, and `evidence.outsideCi` holds the pushes asked about (`sampled`), those GitHub answered in full (`read`), the configs found and each push another CI was on. Shard balance counts only for a repo that has shards. Review bots, scanners, deploy previews and licence checks aren't CI, and a runner provider's jobs are Actions jobs.
 
@@ -45,11 +45,11 @@ The score doesn't see what the tests prove, what CI costs in money, or checks th
 
 Three parts, each 0 to 100 from the measures of it that could be made, weighed into one score:
 
-| Part | Weight | Measures, by their weight inside the part |
-| --- | --- | --- |
-| Speed | 60 | The p50 wait (20), the p50 wait for the repo's size and main language (15), the p90 wait (5) |
-| Reliability | 20 | Pushes green only on a rerun (14), the default branch's red rate (10) |
-| Efficiency | 20 | vCPU-minutes for each merged PR, for the repo's size (6); runs for each merged PR (4); setup minutes a job (4); queue time (3); how the jobs are wired (3); shard balance (3) and the package and task graphs (3), each only for a repo that has them |
+| Part        | Weight | Measures, by their weight inside the part                                                                                                                                                                                                             |
+| ----------- | ------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Speed       | 60     | The p50 wait (20), the p50 wait for the repo's size and main language (15), the p90 wait (5)                                                                                                                                                          |
+| Reliability | 20     | Pushes green only on a rerun (14), the default branch's red rate (10)                                                                                                                                                                                 |
+| Efficiency  | 20     | vCPU-minutes for each merged PR, for the repo's size (6); runs for each merged PR (4); setup minutes a job (4); queue time (3); how the jobs are wired (3); shard balance (3) and the package and task graphs (3), each only for a repo that has them |
 
 - **How the jobs are wired** takes a third off for each kind of flag the job graph raises: a job that holds the rest, setup on the path that sets the wait, and a wait no job shows. With no flag, it's unknown, not clean, when no sampled run fits today's workflows or part of the job graph couldn't be read.
 - **The package and task graphs** take a quarter off for each kind of flag: a package cycle, an overloaded entry, a root barrel, a cached task with no inputs or with inputs over half the repo, a deep task chain, a task cycle. A repo with one package and no cached task has nothing for them to flag, and isn't measured on it unless a flag is found. A graph that came back partly unknown with no flag is unknown, not clean; so is one with an entry that importers in files not read could still flag, which `graphs.exports.count.undecided` counts.
@@ -60,6 +60,8 @@ Three parts, each 0 to 100 from the measures of it that could be made, weighed i
 ## What efficiency is measured in
 
 - **vCPU-minutes for each merged PR.** A job's minutes times its runner's vCPUs, so a job that finishes in a quarter of the time on a runner four times the size has used the same. The size comes from the job's labels: one named in a label, such as `-16core`, or GitHub's own runners by their documented sizes: its standard ones, 4 on a public repo and 2 on a private one, and its larger macOS ones, 12 and 5. So a private repo's job on a standard runner counts half a public repo's. A runner whose size the labels don't say, such as a self-hosted one, counts as a standard runner's 4, which reads a bigger one too kindly and a smaller one too harshly. `efficiency.sizedShare` is the share of job minutes whose size was known, each workflow's counted by its runs: under half, the report says the score is less sure. `efficiency.jobMinutesPerMergedPr` still gives the plain job minutes.
+- **What a merged PR's CI costs, which isn't scored.** `efficiency.usdPerMergedPr` prices each sampled job's minutes at its runner's list price, in US dollars, and counts them as the minutes are counted. `efficiency.prices` gives the day the prices were read and the providers priced: GitHub, Blacksmith, Depot, Namespace, WarpBuild and Ubicloud. The exported `PRICES.sources` links the page each provider's came from. It's an estimate, not a bill: a plan's included minutes, a discount or a contract aren't in a list price, and `efficiency.standardRunnersFree` says the repo is public, where GitHub's standard runners cost nothing. A self-hosted runner, RunsOn, which runs in the customer's own cloud account, and a runner whose labels don't give its size have no price: `efficiency.pricedShare` is the share of job minutes that had one, and the cost is null when none did.
+- **The runners used.** `efficiency.runners` lists each provider the sampled PR jobs ran on, largest share of job minutes first, up to 8: its most-used label, its jobs, `minutesShare`, `usdShare`, `pricedShare`, how long a job waited for one (`queueP50Sec`, `queueP90Sec`) and its `setupMinPerJob`.
 - **Setup minutes a job.** The time a job spends in setup steps, such as checkout, installs and cache restores, as the mean across a run's jobs: `jobs.setupMinPerJob`. 30 seconds is full marks and 4 minutes is none. `jobs.setupShare`, setup as a share of job time, is still reported, and no longer scored: a fast job with little else to do has a high share and nothing to fix. The setup fix shows over a minute a job, unless that's under 5% of job time.
 
 ## What it reads
@@ -114,16 +116,16 @@ ci-doctor-db doesn't score the repo again. Its import keeps who submitted a repo
 
 ## Options
 
-| Option | What it does |
-| --- | --- |
-| `--repo owner/name` | Score this GitHub repo instead of the checkout's remote |
-| `--days <n>` | How many days of runs to read, 1 to 90. Default 7 |
-| `--json` | Print the report as JSON |
-| `--cache` | Reuse API answers up to 24 hours old, kept per gh account |
-| `--save` | Save the report as JSON beside the cache |
-| `--standing` | Send the score and size class, and nothing else |
-| `--standing-url <url>` | The endpoint `--standing` sends to |
-| `--submit` | Add this public repo's report to ci-doctor-db, as a pull request from your fork |
+| Option                 | What it does                                                                    |
+| ---------------------- | ------------------------------------------------------------------------------- |
+| `--repo owner/name`    | Score this GitHub repo instead of the checkout's remote                         |
+| `--days <n>`           | How many days of runs to read, 1 to 90. Default 7                               |
+| `--json`               | Print the report as JSON                                                        |
+| `--cache`              | Reuse API answers up to 24 hours old, kept per gh account                       |
+| `--save`               | Save the report as JSON beside the cache                                        |
+| `--standing`           | Send the score and size class, and nothing else                                 |
+| `--standing-url <url>` | The endpoint `--standing` sends to                                              |
+| `--submit`             | Add this public repo's report to ci-doctor-db, as a pull request from your fork |
 
 Exit codes: 0 for a report, scored or unscored. 1 when a read fails, or `gh` is missing or signed out. 2 for a usage error, such as an ambiguous remote, or a `--submit` it refuses.
 
@@ -133,14 +135,14 @@ Exit codes: 0 for a report, scored or unscored. 1 when a read fails, or `gh` is 
 
 Each has a strict detector, the forms each tool documents, and a loose one beside it: words that suggest the practice in a form the strict one doesn't know. When only the loose one fires, the practice is `null`, a line in `unknown` names it and the file, and `practices.hints` holds `{ practice, path, kind }`, never the text matched. `kind` is one of `HINT_KINDS`: `word` (words in a CI file), `config` (a tool's config that doesn't say the practice is on), `job` (a job named for changes whose outputs gate others) and `title` (bots' pull-request titles). `practices.where` gives, for each practice that's `true`, the path that showed it, or `pull requests` for history.
 
-| Practice | Strict forms |
-| --- | --- |
-| `remoteCache` | Turborepo, Nx Cloud or Nx's self-hosted server, Bazel's `--remote_cache`, BuildBuddy, Develocity or Vite+'s `VP_REMOTE_CACHE` in a workflow or local action, unless it's set off; Nx Cloud in `nx.json`; `--remote_cache=<url>` in `.bazelrc`; a remote `buildCache` in `settings.gradle`; `remote_cache_read = true` in `pants.toml`; `remote.host` in `.moon/workspace.yml` |
-| `affected` | Each runner's selection by what changed (`--affected`, `nx affected`, `[<since>]` filters, Jest's `--changedSince` and `--onlyChanged`, Vitest's `--changed`, Pants' `--changed-since`, Lerna's and Yarn's `--since`, Rush's `git:`, `moon ci`, pytest's testmon and picked, Bazel's diff tools, `turbo-ignore`), or a job whose outputs other jobs read, in an `if:`, a step or a matrix, that works from the changed files: a paths-filter or changed-files action, `git diff --name-only`, the compare or pull-request files API, or a local action or script named for changes |
-| `depBotsBatched` | Dependabot's `groups` in `.github/dependabot.yml` or `.yaml`; Renovate's groups, grouping presets or schedule in any of its config files or `package.json`'s `renovate`; or a bot's grouped pull request merged in the window, such as "Bump the npm group …". With no bot config and no bot pull requests it's `null`, with nothing to batch, and so is a checkout with no config, which has no pull requests to read |
-| `mergeQueue` | GitHub's `merge_group`, Mergify's `queue_rules`, bors' `status`, Aviator's parallel mode. Kodiak and Aviator's default mode are `null`: they test on top of the base only as GitHub's settings ask. A queue set only in a service's settings is in no file, and can't be seen |
-| `frozenInstall` | Lockfile-only flags, plus `pnpm install` and Yarn 2+'s `yarn install`, frozen on CI by default, unless turned off |
-| `pathFilters` | `paths` or `paths-ignore` on a pull-request trigger, never on `push` alone, or a paths-filter or changed-files action |
+| Practice         | Strict forms                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                       |
+| ---------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `remoteCache`    | Turborepo, Nx Cloud or Nx's self-hosted server, Bazel's `--remote_cache`, BuildBuddy, Develocity or Vite+'s `VP_REMOTE_CACHE` in a workflow or local action, unless it's set off; Nx Cloud in `nx.json`; `--remote_cache=<url>` in `.bazelrc`; a remote `buildCache` in `settings.gradle`; `remote_cache_read = true` in `pants.toml`; `remote.host` in `.moon/workspace.yml`                                                                                                                                                                                                      |
+| `affected`       | Each runner's selection by what changed (`--affected`, `nx affected`, `[<since>]` filters, Jest's `--changedSince` and `--onlyChanged`, Vitest's `--changed`, Pants' `--changed-since`, Lerna's and Yarn's `--since`, Rush's `git:`, `moon ci`, pytest's testmon and picked, Bazel's diff tools, `turbo-ignore`), or a job whose outputs other jobs read, in an `if:`, a step or a matrix, that works from the changed files: a paths-filter or changed-files action, `git diff --name-only`, the compare or pull-request files API, or a local action or script named for changes |
+| `depBotsBatched` | Dependabot's `groups` in `.github/dependabot.yml` or `.yaml`; Renovate's groups, grouping presets or schedule in any of its config files or `package.json`'s `renovate`; or a bot's grouped pull request merged in the window, such as "Bump the npm group …". With no bot config and no bot pull requests it's `null`, with nothing to batch, and so is a checkout with no config, which has no pull requests to read                                                                                                                                                             |
+| `mergeQueue`     | GitHub's `merge_group`, Mergify's `queue_rules`, bors' `status`, Aviator's parallel mode. Kodiak and Aviator's default mode are `null`: they test on top of the base only as GitHub's settings ask. A queue set only in a service's settings is in no file, and can't be seen                                                                                                                                                                                                                                                                                                      |
+| `frozenInstall`  | Lockfile-only flags, plus `pnpm install` and Yarn 2+'s `yarn install`, frozen on CI by default, unless turned off                                                                                                                                                                                                                                                                                                                                                                                                                                                                  |
+| `pathFilters`    | `paths` or `paths-ignore` on a pull-request trigger, never on `push` alone, or a paths-filter or changed-files action                                                                                                                                                                                                                                                                                                                                                                                                                                                              |
 
 `rereadPractices(report, { days, token, cacheDir })` takes a stored report, the JSON `--json` prints, and returns it with `practices`, `fixes` and `notes` read again from the repo as it is now, and `practicesDate`, the day they were. Everything else is as stored. It reads the repo, its tree and files, and one search for the merged pull requests of the last `days` (7).
 

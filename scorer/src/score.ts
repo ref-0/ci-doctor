@@ -8,7 +8,7 @@ import { evidenceOf, outsideConfigs, outsideOn } from './evidence.ts';
 import { ApiCache, Gh } from './gh.ts';
 import { graphsFixes, graphsOf } from './graphs.ts';
 import { graphFixes, jobGraphOf, SETUP_STEP, type ApiJob } from './job-graph.ts';
-import { vcpusOf } from './runners.ts';
+import { costOf, priceOf, PRICES, runnerOf, vcpusOf } from './runners.ts';
 import { githubSource, localSource, remembered, type Source, type Tree } from './source.ts';
 import { historyOf, practices, workflowFiles, type Practices } from './practices.ts';
 import { ecosystemOf, stackOf } from './stack.ts';
@@ -29,6 +29,7 @@ const median = (xs: number[]) => pct(xs, 0.5);
 const minutes = (a: string, b: string) => (Date.parse(b) - Date.parse(a)) / 60000;
 const seconds = (a: string, b: string) => (Date.parse(b) - Date.parse(a)) / 1000;
 const r1 = (x: number) => (Number.isFinite(x) ? Math.round(x * 10) / 10 : null);
+const r2 = (x: number) => (Number.isFinite(x) ? Math.round(x * 100) / 100 : null);
 const share = (n: number, d: number) => (d ? n / d : NaN);
 const count = <T>(xs: T[], key: (x: T) => string) => {
   const m = new Map<string, number>();
@@ -59,15 +60,50 @@ const anchored = (x: number, anchors: [number, number][]) => {
 };
 // What a developer feels. 5 minutes is ci-doctor's PR budget; past 8 the score falls fast, so a 20-minute wait reads slow.
 // Calibrated 19 Nov against the trusted research labels (calibration.md).
-export const WAIT_P50: [number, number][] = [[3, 100], [5, 90], [8, 80], [12, 65], [20, 45], [45, 15], [120, 0]];
-export const WAIT_P90: [number, number][] = [[5, 100], [8, 90], [15, 75], [22, 60], [40, 40], [90, 10], [180, 0]];
+export const WAIT_P50: [number, number][] = [
+  [3, 100],
+  [5, 90],
+  [8, 80],
+  [12, 65],
+  [20, 45],
+  [45, 15],
+  [120, 0],
+];
+export const WAIT_P90: [number, number][] = [
+  [5, 100],
+  [8, 90],
+  [15, 75],
+  [22, 60],
+  [40, 40],
+  [90, 10],
+  [180, 0],
+];
 
 // S+ for 97 and up, then letters at 90, 75, 60 and 50 with a + on each band's top: A+ 94–96, A 90–93; B+ 85–89, B 75–84;
 // C+ 70–74, C 60–69; D+ 57–59, D 50–56. F, under 50, has no sign.
-const GRADES: [number, string][] = [[97, 'S+'], [94, 'A+'], [90, 'A'], [85, 'B+'], [75, 'B'], [70, 'C+'], [60, 'C'], [57, 'D+'], [50, 'D']];
-export const grade = (score: number | null) => (score === null ? null : (GRADES.find(([from]) => score >= from)?.[1] ?? 'F'));
+const GRADES: [number, string][] = [
+  [97, 'S+'],
+  [94, 'A+'],
+  [90, 'A'],
+  [85, 'B+'],
+  [75, 'B'],
+  [70, 'C+'],
+  [60, 'C'],
+  [57, 'D+'],
+  [50, 'D'],
+];
+export const grade = (score: number | null) =>
+  score === null ? null : (GRADES.find(([from]) => score >= from)?.[1] ?? 'F');
 export const band = (score: number | null) =>
-  score === null ? null : score >= 90 ? 'excellent' : score >= 75 ? 'fast' : score >= 50 ? 'ok' : 'slow';
+  score === null
+    ? null
+    : score >= 90
+      ? 'excellent'
+      : score >= 75
+        ? 'fast'
+        : score >= 50
+          ? 'ok'
+          : 'slow';
 
 const linScore = (x: number, good: number, bad: number) =>
   Number.isFinite(x) ? 100 * Math.min(1, Math.max(0, 1 - (x - good) / (bad - good))) : NaN;
@@ -87,7 +123,8 @@ const DONE = new Set(['success', ...FAILED]);
 const PUSH_WINDOW = 10 * 60e3;
 /** Timed PR pushes a score needs. */
 export const MIN_TIMED = 5;
-const isBotActor = (login = '') => /\[bot\]$|^(renovate|dependabot|github-actions|copilot-swe-agent)/i.test(login);
+const isBotActor = (login = '') =>
+  /\[bot\]$|^(renovate|dependabot|github-actions|copilot-swe-agent)/i.test(login);
 
 interface Run {
   id: number;
@@ -111,18 +148,28 @@ interface Run {
  * and from the oldest run read when GitHub had more than the pages hold. A week with one burst of runs is
  * still a week. With `until`, reading stops once it's back to that time: older runs aren't wanted.
  */
-const readRuns = (gh: Gh, repo: string, since: string, filter: string, pages: number, until?: number) => {
+const readRuns = (
+  gh: Gh,
+  repo: string,
+  since: string,
+  filter: string,
+  pages: number,
+  until?: number,
+) => {
   const runs: Run[] = [];
   let total = 0;
   for (let page = 1; page <= pages; page++) {
-    const res = gh.json(`repos/${repo}/actions/runs?${filter}&created=%3E%3D${since}&per_page=100&page=${page}&exclude_pull_requests=true`);
+    const res = gh.json(
+      `repos/${repo}/actions/runs?${filter}&created=%3E%3D${since}&per_page=100&page=${page}&exclude_pull_requests=true`,
+    );
     total = res.total_count;
     runs.push(...res.workflow_runs);
     if (res.workflow_runs.length < 100) break;
     if (until !== undefined && Date.parse(runs.at(-1)!.created_at) < until) break;
   }
   const done = runs.filter((r) => r.status === 'completed');
-  const from = total > runs.length && runs.length ? Date.parse(runs.at(-1)!.created_at) : Date.parse(since);
+  const from =
+    total > runs.length && runs.length ? Date.parse(runs.at(-1)!.created_at) : Date.parse(since);
   const days = done.length ? (Date.now() - from) / DAY : 0;
   return { runs: done, total, fetched: runs.length, from, days };
 };
@@ -130,7 +177,9 @@ const readRuns = (gh: Gh, repo: string, since: string, filter: string, pages: nu
 // A run that sat over an hour before starting was waiting for a maintainer's approval (a fork's PR)
 // or an environment, not for CI: its clock starts when it started.
 const startOf = (r: Run) =>
-  r.run_attempt === 1 && Date.parse(r.run_started_at) - Date.parse(r.created_at) > 60 * 60e3 ? r.run_started_at : r.created_at;
+  r.run_attempt === 1 && Date.parse(r.run_started_at) - Date.parse(r.created_at) > 60 * 60e3
+    ? r.run_started_at
+    : r.created_at;
 
 /**
  * A rerun run's first attempt: failed, cancelled or green. One call each, capped per report: past the
@@ -141,7 +190,12 @@ const firstAttempts = (gh: Gh, repo: string, cap: number) => {
   return (run: Run): string | null | undefined => {
     if (run.run_attempt === 1) return run.conclusion ?? undefined;
     if (!seen.has(run.id) && seen.size >= cap) return null;
-    if (!seen.has(run.id)) seen.set(run.id, gh.json(`repos/${repo}/actions/runs/${run.id}/attempts/1`, { absentOn: [404] })?.conclusion ?? undefined);
+    if (!seen.has(run.id))
+      seen.set(
+        run.id,
+        gh.json(`repos/${repo}/actions/runs/${run.id}/attempts/1`, { absentOn: [404] })
+          ?.conclusion ?? undefined,
+      );
     return seen.get(run.id);
   };
 };
@@ -153,8 +207,18 @@ const firstAttempts = (gh: Gh, repo: string, cap: number) => {
 const ranJobs = (gh: Gh, repo: string, cap: number) => {
   const seen = new Map<number, boolean>();
   return (run: Run): boolean => {
-    if (run.conclusion !== 'failure' || run.run_attempt > 1 || Date.parse(run.updated_at) - Date.parse(run.run_started_at) <= 60 * 60e3) return true;
-    if (!seen.has(run.id) && seen.size < cap) seen.set(run.id, gh.json(`repos/${repo}/actions/runs/${run.id}/attempts/1/jobs?per_page=1&page=1`).jobs.length > 0);
+    if (
+      run.conclusion !== 'failure' ||
+      run.run_attempt > 1 ||
+      Date.parse(run.updated_at) - Date.parse(run.run_started_at) <= 60 * 60e3
+    )
+      return true;
+    if (!seen.has(run.id) && seen.size < cap)
+      seen.set(
+        run.id,
+        gh.json(`repos/${repo}/actions/runs/${run.id}/attempts/1/jobs?per_page=1&page=1`).jobs
+          .length > 0,
+      );
     return seen.get(run.id) ?? true;
   };
 };
@@ -166,7 +230,12 @@ const workflowOf = (r: Run) => r.path || r.name;
  * For each pushed head: the wait from the first workflow's start to the last one's end. The rates are
  * shares of the heads that ran something: a head whose runs were all skipped has no CI to be red or flaky.
  */
-const waits = (runs: Run[], first: (run: Run) => string | null | undefined = () => undefined, heavy?: Set<string>, didRun: (run: Run) => boolean = () => true) => {
+const waits = (
+  runs: Run[],
+  first: (run: Run) => string | null | undefined = () => undefined,
+  heavy?: Set<string>,
+  didRun: (run: Run) => boolean = () => true,
+) => {
   const heads = groupBy(runs, (r) => r.head_sha);
   const clean: { sha: string; wait: number; last: Run; red: boolean }[] = [];
   const newest: { sha: string; at: number; wait: number }[] = [];
@@ -186,7 +255,12 @@ const waits = (runs: Run[], first: (run: Run) => string | null | undefined = () 
     if (rs.every((r) => isBotActor(r.actor?.login))) bots.push(rs[0]?.actor?.login ?? '');
     // One push starts its runs together. A run created later came from another event, such as a
     // label, a comment or an approval, so it isn't part of this push's wait.
-    const started = rs.filter((r) => r.conclusion !== 'skipped' && r.conclusion !== 'neutral' && r.conclusion !== 'action_required');
+    const started = rs.filter(
+      (r) =>
+        r.conclusion !== 'skipped' &&
+        r.conclusion !== 'neutral' &&
+        r.conclusion !== 'action_required',
+    );
     const ran = started.filter(didRun);
     neverRan += started.length - ran.length;
     if (!ran.length) continue;
@@ -204,7 +278,12 @@ const waits = (runs: Run[], first: (run: Run) => string | null | undefined = () 
     if (red) {
       redHeads++;
       // Only a green rerun's first attempt is asked for: the reads are few, and no other rerun can have flaked.
-      for (const r of counted) if (failed(r.conclusion) || (r.run_attempt > 1 && r.conclusion === 'success' && failed(first(r)))) redBy.push(r.name);
+      for (const r of counted)
+        if (
+          failed(r.conclusion) ||
+          (r.run_attempt > 1 && r.conclusion === 'success' && failed(first(r)))
+        )
+          redBy.push(r.name);
     }
     if (reruns.length) {
       rerunHeads++;
@@ -236,10 +315,13 @@ const waits = (runs: Run[], first: (run: Run) => string | null | undefined = () 
   }
   const w = clean.map((c) => c.wait);
   const lastToFinish = count(clean, (c) => workflowOf(c.last));
-  const nameOf = (workflow: string) => clean.find((c) => workflowOf(c.last) === workflow)?.last.name ?? workflow;
+  const nameOf = (workflow: string) =>
+    clean.find((c) => workflowOf(c.last) === workflow)?.last.name ?? workflow;
   // A rerun whose first attempt wasn't read went green on a rerun as often as the ones that were. With
   // none read, how often is unknown.
-  const passedOnRerunEstimate = passedOnRerun + (rerunsRead ? (rerunsUnread * passedOnRerun) / rerunsRead : rerunsUnread ? NaN : 0);
+  const passedOnRerunEstimate =
+    passedOnRerun +
+    (rerunsRead ? (rerunsUnread * passedOnRerun) / rerunsRead : rerunsUnread ? NaN : 0);
   return {
     heads: heads.size,
     ranHeads,
@@ -257,7 +339,9 @@ const waits = (runs: Run[], first: (run: Run) => string | null | undefined = () 
     neverRan,
     botPushes: bots.length,
     bots: count(bots, (n) => n).slice(0, 3),
-    lastToFinish: lastToFinish.slice(0, 3).map(([workflow, n]) => [nameOf(workflow), n] as [string, number]),
+    lastToFinish: lastToFinish
+      .slice(0, 3)
+      .map(([workflow, n]) => [nameOf(workflow), n] as [string, number]),
     /** The file of the workflow that most often finishes last, which `lastToFinish` names. */
     lastWorkflow: lastToFinish[0]?.[0],
     redBy: count(redBy, (n) => n).slice(0, 3),
@@ -293,25 +377,38 @@ interface Job {
   started_at: string | null;
   completed_at: string | null;
   labels: string[];
-  steps?: { name: string; started_at: string | null; completed_at: string | null; conclusion: string | null }[];
+  steps?: {
+    name: string;
+    started_at: string | null;
+    completed_at: string | null;
+    conclusion: string | null;
+  }[];
 }
 
 /** Every job of a run's first attempt, skipped ones too. */
 const readAllJobs = (gh: Gh, repo: string, runId: number): Job[] => {
   const jobs: Job[] = [];
   for (let page = 1; page <= 3; page++) {
-    const res = gh.json(`repos/${repo}/actions/runs/${runId}/attempts/1/jobs?per_page=100&page=${page}`);
+    const res = gh.json(
+      `repos/${repo}/actions/runs/${runId}/attempts/1/jobs?per_page=100&page=${page}`,
+    );
     jobs.push(...res.jobs);
     if (res.jobs.length < 100) break;
   }
   return jobs;
 };
-const readJobs = (gh: Gh, repo: string, runId: number) => readAllJobs(gh, repo, runId).filter((j) => j.conclusion !== 'skipped' && j.started_at && j.completed_at);
+const readJobs = (gh: Gh, repo: string, runId: number) =>
+  readAllJobs(gh, repo, runId).filter(
+    (j) => j.conclusion !== 'skipped' && j.started_at && j.completed_at,
+  );
 
 const jobStats = (jobs: Job[]) => {
   const dur = (j: Job) => minutes(j.started_at!, j.completed_at!);
   const runStart = jobs.map((j) => j.created_at).sort()[0]!;
-  const runEnd = jobs.map((j) => j.completed_at!).sort().at(-1)!;
+  const runEnd = jobs
+    .map((j) => j.completed_at!)
+    .sort()
+    .at(-1)!;
   const span = minutes(runStart, runEnd);
   const critical = jobs.reduce((a, b) => (a.completed_at! > b.completed_at! ? a : b));
   const longest = jobs.reduce((a, b) => (dur(a) > dur(b) ? a : b));
@@ -330,7 +427,12 @@ const jobStats = (jobs: Job[]) => {
   }
 
   // Shard groups: jobs whose names differ only by a shard index.
-  const shardGroups = [...groupBy(jobs.filter((j) => SHARD.test(j.name)), (j) => j.name.replace(SHARD, '#'))]
+  const shardGroups = [
+    ...groupBy(
+      jobs.filter((j) => SHARD.test(j.name)),
+      (j) => j.name.replace(SHARD, '#'),
+    ),
+  ]
     .filter(([, js]) => js.length >= 2)
     .map(([name, js]) => {
       const t = js.map(dur);
@@ -356,7 +458,12 @@ const jobStats = (jobs: Job[]) => {
     setupShare: share(setup, setup + work),
     // What a job spends before its own work, whatever that work takes: a share would call a fast job wasteful.
     setupMinPerJob: share(setup / 60, stepped),
-    critical: { name: critical.name, id: critical.id, minutes: dur(critical), shareOfSpan: dur(critical) / span },
+    critical: {
+      name: critical.name,
+      id: critical.id,
+      minutes: dur(critical),
+      shareOfSpan: dur(critical) / span,
+    },
     longest: { name: longest.name, id: longest.id, minutes: dur(longest) },
     providers: jobs.map((j) => provider(j.labels)),
     shardGroups,
@@ -371,15 +478,27 @@ const ANSI = /\x1b\[[0-9;]*[A-Za-z]/g;
 const TEST_NAME = /^[\w.:@+\/\[\]-]+(?: [\w.:@+\/\[\]-]+)?$/;
 const TEST_LINE: [RegExp, (m: RegExpMatchArray) => { file: string; sec: number }][] = [
   // Vitest: ✓ [project] path/to/file.test.ts (12 tests) 345ms
-  [/[✓✗×❯]\s+(?:\S+\s+)?(\S+\.(?:test|spec)\.[cm]?[jt]sx?)\s+\(\d+ tests?[^)]*\)\s+([\d.]+)(ms|s)\b/, (m) => ({ file: m[1]!, sec: +m[2]! / (m[3] === 'ms' ? 1000 : 1) })],
+  [
+    /[✓✗×❯]\s+(?:\S+\s+)?(\S+\.(?:test|spec)\.[cm]?[jt]sx?)\s+\(\d+ tests?[^)]*\)\s+([\d.]+)(ms|s)\b/,
+    (m) => ({ file: m[1]!, sec: +m[2]! / (m[3] === 'ms' ? 1000 : 1) }),
+  ],
   // Jest: PASS path/to/file.test.ts (5.123 s)
-  [/\b(?:PASS|FAIL)\s+(?:\S+\s+)?(\S+\.(?:test|spec)\.[cm]?[jt]sx?)\s+\(([\d.]+) ?s\)/, (m) => ({ file: m[1]!, sec: +m[2]! })],
+  [
+    /\b(?:PASS|FAIL)\s+(?:\S+\s+)?(\S+\.(?:test|spec)\.[cm]?[jt]sx?)\s+\(([\d.]+) ?s\)/,
+    (m) => ({ file: m[1]!, sec: +m[2]! }),
+  ],
   // Go: ok  	pkg/path	1.234s
   [/^\s*(?:ok|FAIL)\s+(\S+)\s+([\d.]+)s\b/, (m) => ({ file: m[1]!, sec: +m[2]! })],
   // nextest: PASS [   1.234s] crate::test, or PASS [   1.234s] (1/9) crate::bin/x test::name
-  [/\b(?:PASS|FAIL|SLOW)\s+\[\s*([\d.]+)s\]\s+(?:\(\d+\/\d+\)\s+)?([\w.:\/-]+(?: [\w.:\/-]+)?)\s*$/, (m) => ({ file: m[2]!, sec: +m[1]! })],
+  [
+    /\b(?:PASS|FAIL|SLOW)\s+\[\s*([\d.]+)s\]\s+(?:\(\d+\/\d+\)\s+)?([\w.:\/-]+(?: [\w.:\/-]+)?)\s*$/,
+    (m) => ({ file: m[2]!, sec: +m[1]! }),
+  ],
   // pytest --durations: 1.23s call     tests/test_x.py::test_y
-  [/^\s*([\d.]+)s\s+(?:call|setup|teardown)\s+(\S+)/, (m) => ({ file: m[2]!.split('::')[0]!, sec: +m[1]! })],
+  [
+    /^\s*([\d.]+)s\s+(?:call|setup|teardown)\s+(\S+)/,
+    (m) => ({ file: m[2]!.split('::')[0]!, sec: +m[1]! }),
+  ],
 ];
 
 // A job's log can hold code, paths or secrets: it's read in memory, only the derived timings are kept, and it's
@@ -388,7 +507,10 @@ const slowTests = (gh: Gh, repo: string, jobs: { id: number; name: string }[]) =
   const files: { file: string; sec: number; job: string }[] = [];
   let read = 0;
   for (const job of jobs) {
-    const text = gh.text(`repos/${repo}/actions/jobs/${job.id}/logs`, { absentOn: [403, 404, 410], noCache: true });
+    const text = gh.text(`repos/${repo}/actions/jobs/${job.id}/logs`, {
+      absentOn: [403, 404, 410],
+      noCache: true,
+    });
     if (text === undefined) continue;
     read++;
     for (const line of text.split('\n')) {
@@ -397,46 +519,75 @@ const slowTests = (gh: Gh, repo: string, jobs: { id: number; name: string }[]) =
         const m = clean.match(re);
         if (!m) continue;
         const timed = f(m);
-        if (TEST_NAME.test(timed.file) && timed.file.length <= 200 && Number.isFinite(timed.sec)) files.push({ ...timed, job: job.name });
+        if (TEST_NAME.test(timed.file) && timed.file.length <= 200 && Number.isFinite(timed.sec))
+          files.push({ ...timed, job: job.name });
         break;
       }
     }
   }
   // A file in two projects or shards counts once, at its slowest.
-  const byFile = [...groupBy(files, (f) => f.file)].map(([, fs]) => fs.reduce((a, b) => (a.sec > b.sec ? a : b)));
+  const byFile = [...groupBy(files, (f) => f.file)].map(([, fs]) =>
+    fs.reduce((a, b) => (a.sec > b.sec ? a : b)),
+  );
   byFile.sort((a, b) => b.sec - a.sec);
-  return { logsRead: read, filesTimed: byFile.length, over10s: byFile.filter((f) => f.sec > 10).length, top: byFile.slice(0, 5) };
+  return {
+    logsRead: read,
+    filesTimed: byFile.length,
+    over10s: byFile.filter((f) => f.sec > 10).length,
+    top: byFile.slice(0, 5),
+  };
 };
 
 // ---------- profile: how big, how busy, how fast it moves ----------
 
-export const CODE_EXT = /\.(ts|tsx|mts|cts|js|jsx|mjs|cjs|rs|py|go|vue|svelte|astro|java|kt|kts|scala|c|h|cc|cpp|hpp|cs|swift|rb|php|ex|exs|zig|dart|lua|css|scss)$/i;
+export const CODE_EXT =
+  /\.(ts|tsx|mts|cts|js|jsx|mjs|cjs|rs|py|go|vue|svelte|astro|java|kt|kts|scala|c|h|cc|cpp|hpp|cs|swift|rb|php|ex|exs|zig|dart|lua|css|scss)$/i;
 // Not the repo's own code: dot-folders (copies of other repos such as .repos/, editor and tool state), vendored and
 // third-party code, build output, generated code and patches. t3code's .repos/ alone made its count 7.3M instead of ~2.6M.
-export const SKIP = /(^|\/)(\.[^/]+|node_modules|vendor|vendored|third[_-]?party|external|dist|build|out|target|coverage|generated|_generated|__generated__|patches)\/|\.min\.[jt]s$|\.d\.ts$|\.gen\.[a-z]+$|[._-]generated\.[a-z]+$|\.pb\.go$|_pb2\.py$/i;
+export const SKIP =
+  /(^|\/)(\.[^/]+|node_modules|vendor|vendored|third[_-]?party|external|dist|build|out|target|coverage|generated|_generated|__generated__|patches)\/|\.min\.[jt]s$|\.d\.ts$|\.gen\.[a-z]+$|[._-]generated\.[a-z]+$|\.pb\.go$|_pb2\.py$/i;
 export const MAX_SOURCE_FILE = 1_000_000; // bigger files are bundles or data, not code people wrote
-const INTEGRATION = /(^|\/)(e2e|integration|integration-tests|playwright|cypress|smoke|live)(\/|[._-])|\.(e2e|integration|live|browser|smoke)\.(test|spec)\./i;
-const SUPPORT = /(^|\/)(fixtures?|__fixtures__|__mocks__|mocks|testdata|test-?utils|test-?helpers|testing|__snapshots__|snapshots)\/|\.snap$/i;
-const TEST = /\.(test|spec)\.[cm]?[jt]sx?$|_test\.(go|py|rs)$|(^|\/)test_[^/]*\.py$|(^|\/)(tests?|__tests__|spec|specs)\//i;
+const INTEGRATION =
+  /(^|\/)(e2e|integration|integration-tests|playwright|cypress|smoke|live)(\/|[._-])|\.(e2e|integration|live|browser|smoke)\.(test|spec)\./i;
+const SUPPORT =
+  /(^|\/)(fixtures?|__fixtures__|__mocks__|mocks|testdata|test-?utils|test-?helpers|testing|__snapshots__|snapshots)\/|\.snap$/i;
+const TEST =
+  /\.(test|spec)\.[cm]?[jt]sx?$|_test\.(go|py|rs)$|(^|\/)test_[^/]*\.py$|(^|\/)(tests?|__tests__|spec|specs)\//i;
 export const BYTES_PER_LINE = 30; // GitHub's language bytes ÷ lines, measured 28–31 on hono, vite and ruff, 18 Nov 2026
 
-const notExample = (p: string) => !/(^|\/)(examples?|fixtures?|__fixtures__|test|tests|e2e|templates?(-[\w.-]+)?|benchmarks?|playground)\//i.test(p);
+const notExample = (p: string) =>
+  !/(^|\/)(examples?|fixtures?|__fixtures__|test|tests|e2e|templates?(-[\w.-]+)?|benchmarks?|playground)\//i.test(
+    p,
+  );
 const isPackage = (p: string) => notExample(p) && !SKIP.test(p);
 /** The workspace's package manifests, as the profile counts them: not examples, fixtures, vendored or generated. */
-export const manifestPaths = (tree: Tree) => tree.blobs.map((b) => b.path).filter((p) => ecosystemOf(p) !== undefined && isPackage(p));
+export const manifestPaths = (tree: Tree) =>
+  tree.blobs.map((b) => b.path).filter((p) => ecosystemOf(p) !== undefined && isPackage(p));
 
 const kindOf = (path: string) =>
-  INTEGRATION.test(path) ? 'integration' : SUPPORT.test(path) ? 'support' : TEST.test(path) ? 'tests' : 'implementation';
+  INTEGRATION.test(path)
+    ? 'integration'
+    : SUPPORT.test(path)
+      ? 'support'
+      : TEST.test(path)
+        ? 'tests'
+        : 'implementation';
 
 /** What the file tree alone says: lines by kind and packages. Shared by GitHub reads and a local checkout. */
 export const treeProfile = (tree: Tree) => {
   const blobs = tree.blobs;
-  const code = blobs.filter((b) => CODE_EXT.test(b.path) && !SKIP.test(b.path) && (b.size ?? 0) <= MAX_SOURCE_FILE);
-  const bytes = { implementation: 0, tests: 0, integration: 0, support: 0 } as Record<string, number>;
+  const code = blobs.filter(
+    (b) => CODE_EXT.test(b.path) && !SKIP.test(b.path) && (b.size ?? 0) <= MAX_SOURCE_FILE,
+  );
+  const bytes = { implementation: 0, tests: 0, integration: 0, support: 0 } as Record<
+    string,
+    number
+  >;
   for (const b of code) bytes[kindOf(b.path)]! += b.size ?? 0;
   const codeBytes = Object.values(bytes).reduce((a, x) => a + x, 0);
   const lines = (n: number) => Math.round(n / BYTES_PER_LINE);
-  const manifests = (name: RegExp) => blobs.filter((b) => name.test(b.path) && isPackage(b.path)).length;
+  const manifests = (name: RegExp) =>
+    blobs.filter((b) => name.test(b.path) && isPackage(b.path)).length;
 
   return {
     codeBytes,
@@ -461,7 +612,15 @@ export const treeProfile = (tree: Tree) => {
   };
 };
 
-const profileOf = (gh: Gh, repo: string, meta: any, tree: Tree, prRunCount: number, coveredDays: number, since: string) => {
+const profileOf = (
+  gh: Gh,
+  repo: string,
+  meta: any,
+  tree: Tree,
+  prRunCount: number,
+  coveredDays: number,
+  since: string,
+) => {
   const { codeBytes, ...fromTree } = treeProfile(tree);
   const lines = (n: number) => Math.round(n / BYTES_PER_LINE);
 
@@ -473,25 +632,42 @@ const profileOf = (gh: Gh, repo: string, meta: any, tree: Tree, prRunCount: numb
   const commits: any[] = [];
   for (let page = 1; page <= 5; page++) {
     // 409: an empty repo has no commits.
-    const res = gh.json(`repos/${repo}/commits?sha=${meta.default_branch}&since=${since28}&per_page=100&page=${page}`, { absentOn: [409] }) ?? [];
+    const res =
+      gh.json(
+        `repos/${repo}/commits?sha=${meta.default_branch}&since=${since28}&per_page=100&page=${page}`,
+        { absentOn: [409] },
+      ) ?? [];
     commits.push(...res);
     if (res.length < 100) break;
   }
-  const authors = new Set(commits.map((c) => c.author?.login ?? c.commit?.author?.email).filter((a) => a && !String(a).endsWith('[bot]')));
+  const authors = new Set(
+    commits
+      .map((c) => c.author?.login ?? c.commit?.author?.email)
+      .filter((a) => a && !String(a).endsWith('[bot]')),
+  );
 
   // The year's weekly commits, to see whether it's speeding up.
   // GitHub answers 202 with no body while it computes these; the pace is then unknown.
   const participation = gh.json(`repos/${repo}/stats/participation`)?.all as number[] | undefined;
-  const yearWeekly = participation?.length ? participation.reduce((a, x) => a + x, 0) / participation.length : NaN;
-  const lastMonthWeekly = participation?.length ? participation.slice(-4).reduce((a, x) => a + x, 0) / 4 : NaN;
+  const yearWeekly = participation?.length
+    ? participation.reduce((a, x) => a + x, 0) / participation.length
+    : NaN;
+  const lastMonthWeekly = participation?.length
+    ? participation.slice(-4).reduce((a, x) => a + x, 0) / 4
+    : NaN;
 
   // Merged PRs in the window the runs were read over: how many a week, and opened (or marked ready) to merged.
   const weeks = (Date.now() - Date.parse(since)) / (7 * DAY);
   const merged = mergedPrs(gh, meta.full_name, since);
-  const opened = gh.json(`search/issues?q=${encodeURIComponent(`repo:${meta.full_name} is:pr created:>=${since}`)}&per_page=1`);
+  const opened = gh.json(
+    `search/issues?q=${encodeURIComponent(`repo:${meta.full_name} is:pr created:>=${since}`)}&per_page=1`,
+  );
   const items: any[] = merged?.items ?? [];
-  const isBot = (i: any) => i.user?.type === 'Bot' || /\[bot\]$|^(renovate|dependabot)/.test(i.user?.login ?? '');
-  const openToMerge = items.filter((i) => i.pull_request?.merged_at && !isBot(i)).map((i) => (Date.parse(i.pull_request.merged_at) - Date.parse(i.created_at)) / 3600e3);
+  const isBot = (i: any) =>
+    i.user?.type === 'Bot' || /\[bot\]$|^(renovate|dependabot)/.test(i.user?.login ?? '');
+  const openToMerge = items
+    .filter((i) => i.pull_request?.merged_at && !isBot(i))
+    .map((i) => (Date.parse(i.pull_request.merged_at) - Date.parse(i.created_at)) / 3600e3);
   const botPrs = items.filter(isBot).length;
   const mergedPerWeek = merged ? merged.total_count / weeks : NaN;
 
@@ -499,13 +675,16 @@ const profileOf = (gh: Gh, repo: string, meta: any, tree: Tree, prRunCount: numb
     ageYears: r1((Date.now() - Date.parse(meta.created_at)) / (365 * DAY)),
     stars: meta.stargazers_count,
     forks: meta.forks_count,
-    languages: Object.entries(languages).slice(0, 4).map(([l, b]) => [l, Math.round(((b as number) / langTotal) * 100)] as [string, number]),
+    languages: Object.entries(languages)
+      .slice(0, 4)
+      .map(([l, b]) => [l, Math.round(((b as number) / langTotal) * 100)] as [string, number]),
     ...fromTree,
     // Lines of the repo's own source, from the tree's file sizes. GitHub's language bytes count vendored copies and
     // generated code a repo hasn't marked, so they are only the fallback, when the tree is truncated or empty.
     linesOfCode: !tree.truncated && codeBytes > 0 ? lines(codeBytes) : lines(langTotal),
     linesFrom: !tree.truncated && codeBytes > 0 ? 'tree' : 'languages',
-    commitsPerWeek: r1((commits.length / 4) * (commits.length >= 500 ? NaN : 1)) ?? `≥${Math.round(500 / 4)}`,
+    commitsPerWeek:
+      r1((commits.length / 4) * (commits.length >= 500 ? NaN : 1)) ?? `≥${Math.round(500 / 4)}`,
     commitsPerWeekYear: r1(yearWeekly),
     pace: Number.isFinite(lastMonthWeekly / yearWeekly) ? r1(lastMonthWeekly / yearWeekly) : null,
     activeAuthors28d: commits.length >= 500 ? `≥${authors.size}` : authors.size,
@@ -513,9 +692,13 @@ const profileOf = (gh: Gh, repo: string, meta: any, tree: Tree, prRunCount: numb
     prsMergedPerWeek: r1(mergedPerWeek) ?? NaN,
     botShareOfMergedPrs: r1(share(botPrs, items.length) * 100),
     // People's PRs only: bots' are often merged in minutes.
-    openToMergeHours: { p50: r1(median(openToMerge)), p90: r1(pct(openToMerge, 0.9)), n: openToMerge.length },
+    openToMergeHours: {
+      p50: r1(median(openToMerge)),
+      p90: r1(pct(openToMerge, 0.9)),
+      n: openToMerge.length,
+    },
     prRunsPerDay: r1(prRunCount / Math.max(coveredDays, 0.5)),
-    runsPerMergedPr: r1((prRunCount / Math.max(coveredDays, 0.5)) * 7 / mergedPerWeek),
+    runsPerMergedPr: r1(((prRunCount / Math.max(coveredDays, 0.5)) * 7) / mergedPerWeek),
   };
 
   // The rate as counted, for what's worked out from it: the profile's is rounded for reading.
@@ -524,7 +707,9 @@ const profileOf = (gh: Gh, repo: string, meta: any, tree: Tree, prRunCount: numb
 
 /** The window's merged pull requests, newest updated first: one page of search, which the profile and the practices share. */
 const mergedPrs = (gh: Gh, fullName: string, since: string) =>
-  gh.json(`search/issues?q=${encodeURIComponent(`repo:${fullName} is:pr is:merged merged:>=${since}`)}&per_page=100&sort=updated`);
+  gh.json(
+    `search/issues?q=${encodeURIComponent(`repo:${fullName} is:pr is:merged merged:>=${since}`)}&per_page=100&sort=updated`,
+  );
 
 // ---------- score and fixes ----------
 
@@ -535,12 +720,83 @@ export type { Practices };
 export const sizeClass = (headsPerWeek: number, linesOfCode: number) => {
   const names = ['tiny', 'small', 'medium', 'large'] as const;
   const byTraffic = headsPerWeek < 10 ? 0 : headsPerWeek < 50 ? 1 : headsPerWeek < 250 ? 2 : 3;
-  const byCode = linesOfCode < 20_000 ? 0 : linesOfCode < 200_000 ? 1 : linesOfCode < 1_000_000 ? 2 : 3;
+  const byCode =
+    linesOfCode < 20_000 ? 0 : linesOfCode < 200_000 ? 1 : linesOfCode < 1_000_000 ? 2 : 3;
   return names[Math.max(byTraffic, byCode)]!;
 };
 
 /** A GitHub-hosted Linux runner's vCPUs on a public repo: what a runner of unknown size counts as. */
 export const STANDARD_VCPUS = 4;
+
+/** What the sampled PR jobs on one provider's runners add up to. */
+interface RunnerUse {
+  jobs: number;
+  minutes: number;
+  pricedMinutes: number;
+  usd: number;
+  queueSec: number[];
+  setupSec: number[];
+  labels: Map<string, number>;
+}
+
+/** Adds one sampled job to its provider's use: `minutes` and `usd` are what it stands for across the workflow's runs. */
+const useRunner = (used: Map<string, RunnerUse>, job: Job, minutes: number, usd: number) => {
+  const name = provider(job.labels);
+  const use = used.get(name) ?? {
+    jobs: 0,
+    minutes: 0,
+    pricedMinutes: 0,
+    usd: 0,
+    queueSec: [],
+    setupSec: [],
+    labels: new Map<string, number>(),
+  };
+  const label = runnerOf(job.labels) ?? name;
+  const timed = (job.steps ?? []).filter((s) => s.started_at && s.completed_at);
+
+  use.jobs++;
+  use.minutes += minutes;
+  use.usd += usd;
+  if (priceOf(job.labels)) use.pricedMinutes += minutes;
+  use.queueSec.push(Math.max(0, seconds(job.created_at, job.started_at!)));
+  if (timed.length)
+    use.setupSec.push(
+      timed
+        .filter((s) => SETUP_STEP.test(s.name))
+        .reduce((acc, s) => acc + seconds(s.started_at!, s.completed_at!), 0),
+    );
+  use.labels.set(label, (use.labels.get(label) ?? 0) + minutes);
+  used.set(name, use);
+};
+
+/** Each provider's runners the sampled PR jobs ran on, largest share of job minutes first: what they cost and how long a job waits for one. */
+const runnersUsed = (used: Map<string, RunnerUse>) => {
+  const minutes = [...used.values()].reduce((acc, use) => acc + use.minutes, 0);
+  const usd = [...used.values()].reduce((acc, use) => acc + use.usd, 0);
+  const rate = (n: number, d: number) => (d ? Math.round((n / d) * 100) / 100 : null);
+
+  return [...used]
+    .sort((a, b) => b[1].minutes - a[1].minutes)
+    .slice(0, MAX_RUNNERS)
+    .map(([name, use]) => ({
+      name,
+      /** The runner label that ran the most of these minutes. */
+      label: [...use.labels].sort((a, b) => b[1] - a[1])[0]![0],
+      jobs: use.jobs,
+      minutesShare: rate(use.minutes, minutes),
+      /** Its share of the cost at list prices, or null where no sampled job ran on a priced runner. */
+      usdShare: rate(use.usd, usd),
+      pricedShare: rate(use.pricedMinutes, use.minutes),
+      queueP50Sec: r1(pct(use.queueSec, 0.5)),
+      queueP90Sec: r1(pct(use.queueSec, 0.9)),
+      setupMinPerJob: use.setupSec.length
+        ? r2(use.setupSec.reduce((acc, x) => acc + x, 0) / 60 / use.setupSec.length)
+        : null,
+    }));
+};
+
+/** The most providers a report lists. */
+const MAX_RUNNERS = 8;
 
 /**
  * PR CI job minutes in the window, across every workflow file: 3 sampled runs each, scaled by run count.
@@ -554,20 +810,27 @@ const ciMinutes = (gh: Gh, repo: string, prRuns: Run[], isPrivate: boolean) => {
   const perRun: number[] = [];
   const billedPerRun: number[] = [];
   const vcpuPerRun: number[] = [];
+  const usdPerRun: number[] = [];
   let minutes = 0;
   let billed = 0;
   let vcpu = 0;
+  let usd = 0;
   let sampledMinutes = 0;
   let sizedMinutes = 0;
+  let pricedMinutes = 0;
   let sampledRuns = 0;
-  const sum = (js: Job[]) => js.reduce((acc, j) => acc + minutes_(j.started_at!, j.completed_at!), 0);
+  const sum = (js: Job[]) =>
+    js.reduce((acc, j) => acc + minutes_(j.started_at!, j.completed_at!), 0);
   const totals = new Map<string, number>();
   const names = new Map<string, string>();
+  const used = new Map<string, RunnerUse>();
   for (const [, rs] of byWorkflow.slice(0, 12)) {
     // The 3 runs nearest the workflow's median duration, so a run whose jobs were all skipped, or an
     // unusually long one, doesn't stand for the workflow.
     const length = (r: Run) => Date.parse(r.updated_at) - Date.parse(r.run_started_at);
-    const usable = rs.filter((r) => r.run_attempt === 1 && r.conclusion !== 'cancelled').sort((x, y) => length(x) - length(y));
+    const usable = rs
+      .filter((r) => r.run_attempt === 1 && r.conclusion !== 'cancelled')
+      .sort((x, y) => length(x) - length(y));
     const mid = Math.floor(usable.length / 2);
     const sample = usable.slice(Math.max(0, mid - 1), mid + 2);
     const jobs = sample.map((r) => readJobs(gh, repo, r.id)).filter((js) => js.length);
@@ -577,19 +840,46 @@ const ciMinutes = (gh: Gh, repo: string, prRuns: Run[], isPrivate: boolean) => {
     if (!jobs.length) continue;
     const dur = (j: Job) => minutes_(j.started_at!, j.completed_at!);
     const m = median(jobs.map((js) => js.reduce((acc, j) => acc + dur(j), 0)));
-    const bm = median(jobs.map((js) => js.reduce((acc, j) => acc + Math.max(1, Math.ceil(dur(j))), 0)));
-    const vm = median(jobs.map((js) => js.reduce((acc, j) => acc + dur(j) * (vcpusOf(j.labels, isPrivate) ?? STANDARD_VCPUS), 0)));
+    const bm = median(
+      jobs.map((js) => js.reduce((acc, j) => acc + Math.max(1, Math.ceil(dur(j))), 0)),
+    );
+    const vm = median(
+      jobs.map((js) =>
+        js.reduce((acc, j) => acc + dur(j) * (vcpusOf(j.labels, isPrivate) ?? STANDARD_VCPUS), 0),
+      ),
+    );
+    // The priced jobs' cost alone: a job on a runner with no list price adds nothing, and the priced share says how much that leaves out.
+    const cost = (j: Job) => {
+      const price = priceOf(j.labels);
+      return price ? costOf(dur(j), price) : 0;
+    };
+    const um = median(jobs.map((js) => js.reduce((acc, j) => acc + cost(j), 0)));
+    const priced = share(
+      sum(jobs.flat().filter((j) => priceOf(j.labels) !== null)),
+      sum(jobs.flat()),
+    );
     // A cancelled run usually stopped partway: count it as half.
-    const weight = rs.filter((r) => r.conclusion !== 'cancelled').length + rs.filter((r) => r.conclusion === 'cancelled').length / 2;
+    const weight =
+      rs.filter((r) => r.conclusion !== 'cancelled').length +
+      rs.filter((r) => r.conclusion === 'cancelled').length / 2;
     // How much of this workflow's minutes ran on runners of a known size, counted as the minutes are: by its runs.
-    const sized = share(sum(jobs.flat().filter((j) => vcpusOf(j.labels, isPrivate) !== null)), sum(jobs.flat()));
+    const sized = share(
+      sum(jobs.flat().filter((j) => vcpusOf(j.labels, isPrivate) !== null)),
+      sum(jobs.flat()),
+    );
     sampledMinutes += m * weight;
     sizedMinutes += (Number.isFinite(sized) ? sized : 0) * m * weight;
+    pricedMinutes += (Number.isFinite(priced) ? priced : 0) * m * weight;
     minutes += m * weight;
     totals.set(workflowOf(rs[0]!), m * weight);
     names.set(workflowOf(rs[0]!), rs[0]!.name);
     billed += bm * weight;
     vcpu += vm * weight;
+    usd += um * weight;
+    usdPerRun.push(um);
+    // Each sampled job stands for its share of the workflow's runs, so the runners' shares are counted as the minutes are.
+    for (const j of jobs.flat())
+      useRunner(used, j, dur(j) * (weight / jobs.length), cost(j) * (weight / jobs.length));
     perRun.push(m);
     billedPerRun.push(bm);
     vcpuPerRun.push(vm);
@@ -599,6 +889,7 @@ const ciMinutes = (gh: Gh, repo: string, prRuns: Run[], isPrivate: boolean) => {
   minutes += rest * (median(perRun) || 0);
   billed += rest * (median(billedPerRun) || 0);
   vcpu += rest * (median(vcpuPerRun) || 0);
+  usd += rest * (median(usdPerRun) || 0);
   // The workflows that do the real work: the fewest that make up 80% of PR job-minutes.
   const heavy = new Set<string>();
   let covered = 0;
@@ -612,8 +903,13 @@ const ciMinutes = (gh: Gh, repo: string, prRuns: Run[], isPrivate: boolean) => {
     jobMinutes: measured ? minutes : NaN,
     billedMinutes: measured ? billed : NaN,
     vcpuMinutes: measured ? vcpu : NaN,
+    /** The priced jobs' cost at list prices, in US dollars; the rest of the minutes add nothing to it. */
+    usd: measured ? usd : NaN,
+    /** The share of the sampled workflows' job minutes, each counted by its runs, on a runner with a list price. */
+    pricedShare: share(pricedMinutes, sampledMinutes),
     /** The share of the sampled workflows' job minutes, each counted by its runs, whose runner's size is known; the rest count as standard runners. */
     sizedShare: share(sizedMinutes, sampledMinutes),
+    runners: runnersUsed(used),
     workflows: byWorkflow.length,
     heavy,
     heavyNames: [...new Set([...heavy].map((workflow) => names.get(workflow) ?? workflow))],
@@ -646,14 +942,25 @@ export const LANGUAGE_WAIT: Record<string, number> = {
 
 /** The p50 wait typical for a repo of this size, in minutes, and of this main language when it's given. */
 export const expectedWait = (linesOfCode: number, language?: string) =>
-  Math.max(2, 10.9 * (Math.max(linesOfCode, 1) / 100_000) ** 0.23) * (language !== undefined && Object.hasOwn(LANGUAGE_WAIT, language) ? LANGUAGE_WAIT[language]! : 1);
-export const expectedMinutesPerMergedPr = (linesOfCode: number) => Math.max(10, 155 * (Math.max(linesOfCode, 1) / 100_000) ** 0.33);
+  Math.max(2, 10.9 * (Math.max(linesOfCode, 1) / 100_000) ** 0.23) *
+  (language !== undefined && Object.hasOwn(LANGUAGE_WAIT, language) ? LANGUAGE_WAIT[language]! : 1);
+export const expectedMinutesPerMergedPr = (linesOfCode: number) =>
+  Math.max(10, 155 * (Math.max(linesOfCode, 1) / 100_000) ** 0.33);
 /** The same curve in vCPU-minutes: it was fitted on job minutes of repos that mostly ran standard runners. */
-export const expectedVcpuMinutesPerMergedPr = (linesOfCode: number) => STANDARD_VCPUS * expectedMinutesPerMergedPr(linesOfCode);
+export const expectedVcpuMinutesPerMergedPr = (linesOfCode: number) =>
+  STANDARD_VCPUS * expectedMinutesPerMergedPr(linesOfCode);
 
 /** Kinds of flag a graph can raise: the job graph's three, and the package, entry and task graphs' seven. */
 export const PATH_FLAGS = ['top-blocker', 'setup-in-path', 'hidden-wait'];
-export const GRAPH_FLAGS = ['package-cycle', 'overloaded-entry', 'root-barrel', 'no-inputs', 'wide-inputs', 'deep-chain', 'task-cycle'];
+export const GRAPH_FLAGS = [
+  'package-cycle',
+  'overloaded-entry',
+  'root-barrel',
+  'no-inputs',
+  'wide-inputs',
+  'deep-chain',
+  'task-cycle',
+];
 
 export interface Inputs {
   p50: number;
@@ -702,7 +1009,14 @@ export const scoreOf = (o: Inputs) => {
     efficiency: {
       w: 20,
       of: {
-        minutesPerPr: { w: 6, s: logScore(o.vcpuMinutesPerMergedPr / expectedVcpuMinutesPerMergedPr(o.linesOfCode), 0.5, 4) },
+        minutesPerPr: {
+          w: 6,
+          s: logScore(
+            o.vcpuMinutesPerMergedPr / expectedVcpuMinutesPerMergedPr(o.linesOfCode),
+            0.5,
+            4,
+          ),
+        },
         runsPerPr: { w: 4, s: logScore(o.runsPerMergedPr, 5, 60) },
         // 30 seconds a job is full marks, 4 minutes is zero.
         setup: { w: 4, s: logScore(o.setupMinPerJob, 0.5, 4) },
@@ -725,18 +1039,49 @@ export const scoreOf = (o: Inputs) => {
     return w ? known.reduce((a, x) => a + x.w * x.s, 0) / w : NaN;
   };
   // How much of the score was measured: each part's weight, by the share of its measures that were made.
-  const owed = (part: { of: Record<string, { w: number; s: number; optional?: boolean }> }) => Object.entries(part.of).filter(([, x]) => Number.isFinite(x.s) || !x.optional);
-  const measured = sum(Object.values(parts).map((part) => ({ w: (part.w * sum(owed(part).filter(([, x]) => Number.isFinite(x.s)).map(([, x]) => x))) / sum(owed(part).map(([, x]) => x)) }))) / sum(Object.values(parts));
-  const scored = Object.fromEntries(Object.entries(parts).map(([k, part]) => [k, { w: part.w, s: weigh(Object.values(part.of)) }])) as Record<keyof typeof parts, { w: number; s: number }>;
+  const owed = (part: { of: Record<string, { w: number; s: number; optional?: boolean }> }) =>
+    Object.entries(part.of).filter(([, x]) => Number.isFinite(x.s) || !x.optional);
+  const measured =
+    sum(
+      Object.values(parts).map((part) => ({
+        w:
+          (part.w *
+            sum(
+              owed(part)
+                .filter(([, x]) => Number.isFinite(x.s))
+                .map(([, x]) => x),
+            )) /
+          sum(owed(part).map(([, x]) => x)),
+      })),
+    ) / sum(Object.values(parts));
+  const scored = Object.fromEntries(
+    Object.entries(parts).map(([k, part]) => [k, { w: part.w, s: weigh(Object.values(part.of)) }]),
+  ) as Record<keyof typeof parts, { w: number; s: number }>;
   return {
     score: Math.round(weigh(Object.values(scored))),
     parts: Object.fromEntries(Object.entries(scored).map(([k, v]) => [k, Math.round(v.s)])),
-    detail: Object.fromEntries(Object.entries(parts).map(([k, part]) => [k, Object.fromEntries(Object.entries(part.of).map(([n, x]) => [n, Number.isFinite(x.s) ? Math.round(x.s) : null]))])),
+    detail: Object.fromEntries(
+      Object.entries(parts).map(([k, part]) => [
+        k,
+        Object.fromEntries(
+          Object.entries(part.of).map(([n, x]) => [
+            n,
+            Number.isFinite(x.s) ? Math.round(x.s) : null,
+          ]),
+        ),
+      ]),
+    ),
     /** The share of the score's weight that was measured, 0 to 1, and each measure that wasn't, as `part.measure`. */
     measured,
-    missing: Object.entries(parts).flatMap(([k, part]) => owed(part).filter(([, x]) => !Number.isFinite(x.s)).map(([n]) => `${k}.${n}`)),
+    missing: Object.entries(parts).flatMap(([k, part]) =>
+      owed(part)
+        .filter(([, x]) => !Number.isFinite(x.s))
+        .map(([n]) => `${k}.${n}`),
+    ),
     /** Each part with none of the measures every repo is owed: one measured only where a repo has the thing, such as shards, doesn't carry a part alone. */
-    empty: Object.entries(parts).filter(([, part]) => !owed(part).some(([, x]) => !x.optional && Number.isFinite(x.s))).map(([k]) => k),
+    empty: Object.entries(parts)
+      .filter(([, part]) => !owed(part).some(([, x]) => !x.optional && Number.isFinite(x.s)))
+      .map(([k]) => k),
   };
 };
 
@@ -744,7 +1089,12 @@ export const scoreOf = (o: Inputs) => {
 const STACK_PAGES = new Set(['TypeScript', 'JavaScript', 'Rust']);
 const stackNote = (language: string | undefined) =>
   language && !STACK_PAGES.has(language)
-    ? [{ text: `ci-doctor's guides are strongest for TypeScript and Rust. For ${language} it applies the principles, without a ${language}-specific page`, guide: GUIDE + '01-principles.md' }]
+    ? [
+        {
+          text: `ci-doctor's guides are strongest for TypeScript and Rust. For ${language} it applies the principles, without a ${language}-specific page`,
+          guide: GUIDE + '01-principles.md',
+        },
+      ]
     : [];
 
 /** Setup under this share of job time is no fix, however many minutes it is. */
@@ -755,35 +1105,118 @@ export const fixesOf = (o: any, pr: Practices) => {
   const fixes: { text: string; page: string; weight: number }[] = [];
   const slow = o.wait.p50 > 5;
   const add = (when: unknown, weight: number, text: string | (() => string), page: string) =>
-    when && fixes.push({ text: typeof text === "string" ? text : text(), page, weight });
+    when && fixes.push({ text: typeof text === 'string' ? text : text(), page, weight });
 
-  add(slow && pr.affected === false && pr.pathFilters === false, 9, 'Run only what a change can reach: no path filters or affected-only selection on PR workflows', '04-run-only-what-a-change-can-reach.md');
-  add(slow && pr.remoteCache === false && typeof pr.taskRunner === 'string', 8, () => `Share a remote cache for ${pr.taskRunner}: it has none in CI`, '06-reuse-work-by-its-real-inputs.md');
+  add(
+    slow && pr.affected === false && pr.pathFilters === false,
+    9,
+    'Run only what a change can reach: no path filters or affected-only selection on PR workflows',
+    '04-run-only-what-a-change-can-reach.md',
+  );
+  add(
+    slow && pr.remoteCache === false && typeof pr.taskRunner === 'string',
+    8,
+    () => `Share a remote cache for ${pr.taskRunner}: it has none in CI`,
+    '06-reuse-work-by-its-real-inputs.md',
+  );
   // Over a minute a job, unless that's a sliver of a long job: a 4-hour job's minute of setup isn't its problem.
-  add(o.jobs?.setupMinPerJob > 1 && !(o.jobs.setupShare < SETUP_SLIVER), 7, () => `Each job spends ${o.jobs.setupMinPerJob.toFixed(1)} minutes on setup: cache dependencies and build once`, '06-reuse-work-by-its-real-inputs.md');
-  add(o.jobs?.shard && o.jobs.shard.maxOverMedian > 1.25, 7, () => `"${o.jobs.shard.name}": the slowest shard takes ${o.jobs.shard.maxOverMedian.toFixed(2)}× the median, ${Math.round(o.jobs.shard.idleTail * 100)}% idle; balance shards by measured time`, '07-shards-runners-and-billing.md');
-  add(slow && !o.jobs?.shard && pr.shardsConfigured === false && o.jobs?.longest.minutes > 8, 6, () => `"${o.jobs?.longest.name}" runs ${Math.round(o.jobs?.longest.minutes)} min in one job: shard it`, '07-shards-runners-and-billing.md');
-  add(o.tests?.over10s > 0, 6, () => `${o.tests?.over10s} test file${o.tests?.over10s === 1 ? ' takes' : 's take'} over 10 s; the slowest, ${o.tests?.top[0]?.file}, takes ${Math.round(o.tests?.top[0]?.sec)} s`, '10-slow-tests-the-method.md');
-  add(o.wait.passedOnRerunRate > 0.03, 6, () => `${Math.round(o.wait.passedOnRerunRate * 100)}% of PR heads went green only on a rerun: track and fix flakes`, '11-flakes.md');
-  add(o.wait.p90 > 2 * o.wait.p50 && o.wait.p90 > 10, 5, () => `p90 is ${(o.wait.p90 / o.wait.p50).toFixed(1)}× p50: find what makes the slow runs slow`, '12-budgets-health-and-spend.md');
-  add(o.jobs?.queueP90Sec > 60, 5, () => `Jobs wait ${Math.round(o.jobs.queueP90Sec)} s for a runner at p90${/^GitHub/.test(o.jobs.providers[0]?.[0] ?? '') ? ': GitHub-hosted runners are often slow to start, so price a faster provider' : ''}`, '02-runners-blacksmith-and-the-cost-of-getting-fast.md#when-jobs-wait-to-start');
-  add(o.jobs?.subMinuteJobs / o.jobs?.jobs > 0.4 && o.jobs.billedMinutes > 1.5 * o.jobs.jobMinutes && o.jobs.providers[0]?.[0] !== 'GitHub-hosted', 3, () => `${o.jobs?.subMinuteJobs} of ${o.jobs?.jobs} jobs finish in under a minute but bill a whole one: merge them`, '07-shards-runners-and-billing.md');
-  add(pr.cancelInProgress === false, 4, 'Cancel superseded PR runs: no concurrency with cancel-in-progress', '04-run-only-what-a-change-can-reach.md');
-  add(slow && pr.scheduled === false, 3, 'Move broad checks to a scheduled sweep', '05-tiers-what-runs-where.md');
+  add(
+    o.jobs?.setupMinPerJob > 1 && !(o.jobs.setupShare < SETUP_SLIVER),
+    7,
+    () =>
+      `Each job spends ${o.jobs.setupMinPerJob.toFixed(1)} minutes on setup: cache dependencies and build once`,
+    '06-reuse-work-by-its-real-inputs.md',
+  );
+  add(
+    o.jobs?.shard && o.jobs.shard.maxOverMedian > 1.25,
+    7,
+    () =>
+      `"${o.jobs.shard.name}": the slowest shard takes ${o.jobs.shard.maxOverMedian.toFixed(2)}× the median, ${Math.round(o.jobs.shard.idleTail * 100)}% idle; balance shards by measured time`,
+    '07-shards-runners-and-billing.md',
+  );
+  add(
+    slow && !o.jobs?.shard && pr.shardsConfigured === false && o.jobs?.longest.minutes > 8,
+    6,
+    () =>
+      `"${o.jobs?.longest.name}" runs ${Math.round(o.jobs?.longest.minutes)} min in one job: shard it`,
+    '07-shards-runners-and-billing.md',
+  );
+  add(
+    o.tests?.over10s > 0,
+    6,
+    () =>
+      `${o.tests?.over10s} test file${o.tests?.over10s === 1 ? ' takes' : 's take'} over 10 s; the slowest, ${o.tests?.top[0]?.file}, takes ${Math.round(o.tests?.top[0]?.sec)} s`,
+    '10-slow-tests-the-method.md',
+  );
+  add(
+    o.wait.passedOnRerunRate > 0.03,
+    6,
+    () =>
+      `${Math.round(o.wait.passedOnRerunRate * 100)}% of PR heads went green only on a rerun: track and fix flakes`,
+    '11-flakes.md',
+  );
+  add(
+    o.wait.p90 > 2 * o.wait.p50 && o.wait.p90 > 10,
+    5,
+    () => `p90 is ${(o.wait.p90 / o.wait.p50).toFixed(1)}× p50: find what makes the slow runs slow`,
+    '12-budgets-health-and-spend.md',
+  );
+  add(
+    o.jobs?.queueP90Sec > 60,
+    5,
+    () =>
+      `Jobs wait ${Math.round(o.jobs.queueP90Sec)} s for a runner at p90${/^GitHub/.test(o.jobs.providers[0]?.[0] ?? '') ? ': GitHub-hosted runners are often slow to start, so price a faster provider' : ''}`,
+    '02-runners-blacksmith-and-the-cost-of-getting-fast.md#when-jobs-wait-to-start',
+  );
+  add(
+    o.jobs?.subMinuteJobs / o.jobs?.jobs > 0.4 &&
+      o.jobs.billedMinutes > 1.5 * o.jobs.jobMinutes &&
+      o.jobs.providers[0]?.[0] !== 'GitHub-hosted',
+    3,
+    () =>
+      `${o.jobs?.subMinuteJobs} of ${o.jobs?.jobs} jobs finish in under a minute but bill a whole one: merge them`,
+    '07-shards-runners-and-billing.md',
+  );
+  add(
+    pr.cancelInProgress === false,
+    4,
+    'Cancel superseded PR runs: no concurrency with cancel-in-progress',
+    '04-run-only-what-a-change-can-reach.md',
+  );
+  add(
+    slow && pr.scheduled === false,
+    3,
+    'Move broad checks to a scheduled sweep',
+    '05-tiers-what-runs-where.md',
+  );
   fixes.push(...graphFixes(o.jobGraph));
   fixes.push(...graphsFixes(o.graphs));
   add(pr.timeouts === false, 2, 'Set timeout-minutes on jobs', '03-workflow-anatomy.md');
-  add(slow && pr.eslint === true && pr.fastLint === false, 2, 'Lint with Oxlint or Biome', '09-workspace-tooling.md');
+  add(
+    slow && pr.eslint === true && pr.fastLint === false,
+    2,
+    'Lint with Oxlint or Biome',
+    '09-workspace-tooling.md',
+  );
   add(slow && pr.testRunner === 'jest', 2, 'Jest: consider Vitest', '09-workspace-tooling.md');
 
-  return fixes.sort((a, b) => b.weight - a.weight).map(({ text, page }) => ({ text, guide: GUIDE + page }));
+  return fixes
+    .sort((a, b) => b.weight - a.weight)
+    .map(({ text, page }) => ({ text, guide: GUIDE + page }));
 };
 
 // ---------- one repo ----------
 
 // Flags, not fixes: worth knowing, but not a CI problem the measurements show.
 const notesOf = (pr: Practices, language: string | undefined) => [
-  ...(pr.agentsMd?.length === 0 ? [{ text: 'No AGENTS.md: agents working here have no instructions, such as how to run one test', guide: GUIDE + '15-the-agent-workflow-around-ci.md' }] : []),
+  ...(pr.agentsMd?.length === 0
+    ? [
+        {
+          text: 'No AGENTS.md: agents working here have no instructions, such as how to run one test',
+          guide: GUIDE + '15-the-agent-workflow-around-ci.md',
+        },
+      ]
+    : []),
   ...stackNote(language),
 ];
 
@@ -804,12 +1237,22 @@ export const flagCounts = (graphs: {
   tasks: Flagged & { count: { cached: number } };
   unknown: string[];
 }) => {
-  const kinds = (sections: Flagged[], of: string[]) => new Set(sections.flatMap((section) => section.flags.map((flag) => flag.kind)).filter((kind) => of.includes(kind))).size;
+  const kinds = (sections: Flagged[], of: string[]) =>
+    new Set(
+      sections
+        .flatMap((section) => section.flags.map((flag) => flag.kind))
+        .filter((kind) => of.includes(kind)),
+    ).size;
   const found = kinds([graphs.packages, graphs.exports, graphs.tasks], GRAPH_FLAGS);
   const flaggable = (graphs.packages.count.nodes ?? 0) > 1 || graphs.tasks.count.cached > 0;
-  const unsure = graphs.unknown.length > 0 || graphs.packages.unknown.length > 0 || graphs.tasks.unknown.length > 0 || graphs.exports.count.undecided > 0;
+  const unsure =
+    graphs.unknown.length > 0 ||
+    graphs.packages.unknown.length > 0 ||
+    graphs.tasks.unknown.length > 0 ||
+    graphs.exports.count.undecided > 0;
   const path = graphs.jobs ? kinds([graphs.jobs], PATH_FLAGS) : 0;
-  const pathRead = graphs.jobs !== null && graphs.jobs.count.runs > 0 && graphs.jobs.unknown.length === 0;
+  const pathRead =
+    graphs.jobs !== null && graphs.jobs.count.runs > 0 && graphs.jobs.unknown.length === 0;
 
   return {
     pathFlags: path > 0 || pathRead ? path : NaN,
@@ -822,7 +1265,9 @@ const shown = <T extends { newest: unknown }>({ newest: _, ...rest }: T) => rest
 const metaOf = (gh: Gh, repo: string) => {
   const meta = gh.json(`repos/${repo}`, { absentOn: [404] });
   if (!meta)
-    throw new CliError(`GitHub has no repo ${repo} that this gh account can see. If it's private, the account needs access to it and the \`repo\` scope (\`gh auth refresh -s repo\`).`);
+    throw new CliError(
+      `GitHub has no repo ${repo} that this gh account can see. If it's private, the account needs access to it and the \`repo\` scope (\`gh auth refresh -s repo\`).`,
+    );
   return meta;
 };
 const sinceOf = (days: number) => new Date(Date.now() - days * DAY).toISOString().slice(0, 10);
@@ -835,11 +1280,28 @@ export const measure = (gh: Gh, repo: string, days: number) => {
   // other events don't crowd the PR runs out of the window.
   const prStream = readRuns(gh, repo, since, 'event=pull_request', MAX_RUN_PAGES);
   // Read back as far as the PR runs go, and no further: both streams are counted over the same days.
-  const targetStream = readRuns(gh, repo, since, 'event=pull_request_target', MAX_RUN_PAGES, prStream.from);
-  const mainStream = readRuns(gh, repo, since, `event=push&branch=${encodeURIComponent(meta.default_branch)}`, 3);
+  const targetStream = readRuns(
+    gh,
+    repo,
+    since,
+    'event=pull_request_target',
+    MAX_RUN_PAGES,
+    prStream.from,
+  );
+  const mainStream = readRuns(
+    gh,
+    repo,
+    since,
+    `event=push&branch=${encodeURIComponent(meta.default_branch)}`,
+    3,
+  );
   const from = Math.max(prStream.from, targetStream.from);
   const inWindow = (r: Run) => Date.parse(r.created_at) >= from;
-  const runs = [...prStream.runs.filter(inWindow), ...targetStream.runs.filter(inWindow), ...mainStream.runs];
+  const runs = [
+    ...prStream.runs.filter(inWindow),
+    ...targetStream.runs.filter(inWindow),
+    ...mainStream.runs,
+  ];
   const total = prStream.total;
 
   // The checks a set of runs holds: the ones that gate a merge, their minutes and the waits on each pushed head.
@@ -848,14 +1310,27 @@ export const measure = (gh: Gh, repo: string, days: number) => {
   const checksOf = (checks: Run[]) => {
     const gating = checks.filter((r) => !NOT_A_CHECK.test(r.name));
     const ci = ciMinutes(gh, repo, gating, meta.private === true);
-    return { checks, gating, ci, wait: waits(gating, first, ci.heavy, ranAny), allPushes: waits(gating, first, undefined, ranAny) };
+    return {
+      checks,
+      gating,
+      ci,
+      wait: waits(gating, first, ci.heavy, ranAny),
+      allPushes: waits(gating, first, undefined, ranAny),
+    };
   };
   const onPrs = checksOf(runs.filter((r) => PR_EVENTS.has(r.event)));
   // A repo whose pull requests run too little to time may check each one in its merge queue instead: a group's
   // build is then the wait on that pull request, and its runs are read only for such a repo, over the same days.
   const queued = (): ReturnType<typeof checksOf> | undefined => {
     if (onPrs.wait.timed >= MIN_TIMED) return undefined;
-    const groups = readRuns(gh, repo, since, `event=${QUEUE_EVENT}`, MAX_RUN_PAGES, from).runs.filter(inWindow);
+    const groups = readRuns(
+      gh,
+      repo,
+      since,
+      `event=${QUEUE_EVENT}`,
+      MAX_RUN_PAGES,
+      from,
+    ).runs.filter(inWindow);
     const withGroups = groups.length ? checksOf([...onPrs.checks, ...groups]) : undefined;
     return withGroups && withGroups.wait.timed >= MIN_TIMED ? withGroups : undefined;
   };
@@ -863,14 +1338,24 @@ export const measure = (gh: Gh, repo: string, days: number) => {
   const { checks: prRuns, gating, ci, wait, allPushes } = inQueue ?? onPrs;
   const left = [...new Set(prRuns.filter((r) => NOT_A_CHECK.test(r.name)).map((r) => r.name))];
   const covered = prRuns.length ? (Date.now() - from) / DAY : 0;
-  const main = waits(runs.filter((r) => r.event === 'push' && r.head_branch === meta.default_branch && !NOT_A_CHECK.test(r.name)));
+  const main = waits(
+    runs.filter(
+      (r) =>
+        r.event === 'push' && r.head_branch === meta.default_branch && !NOT_A_CHECK.test(r.name),
+    ),
+  );
   const bots = share(runs.filter((r) => r.actor?.login.endsWith('[bot]')).length, runs.length);
 
   // Jobs of the workflow that most often finishes last.
   const sample = gating
-    .filter((r) => workflowOf(r) === wait.lastWorkflow && r.conclusion === 'success' && r.run_attempt === 1)
+    .filter(
+      (r) =>
+        workflowOf(r) === wait.lastWorkflow && r.conclusion === 'success' && r.run_attempt === 1,
+    )
     .slice(0, JOB_SAMPLE);
-  const perRun = sample.map((r) => ({ run: r, jobs: readJobs(gh, repo, r.id) })).filter((x) => x.jobs.length);
+  const perRun = sample
+    .map((r) => ({ run: r, jobs: readJobs(gh, repo, r.id) }))
+    .filter((x) => x.jobs.length);
   const stats = perRun.map((x) => jobStats(x.jobs));
   const jobs = stats.length
     ? {
@@ -880,26 +1365,50 @@ export const measure = (gh: Gh, repo: string, days: number) => {
         jobMinutes: median(stats.map((s) => s.jobMinutes)),
         billedMinutes: median(stats.map((s) => s.billedMinutes)),
         subMinuteJobs: Math.round(median(stats.map((s) => s.subMinuteJobs))),
-        queueP50Sec: pct(stats.flatMap((s) => s.queueSec), 0.5),
-        queueP90Sec: pct(stats.flatMap((s) => s.queueSec), 0.9),
+        queueP50Sec: pct(
+          stats.flatMap((s) => s.queueSec),
+          0.5,
+        ),
+        queueP90Sec: pct(
+          stats.flatMap((s) => s.queueSec),
+          0.9,
+        ),
         // A run whose steps took no time, or had none timed, has no share or mean: it's left out, not the median.
         setupShare: median(stats.map((s) => s.setupShare).filter(Number.isFinite)),
         setupMinPerJob: median(stats.map((s) => s.setupMinPerJob).filter(Number.isFinite)),
-        critical: count(stats, (s) => s.critical.name).slice(0, 1).map(([name]) => ({
-          name,
-          minutes: median(stats.filter((s) => s.critical.name === name).map((s) => s.critical.minutes)),
-          shareOfSpan: median(stats.filter((s) => s.critical.name === name).map((s) => s.critical.shareOfSpan)),
-        }))[0]!,
-        longest: count(stats, (s) => s.longest.name).slice(0, 1).map(([name]) => ({
-          name,
-          minutes: median(stats.filter((s) => s.longest.name === name).map((s) => s.longest.minutes)),
-        }))[0]!,
-        providers: count(stats.flatMap((s) => s.providers), (p) => p).slice(0, 3),
+        critical: count(stats, (s) => s.critical.name)
+          .slice(0, 1)
+          .map(([name]) => ({
+            name,
+            minutes: median(
+              stats.filter((s) => s.critical.name === name).map((s) => s.critical.minutes),
+            ),
+            shareOfSpan: median(
+              stats.filter((s) => s.critical.name === name).map((s) => s.critical.shareOfSpan),
+            ),
+          }))[0]!,
+        longest: count(stats, (s) => s.longest.name)
+          .slice(0, 1)
+          .map(([name]) => ({
+            name,
+            minutes: median(
+              stats.filter((s) => s.longest.name === name).map((s) => s.longest.minutes),
+            ),
+          }))[0]!,
+        providers: count(
+          stats.flatMap((s) => s.providers),
+          (p) => p,
+        ).slice(0, 3),
         // The shard group that's the slowest in the most sampled runs, not only in the newest.
         shard: stats.some((s) => s.shardGroups[0])
           ? (() => {
-              const name = count(stats.flatMap((s) => s.shardGroups.slice(0, 1)), (g) => g.name)[0]![0];
-              const gs = stats.map((s) => s.shardGroups.find((g) => g.name === name)).filter((g) => !!g);
+              const name = count(
+                stats.flatMap((s) => s.shardGroups.slice(0, 1)),
+                (g) => g.name,
+              )[0]![0];
+              const gs = stats
+                .map((s) => s.shardGroups.find((g) => g.name === name))
+                .filter((g) => !!g);
               return {
                 name,
                 shards: gs[0]!.shards,
@@ -917,13 +1426,22 @@ export const measure = (gh: Gh, repo: string, days: number) => {
   let tests: ReturnType<typeof slowTests> | undefined;
   if (perRun[0]) {
     const s = jobStats(perRun[0].jobs);
-    const picks = [s.longest, ...s.shardGroups.slice(0, 1).flatMap((g) => {
-      const j = perRun[0]!.jobs.filter((x) => x.name.replace(SHARD, '#') === g.name).sort((a, b) => b.completed_at!.localeCompare(a.completed_at!))[0];
-      return j ? [{ id: j.id, name: j.name }] : [];
-    })];
+    const picks = [
+      s.longest,
+      ...s.shardGroups.slice(0, 1).flatMap((g) => {
+        const j = perRun[0]!.jobs
+          .filter((x) => x.name.replace(SHARD, '#') === g.name)
+          .sort((a, b) => b.completed_at!.localeCompare(a.completed_at!))[0];
+        return j ? [{ id: j.id, name: j.name }] : [];
+      }),
+    ];
     // The job that spends longest in steps named for tests.
     const testTime = (j: Job) =>
-      (j.steps ?? []).filter((x) => /test|spec|vitest|jest|pytest|nextest/i.test(x.name) && x.started_at && x.completed_at)
+      (j.steps ?? [])
+        .filter(
+          (x) =>
+            /test|spec|vitest|jest|pytest|nextest/i.test(x.name) && x.started_at && x.completed_at,
+        )
         .reduce((a, x) => a + seconds(x.started_at!, x.completed_at!), 0);
     const testy = perRun[0].jobs
       .filter((j) => testTime(j) > 0)
@@ -936,7 +1454,15 @@ export const measure = (gh: Gh, repo: string, days: number) => {
 
   // Remembered, so the graphs reread the stack's manifests from memory.
   const source = remembered(githubSource(gh, repo, meta.default_branch));
-  const { profile, mergedPerWeek, merged } = profileOf(gh, repo, meta, source.tree, prRuns.length, covered, since);
+  const { profile, mergedPerWeek, merged } = profileOf(
+    gh,
+    repo,
+    meta,
+    source.tree,
+    prRuns.length,
+    covered,
+    since,
+  );
   // The bots' merged pull requests come from the profile's search, remembered: no new call.
   const pr = practices(source, historyOf(merged));
   // Workflow files and the languages answer are remembered from the reads before: no second call.
@@ -949,7 +1475,16 @@ export const measure = (gh: Gh, repo: string, days: number) => {
     runners: jobs?.providers,
   });
   // The sampled runs' jobs and the workflow files are remembered from the reads above: no new calls.
-  const jobGraph = jobGraphOf(source.read, perRun.map((x) => ({ id: x.run.id, path: x.run.path, jobs: readAllJobs(gh, repo, x.run.id) as ApiJob[] })), meta.private === true, repo);
+  const jobGraph = jobGraphOf(
+    source.read,
+    perRun.map((x) => ({
+      id: x.run.id,
+      path: x.run.path,
+      jobs: readAllJobs(gh, repo, x.run.id) as ApiJob[],
+    })),
+    meta.private === true,
+    repo,
+  );
   // The entry files and task configs: GraphQL blob batches at the tree's ids, counted here.
   const callsBefore = gh.calls;
   const graphs = graphsOf({ source, stack, jobGraph });
@@ -963,8 +1498,17 @@ export const measure = (gh: Gh, repo: string, days: number) => {
     vcpuMinutesPerMergedPr: r1(ci.vcpuMinutes / mergedInWindow),
     expectedVcpuMinutesPerMergedPr: r1(expectedVcpuMinutesPerMergedPr(profile.linesOfCode)),
     sizedShare: Number.isFinite(ci.sizedShare) ? Math.round(ci.sizedShare * 100) / 100 : null,
+    // An estimate at list prices, of the minutes on runners that have one. It isn't part of the score.
+    usdPerMergedPr: ci.pricedShare > 0 ? r2(ci.usd / mergedInWindow) : null,
+    pricedShare: Number.isFinite(ci.pricedShare) ? Math.round(ci.pricedShare * 100) / 100 : null,
+    standardRunnersFree: meta.private !== true,
+    runners: ci.runners,
+    // The pages the prices were read from are `PRICES.sources`: a report holds no link but its guides'.
+    prices: { date: PRICES.date, providers: PRICES.sources.map(([name]) => name) },
     expectedMinutesPerMergedPr: r1(expectedMinutesPerMergedPr(profile.linesOfCode)),
-    expectedWait: r1(expectedWait(profile.linesOfCode, profile.languages[0]?.[0] as string | undefined)),
+    expectedWait: r1(
+      expectedWait(profile.linesOfCode, profile.languages[0]?.[0] as string | undefined),
+    ),
     workflowsOnPrs: ci.workflows,
   };
 
@@ -1001,7 +1545,10 @@ export const measure = (gh: Gh, repo: string, days: number) => {
     configs: outsideConfigs(source.tree.blobs.map((b) => b.path)),
     treeTruncated: source.tree.truncated,
     // Not asked when there's no score to rest on them: too few timed pushes, or a part with nothing measured.
-    outside: timedEnough && !empty.length ? outsideOn(gh, repo, wait.newest) : { sampled: 0, read: 0, pushes: [] },
+    outside:
+      timedEnough && !empty.length
+        ? outsideOn(gh, repo, wait.newest)
+        : { sampled: 0, read: 0, pushes: [] },
   });
   const enough = timedEnough && thin === undefined;
   const unscored = timedEnough
@@ -1022,7 +1569,13 @@ export const measure = (gh: Gh, repo: string, days: number) => {
     defaultBranch: meta.default_branch as string,
     unscored,
     profile,
-    window: { days: r1(covered), runs: prStream.runs.length + (inQueue ? inQueue.checks.length - onPrs.checks.length : 0), runsInPeriod: total, truncated: total > prStream.fetched, mainDays: r1(mainStream.days) },
+    window: {
+      days: r1(covered),
+      runs: prStream.runs.length + (inQueue ? inQueue.checks.length - onPrs.checks.length : 0),
+      runsInPeriod: total,
+      truncated: total > prStream.fetched,
+      mainDays: r1(mainStream.days),
+    },
     size: sizeClass((wait.heads / Math.max(covered, 0.5)) * 7, profile.linesOfCode),
     headsPerWeek: Math.round((wait.heads / Math.max(covered, 0.5)) * 7),
     score: enough ? score : null,
@@ -1032,8 +1585,20 @@ export const measure = (gh: Gh, repo: string, days: number) => {
     detail,
     efficiency,
     evidence: enough ? evidence : { ...evidence, confidence: null, reasons: [] },
-    wait: { ...shown(wait), from: inQueue ? ('merge-queue' as const) : ('pull-requests' as const), leftOut: left, heavyWorkflows: ci.heavyNames, allPushesP50: allPushes.p50 },
-    main: { heads: main.heads, p50: main.p50, p90: main.p90, redRate: main.redRate, redBy: main.redBy },
+    wait: {
+      ...shown(wait),
+      from: inQueue ? ('merge-queue' as const) : ('pull-requests' as const),
+      leftOut: left,
+      heavyWorkflows: ci.heavyNames,
+      allPushesP50: allPushes.p50,
+    },
+    main: {
+      heads: main.heads,
+      p50: main.p50,
+      p90: main.p90,
+      redRate: main.redRate,
+      redBy: main.redBy,
+    },
     botRunShare: bots,
     jobs,
     jobGraph,
@@ -1070,7 +1635,8 @@ export const provenanceOf = (gh: Gh, cacheDir?: string, savedTo?: string) => ({
 
 /** One GitHub repo's report, the object `--json` prints, from code. Reads go through `gh api`. */
 export const scoreRepo = (repo: string, { days = 7, token, cacheDir }: ScoreOptions = {}) => {
-  if (!Number.isInteger(days) || days < 1 || days > 90) throw new CliError('days takes a whole number from 1 to 90.', 2);
+  if (!Number.isInteger(days) || days < 1 || days > 90)
+    throw new CliError('days takes a whole number from 1 to 90.', 2);
 
   const gh = new Gh(cacheDir ? new ApiCache(cacheDir) : undefined, token);
   const report = measure(gh, repo, days);
@@ -1082,16 +1648,27 @@ export const scoreRepo = (repo: string, { days = 7, token, cacheDir }: ScoreOpti
  * and `practicesDate`, the day they were. Everything else is as stored. It reads only what the practices need: the repo,
  * its tree and files, and the window's merged pull requests, one search, over `days` back from now.
  */
-export const rereadPractices = <R extends { repo: string | null }>(report: R, { days = 7, token, cacheDir }: ScoreOptions = {}) => {
-  if (typeof report.repo !== 'string') throw new CliError("A checkout's report has no GitHub repo to read again.", 2);
-  if (!Number.isInteger(days) || days < 1 || days > 90) throw new CliError('days takes a whole number from 1 to 90.', 2);
+export const rereadPractices = <R extends { repo: string | null }>(
+  report: R,
+  { days = 7, token, cacheDir }: ScoreOptions = {},
+) => {
+  if (typeof report.repo !== 'string')
+    throw new CliError("A checkout's report has no GitHub repo to read again.", 2);
+  if (!Number.isInteger(days) || days < 1 || days > 90)
+    throw new CliError('days takes a whole number from 1 to 90.', 2);
 
   const r = report as any;
   const gh = new Gh(cacheDir ? new ApiCache(cacheDir) : undefined, token);
   const meta = metaOf(gh, report.repo);
   const source = remembered(githubSource(gh, report.repo, meta.default_branch));
   const pr = practices(source, historyOf(mergedPrs(gh, meta.full_name, sinceOf(days))));
-  const outcomes = { wait: r.wait ?? {}, jobs: r.jobs, tests: r.tests, jobGraph: r.jobGraph, graphs: r.graphs };
+  const outcomes = {
+    wait: r.wait ?? {},
+    jobs: r.jobs,
+    tests: r.tests,
+    jobGraph: r.jobGraph,
+    graphs: r.graphs,
+  };
 
   return {
     ...report,
@@ -1108,7 +1685,14 @@ export const inventoryLocal = (root: string, reason: string) => {
   const pr = practices(source);
   const { codeBytes: _, ...profile } = treeProfile(source.tree);
   // A checkout has no GitHub languages or jobs: those stay unknown.
-  const stack = stackOf({ source, manifestPaths: manifestPaths(source.tree), workflows: workflowFiles(source), languages: undefined, packages: profile.packages, runners: undefined });
+  const stack = stackOf({
+    source,
+    manifestPaths: manifestPaths(source.tree),
+    workflows: workflowFiles(source),
+    languages: undefined,
+    packages: profile.packages,
+    runners: undefined,
+  });
   const graphs = graphsOf({ source, stack });
   graphs.read.calls = 0;
 
@@ -1131,4 +1715,3 @@ export const inventoryLocal = (root: string, reason: string) => {
 };
 
 export type Inventory = ReturnType<typeof inventoryLocal>;
-
