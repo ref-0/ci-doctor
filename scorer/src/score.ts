@@ -10,6 +10,7 @@ import { ApiCache, Gh } from './gh.ts';
 import { graphsFixes, graphsOf } from './graphs.ts';
 import { graphFixes, jobGraphOf, SETUP_STEP, type ApiJob } from './job-graph.ts';
 import { costOf, priceOf, PRICES, runnerOf, vcpusOf } from './runners.ts';
+import { LINK, UNSAFE } from './safe-text.ts';
 import { githubSource, localSource, remembered, type Source, type Tree } from './source.ts';
 import { historyOf, practices, workflowFiles, type Practices } from './practices.ts';
 import { ecosystemOf, stackOf } from './stack.ts';
@@ -806,7 +807,7 @@ export const SLOW_STEP_SEC = 30;
 const STEP_NAME_CHARS = 80;
 // A step with no name of its own is named for its command, which can hold a link or a control character: a report
 // holds neither, so such a step isn't listed.
-const UNSAFE_STEP = /:\/\/|\bwww\.|[\u0000-\u001f\u007f-\u009f\u202a-\u202e\u2066-\u2069]|<\/ci-report|```/i;
+const unsafeStep = (name: string) => LINK.test(name) || UNSAFE.test(name);
 
 /** The operating system a job's runner has, from its labels: Linux where they name no other. */
 const osOf = (labels: string[]) => {
@@ -833,7 +834,9 @@ const otherOsLegs = (jobs: Job[]) =>
     .flatMap((legs) => legs.filter((j) => osOf(j.labels) !== 'linux'));
 
 /** The sampled jobs' steps, slowest median first: each with the runs it was timed in and its p50 and p90 seconds. */
-const slowestSteps = (timed: Map<string, { workflow: string; job: string; step: string; sec: number[] }>) =>
+const slowestSteps = (
+  timed: Map<string, { workflow: string; job: string; step: string; sec: number[] }>,
+) =>
   [...timed.values()]
     .map(({ sec, ...step }) => ({
       ...step,
@@ -948,7 +951,7 @@ const ciMinutes = (gh: Gh, repo: string, prRuns: Run[], isPrivate: boolean) => {
       otherOsJobs.set(osLegName(j.name), (otherOsJobs.get(osLegName(j.name)) ?? 0) + dur(j));
     for (const j of jobs.flat())
       for (const s of j.steps ?? []) {
-        if (!s.started_at || !s.completed_at || UNSAFE_STEP.test(s.name)) continue;
+        if (!s.started_at || !s.completed_at || unsafeStep(s.name)) continue;
         // A matrix's legs and a group's shards run the same step: one row for them all.
         const job = anyLegName(j.name);
         const key = JSON.stringify([workflowOf(rs[0]!), job, s.name]);
