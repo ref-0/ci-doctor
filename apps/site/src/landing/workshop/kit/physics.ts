@@ -1,4 +1,41 @@
-import { type Block, bench, groundAt, roam } from '../layout';
+/** A point on the floor, across (`x`, left to right) and back to front (`z`), in the scene's units. */
+export interface Spot {
+  readonly x: number;
+  readonly z: number;
+}
+
+/**
+ * A box standing on the floor: its middle, half its width and depth, how far it's turned about the
+ * vertical, in radians, and how tall it stands.
+ */
+export interface Block extends Spot {
+  readonly halfWidth: number;
+  readonly halfDepth: number;
+  readonly turn: number;
+  readonly top: number;
+}
+
+/** Whether a point lies inside a block grown by `margin` on every side. */
+export const inside = (block: Block, point: Spot, margin = 0) => {
+  const [dx, dz] = [point.x - block.x, point.z - block.z];
+  const [cos, sin] = [Math.cos(block.turn), Math.sin(block.turn)];
+  const across = dx * cos - dz * sin;
+  const deep = dx * sin + dz * cos;
+
+  return Math.abs(across) <= block.halfWidth + margin && Math.abs(deep) <= block.halfDepth + margin;
+};
+
+/**
+ * The floor things stand, walk and land on: how far either way of its middle they may go, across
+ * and back to front, the strip along its edges they keep off, and how high the ground stands at a
+ * point across.
+ */
+export interface Floor {
+  readonly halfWidth: number;
+  readonly halfDepth: number;
+  readonly rim: number;
+  readonly groundAt: (x: number) => number;
+}
 
 /** A point or a velocity in the scene: across, up and back to front. */
 export interface Vec {
@@ -82,14 +119,14 @@ const bounceOff = (body: Body, nx: number, ny: number, nz: number) => {
  * Pushes a body out of a block it overlaps, standing on the ground under it, the bench's top or
  * the page off its ends, up to the block's top, and bounces it off the face it met.
  */
-const meetBlock = (body: Body, block: Block, hits: Array<Hit>) => {
+const meetBlock = (floor: Floor, body: Body, block: Block, hits: Array<Hit>) => {
   const { position, radius } = body;
   const dx = position.x - block.x;
   const dz = position.z - block.z;
   const far = Math.max(block.halfWidth, block.halfDepth) * 1.5 + radius;
   if (Math.abs(dx) >= far || Math.abs(dz) >= far) return;
 
-  const base = groundAt(block.x);
+  const base = floor.groundAt(block.x);
   const cos = Math.cos(block.turn);
   const sin = Math.sin(block.turn);
   const across = dx * cos - dz * sin;
@@ -155,14 +192,14 @@ const meetLedge = (body: Body, ledges: Ledges, was: number, seconds: number, hit
 const before: Array<number> = [];
 
 /** Keeps a body above the ground, the bench's top or the page off its ends, and inside the rim, bouncing it off each. */
-const meetBench = (body: Body, hits: Array<Hit>) => {
+const meetBench = (floor: Floor, body: Body, hits: Array<Hit>) => {
   const { position } = body;
-  const reachX = roam.halfWidth - bench.rim - body.radius;
-  const reachZ = bench.halfDepth - bench.rim - body.radius;
-  const floor = groundAt(position.x) + body.radius;
+  const reachX = floor.halfWidth - floor.rim - body.radius;
+  const reachZ = floor.halfDepth - floor.rim - body.radius;
+  const ground = floor.groundAt(position.x) + body.radius;
 
-  if (position.y < floor) {
-    position.y = floor;
+  if (position.y < ground) {
+    position.y = ground;
     body.grounded = true;
     rebound(body, 0, 1, 0, hits);
   }
@@ -239,77 +276,79 @@ const meetBody = (a: Body, b: Body, hits: Array<Hit>) => {
 };
 
 /**
- * Moves every free body on by `seconds`: it falls, flies, slides to a stop where it rests, and
- * bounces off the bench, its rim, the blocks standing on it and the other bodies, and comes down
- * on any of `ledges` on the page round the workshop, to rest there a while. Bodies that aren't
- * free stay where their owners put them, and push the free ones aside. Says each meeting harder
- * than a nudge, for whoever wants to react.
+ * Moves every free body on by `seconds`, on `floor`, taken once: it falls, flies, slides to a stop
+ * where it rests, and bounces off the floor, its rim, the blocks standing on it and the other
+ * bodies, and comes down on any of `ledges` on the page round the workshop, to rest there a while.
+ * Bodies that aren't free stay where their owners put them, and push the free ones aside. Says
+ * each meeting harder than a nudge, for whoever wants to react.
  */
-export const stepBodies = (
-  bodies: ReadonlyArray<Body>,
-  blocks: ReadonlyArray<Block>,
-  seconds: number,
-  ledges: Ledges | null = null,
-): ReadonlyArray<Hit> => {
-  const hits: Array<Hit> = [];
+export const stepBodiesOn =
+  (floor: Floor) =>
+  (
+    bodies: ReadonlyArray<Body>,
+    blocks: ReadonlyArray<Block>,
+    seconds: number,
+    ledges: Ledges | null = null,
+  ): ReadonlyArray<Hit> => {
+    const hits: Array<Hit> = [];
 
-  for (let index = 0; index < bodies.length; index++) {
-    const body = bodies[index];
-    if (body === undefined) continue;
+    for (let index = 0; index < bodies.length; index++) {
+      const body = bodies[index];
+      if (body === undefined) continue;
 
-    before[index] = body.position.y;
+      before[index] = body.position.y;
 
-    if (!body.free) continue;
+      if (!body.free) continue;
 
-    const { position, velocity } = body;
-    velocity.y -= gravity * seconds;
-    position.x += velocity.x * seconds;
-    position.y += velocity.y * seconds;
-    position.z += velocity.z * seconds;
-    body.grounded = false;
-  }
-
-  for (let a = 0; a < bodies.length; a++) {
-    const first = bodies[a];
-    if (first === undefined) continue;
-
-    for (let b = a + 1; b < bodies.length; b++) {
-      const second = bodies[b];
-      if (second !== undefined && (first.free || second.free)) meetBody(first, second, hits);
-    }
-  }
-
-  for (let index = 0; index < bodies.length; index++) {
-    const body = bodies[index];
-    if (body === undefined) continue;
-
-    if (!body.free) {
-      body.perched = 0;
-      continue;
+      const { position, velocity } = body;
+      velocity.y -= gravity * seconds;
+      position.x += velocity.x * seconds;
+      position.y += velocity.y * seconds;
+      position.z += velocity.z * seconds;
+      body.grounded = false;
     }
 
-    for (const block of blocks) meetBlock(body, block, hits);
-    meetBench(body, hits);
+    for (let a = 0; a < bodies.length; a++) {
+      const first = bodies[a];
+      if (first === undefined) continue;
 
-    const tipping = body.perched > ledge.rest;
-    if (ledges === null) body.perched = 0;
-    else meetLedge(body, ledges, before[index] ?? body.position.y, seconds, hits);
-
-    if (!body.grounded) continue;
-
-    const { velocity } = body;
-    const kept = tipping && body.perched > 0 ? 1 : Math.max(0, 1 - friction * seconds);
-    velocity.x *= kept;
-    velocity.z *= kept;
-
-    if (Math.hypot(velocity.x, velocity.z) < settle.slide) {
-      velocity.x = 0;
-      velocity.z = 0;
+      for (let b = a + 1; b < bodies.length; b++) {
+        const second = bodies[b];
+        if (second !== undefined && (first.free || second.free)) meetBody(first, second, hits);
+      }
     }
-  }
 
-  return hits;
-};
+    for (let index = 0; index < bodies.length; index++) {
+      const body = bodies[index];
+      if (body === undefined) continue;
+
+      if (!body.free) {
+        body.perched = 0;
+        continue;
+      }
+
+      for (const block of blocks) meetBlock(floor, body, block, hits);
+      meetBench(floor, body, hits);
+
+      const tipping = body.perched > ledge.rest;
+      if (ledges === null) body.perched = 0;
+      else meetLedge(body, ledges, before[index] ?? body.position.y, seconds, hits);
+
+      if (!body.grounded) continue;
+
+      const { velocity } = body;
+      const kept = tipping && body.perched > 0 ? 1 : Math.max(0, 1 - friction * seconds);
+      velocity.x *= kept;
+      velocity.z *= kept;
+
+      if (Math.hypot(velocity.x, velocity.z) < settle.slide) {
+        velocity.x = 0;
+        velocity.z = 0;
+      }
+    }
+
+    return hits;
+  };
 
 /** Whether a body has come to rest: on something, and all but still. */
 export const resting = (body: Body) =>

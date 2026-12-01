@@ -1,3 +1,4 @@
+import type { Spot } from './kit/physics';
 import {
   CircleGeometry,
   type Group,
@@ -8,7 +9,7 @@ import {
   TorusGeometry,
 } from 'three';
 
-import { pool, type Spot } from './layout';
+import { pool } from './layout';
 import { bake, cylinder, groupOf, part } from './kit/parts';
 
 /**

@@ -1,8 +1,9 @@
+import type { Face, Say } from './kit/drawings';
 import {
   belt,
   bench,
+  floor,
   bin,
-  type Block,
   bookAt,
   bookSpot,
   danceFloor,
@@ -10,7 +11,6 @@ import {
   groundAt,
   hauler as haulerLayout,
   hopper,
-  inside,
   lookouts,
   pad,
   pile,
@@ -21,7 +21,6 @@ import {
   shelf,
   slotAt,
   slotSpot,
-  type Spot,
   sprayFrom,
   type StationKind,
   switchBox,
@@ -38,11 +37,19 @@ import {
   strand,
   takeOn,
 } from './hauler';
-import { aloftAt, flightOf, landedAt } from './kit/coat-flight';
+import { aloftAt, flightOf, type Grounds, landedAt } from './kit/coat-flight';
 import { arcAt, hop, hopAt } from './kit/ledges';
 import { descend, leave, note, type Rider, stepLimbo, stop } from './limbo';
 import { clearBetween, pathBetween, standBy, takenAt } from './kit/paths';
-import { type Hit, resting, stepBodies, type Vec } from './kit/physics';
+import {
+  type Hit,
+  resting,
+  stepBodiesOn,
+  type Vec,
+  type Block,
+  inside,
+  type Spot,
+} from './kit/physics';
 import { lineOf, markStory, stepStory } from './story';
 import { planOrder, type UpgradeSkill, upgrades } from './upgrades';
 import {
@@ -54,7 +61,6 @@ import {
   type Circuit,
   circuits,
   type Crate,
-  type Face,
   foamAt,
   bowing,
   foamed,
@@ -79,7 +85,6 @@ import {
   ride,
   recharging,
   type Robot,
-  type Say,
   seat,
   settleFoam,
   shaftFall,
@@ -106,6 +111,17 @@ import {
   type Work,
   type World,
 } from './world';
+
+/** Moves the workshop's free bodies on, on its floor. */
+const stepBodies = stepBodiesOn(floor);
+
+/** The floor the coated robot flies over and lands on: the bench, and a robot's width. */
+const coatGrounds: Grounds = {
+  halfWidth: bench.halfWidth,
+  halfDepth: bench.halfDepth,
+  groundAt,
+  radius: robotRadius,
+};
 
 /** The motion and the words for working with each tool, or by hand, reading. */
 const workWith: Readonly<Record<ToolKind | 'book', readonly [Motion, string]>> = {
@@ -3944,6 +3960,7 @@ export const letGoOf = (world: World, robot: Robot, velocity: Vec, still: boolea
     heading: robot.heading,
     edge: world.offstage,
     free: landable(world, robot),
+    grounds: coatGrounds,
   });
   robot.mode = 'aloft';
   robot.modeFor = 0;

@@ -1,7 +1,22 @@
 import { CanvasTexture, SRGBColorSpace } from 'three';
 
 import type { Inks } from './inks';
-import type { Face, Say } from '../world';
+
+/** What a robot's face shows on its visor. */
+export type Face =
+  | 'calm'
+  | 'happy'
+  | 'focus'
+  | 'surprised'
+  | 'dizzy'
+  | 'annoyed'
+  | 'curious'
+  | 'proud'
+  | 'lowBattery'
+  | 'charging';
+
+/** The mark that pops up over a robot's head for a moment, a light bulb among them, or none. */
+export type Say = '!' | '?' | '♪' | '…' | '✓' | 'bulb' | null;
 
 /** A canvas of the given size, with its 2D context. */
 export const canvasOf = (width: number, height: number) => {

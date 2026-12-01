@@ -31,6 +31,7 @@ import {
   SpotLight,
   Texture,
   Vector2,
+  Vector3,
   WebGLRenderer,
   WebGLRenderTarget,
 } from 'three';
@@ -46,9 +47,7 @@ import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js'
 import { CopyShader } from 'three/addons/shaders/CopyShader.js';
 
 import { type Batches, batchesOf, stagedLayer } from './batches';
-import { switchBox } from '../layout';
 import { beforeFrame, meshIn, shadeLayer } from './parts';
-import { sun, sunLayer } from '../room-model';
 import { type Puffs, puffsOf } from './sprites';
 
 /**
@@ -476,6 +475,24 @@ const texturesIn = (part: Object3D): ReadonlyArray<Texture> => {
   return [...found];
 };
 
+/**
+ * Where the sun is: low behind the back wall and off to the left, so its light falls through the
+ * windows in long slanted shafts onto the floor in front of the belt, every shadow stretches
+ * forward and to the right, and no glint off the tops of things catches the viewer's eye.
+ * `toward` points at it; `travel` is the way its light goes.
+ */
+export const sun = {
+  toward: new Vector3(-0.587, 0.407, -0.7).normalize(),
+  travel: new Vector3(0.587, -0.407, 0.7).normalize(),
+} as const;
+
+/**
+ * The layer only the sun's shadow sees: a stand-in for the building round the windows, taller
+ * than the back wall and reaching on past its sunward end, so sunlight reaches the floor near the
+ * wall only through the windows.
+ */
+export const sunLayer = 1;
+
 /** A renderer for the workshop: soft shadows, filmic tone, and a clear background so the page shows round the bench. */
 export const rendererOf = () => {
   const renderer = new WebGLRenderer({
@@ -572,9 +589,14 @@ const tints = {
  * the line and a softer one over the middle, so the corners fall dark but for the screens and the
  * floodlights; a faint moonlight comes from behind, and the lamp over the switch box shines when
  * the wall lamps do. The studio gives metal something to reflect,
- * dimmer at night. `ease` halves the shadows' detail, for when frames run slow.
+ * dimmer at night. `ease` halves the shadows' detail, for when frames run slow. `corner` is where
+ * the switch box stands, its lamp over it.
  */
-export const lightsOf = (renderer: WebGLRenderer, scene: Scene) => {
+export const lightsOf = (
+  renderer: WebGLRenderer,
+  scene: Scene,
+  corner: { readonly x: number; readonly z: number },
+) => {
   const environment = new PMREMGenerator(renderer);
   const studio = studioOf();
   scene.environment = environment.fromScene(studio, 0.03).texture;
@@ -605,7 +627,7 @@ export const lightsOf = (renderer: WebGLRenderer, scene: Scene) => {
   const fill = new HemisphereLight('#ffffff', '#2a2622', 0.8);
 
   const cornerLamp = new PointLight('#ffd7a3', 0, 5.5, 1.6);
-  cornerLamp.position.set(switchBox.x + 0.5, 2.3, switchBox.z + 1.2);
+  cornerLamp.position.set(corner.x + 0.5, 2.3, corner.z + 1.2);
 
   const daylight = new DirectionalLight('#ffd9a6', 0);
   daylight.target.position.set(0, 0, -0.6);

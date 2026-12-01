@@ -14,11 +14,11 @@ import {
   MeshBasicMaterial,
   MeshStandardMaterial,
   ShaderMaterial,
-  Vector3,
 } from 'three';
 
 import { canvasOf, drawWall, textureOf } from './kit/drawings';
 import type { Inks } from './kit/inks';
+import { sun, sunLayer } from './kit/render';
 import { belt, bench, hatch, platform, switchBox, wall } from './layout';
 import { clouds, far, type Outside, outsideOf } from './outside-model';
 import {
@@ -40,24 +40,6 @@ const sides = { x: bench.halfWidth + 0.1 } as const;
 
 /** The windows along the back wall, over the belt: each one's middle across, and their size and height. */
 const windows = { at: [-2.4, -0.9, 0.6, 2.1, 3.6], wide: 1.12, low: 0.98, high: 1.66 } as const;
-
-/**
- * Where the sun is: low behind the back wall and off to the left, so its light falls through the
- * windows in long slanted shafts onto the floor in front of the belt, every shadow stretches
- * forward and to the right, and no glint off the tops of things catches the viewer's eye.
- * `toward` points at it; `travel` is the way its light goes.
- */
-export const sun = {
-  toward: new Vector3(-0.587, 0.407, -0.7).normalize(),
-  travel: new Vector3(0.587, -0.407, 0.7).normalize(),
-} as const;
-
-/**
- * The layer only the sun's shadow sees: a stand-in for the building round the windows, taller
- * than the back wall and reaching on past its sunward end, so sunlight reaches the floor near the
- * wall only through the windows.
- */
-export const sunLayer = 1;
 
 /** How tall the building stands behind the back wall, and how far it reaches past the wall's left end, toward the sun, for the sun's shadow. */
 const building = { high: 2.4, reach: 3.5 } as const;

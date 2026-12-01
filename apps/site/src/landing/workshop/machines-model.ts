@@ -1,3 +1,4 @@
+import type { Spot } from './kit/physics';
 import {
   AdditiveBlending,
   CircleGeometry,
@@ -14,7 +15,7 @@ import {
 
 import { canvasOf, drawNameplate, textureOf } from './kit/drawings';
 import type { Inks } from './kit/inks';
-import { belt, press, type Spot, wall } from './layout';
+import { belt, press, wall } from './layout';
 import {
   bake,
   ball,

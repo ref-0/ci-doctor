@@ -1,6 +1,4 @@
-import { bench, groundAt, robotRadius, type Spot } from '../layout';
-import type { Vec } from './physics';
-import type { Motion } from '../world';
+import type { Spot, Vec } from './physics';
 
 /**
  * What the coated robot does once the visitor lets go of it: it never falls. Let go of gently, it
@@ -18,8 +16,8 @@ export const floating = {
   rights: 0.55,
   /** How fast it moves itself at most, in units a second, righting itself over to where it sinks. */
   sidles: 3.5,
-  /** How high its middle hangs at least, over the floor, before it sinks. */
-  hangsAt: robotRadius + 0.55,
+  /** How high its middle hangs at least, over the floor, before it sinks, more than a robot stands. */
+  hangsOver: 0.55,
   /** How long it hangs before it sinks, in seconds. */
   hangs: 0.5,
   /** How long it sinks for, in seconds: the least, and more by the root of the height it sinks. */
@@ -62,16 +60,36 @@ export const flying = {
   shoutsIn: 1.5,
 } as const;
 
-/** Where in the room the throw may carry it to hover: how far either way of the middle, how high its middle hangs, and how far back and forward. */
-const hoverRoom = { across: 5, low: robotRadius + 1.2, high: 3, back: -2.4, front: 2.6 } as const;
+/**
+ * The floor the coated robot flies over and lands on: half the bench's width and depth, how high
+ * the ground stands at a point across, and how wide a robot is.
+ */
+export interface Grounds {
+  readonly halfWidth: number;
+  readonly halfDepth: number;
+  readonly groundAt: (x: number) => number;
+  readonly radius: number;
+}
 
-/** Where on the floor it lands: anywhere in the room after a drop, and after a flight in front of the middle, clear of the money pile, where the last pass can reach. */
-const landingRooms = {
-  room: { across: bench.halfWidth - 1, back: -bench.halfDepth + 1.6, front: bench.halfDepth - 1 },
-  flight: { across: 4.5, back: 1.3, front: 2.4 },
-} as const;
+/** Where in the room the throw may carry it to hover: how far either way of the middle, how high its middle hangs, more than a robot stands, and how far back and forward. */
+const hoverRoom = { across: 5, above: 1.2, high: 3, back: -2.4, front: 2.6 } as const;
 
-type Room = (typeof landingRooms)[keyof typeof landingRooms];
+/** A part of the floor it may land on: how far either way of the middle, and how far back and forward. */
+interface Room {
+  readonly across: number;
+  readonly back: number;
+  readonly front: number;
+}
+
+/** Where on the floor it lands after a flight: in front of the middle, clear of the money pile, where the last pass can reach. */
+const flightRoom: Room = { across: 4.5, back: 1.3, front: 2.4 };
+
+/** Where on the floor it lands after a drop: anywhere in the room, a little in from the bench's edges. */
+const roomOf = (grounds: Grounds): Room => ({
+  across: grounds.halfWidth - 1,
+  back: -grounds.halfDepth + 1.6,
+  front: grounds.halfDepth - 1,
+});
 
 /** How the coated robot was let go: dropped, to float down, or thrown, to fly. */
 type Lift = 'dropped' | 'thrown';
@@ -97,7 +115,7 @@ export type Phase =
   | 'landed';
 
 /** How the coated robot holds its arms and legs aloft: hovering, flying fist first, drifting down, or settling on its feet. */
-type Bearing = Extract<Motion, 'hover' | 'soar' | 'drift' | 'alight'>;
+type Bearing = 'hover' | 'soar' | 'drift' | 'alight';
 
 /**
  * One leg: its phase and how long it lasts, where it starts and ends, the speed it starts at,
@@ -120,13 +138,14 @@ interface Leg {
 
 /**
  * A coated robot's flight, planned as it's let go: how, its legs in order, the free point of the
- * floor it lands on, and when its shout starts, in seconds into the flight, as its first pass
- * comes into view, or null for a drop.
+ * floor it lands on and where its middle stands there, and when its shout starts, in seconds into
+ * the flight, as its first pass comes into view, or null for a drop.
  */
 export interface CoatFlight {
   readonly lift: Lift;
   readonly legs: ReadonlyArray<Leg>;
   readonly landing: Spot;
+  readonly foot: Vec;
   readonly shout: number | null;
 }
 
@@ -183,7 +202,8 @@ const turnTo = (from: number, to: number) =>
   from + Math.atan2(Math.sin(to - from), Math.cos(to - from));
 
 /** Where it stands on the floor, its feet on it, over a spot. */
-const footOf = (spot: Spot): Vec => vecOf(spot.x, groundAt(spot.x) + robotRadius, spot.z);
+const footOf = (grounds: Grounds, spot: Spot): Vec =>
+  vecOf(spot.x, grounds.groundAt(spot.x) + grounds.radius, spot.z);
 
 /** A spot kept inside a room on the floor. */
 const inRoom = (spot: Spot, room: Room): Spot => ({
@@ -196,8 +216,14 @@ const inRoom = (spot: Spot, room: Room): Spot => ({
  * points round it tried outward; the whole room after a flight finds no free point in front;
  * the point itself if nothing near is free.
  */
-const landingFor = (near: Spot, lift: Lift, free: (spot: Spot) => boolean): Spot => {
-  const rooms = lift === 'thrown' ? [landingRooms.flight, landingRooms.room] : [landingRooms.room];
+const landingFor = (
+  grounds: Grounds,
+  near: Spot,
+  lift: Lift,
+  free: (spot: Spot) => boolean,
+): Spot => {
+  const whole = roomOf(grounds);
+  const rooms = lift === 'thrown' ? [flightRoom, whole] : [whole];
 
   for (const room of rooms) {
     const start = inRoom(near, room);
@@ -217,7 +243,7 @@ const landingFor = (near: Spot, lift: Lift, free: (spot: Spot) => boolean): Spot
     }
   }
 
-  return inRoom(near, landingRooms.room);
+  return inRoom(near, whole);
 };
 
 /** How long it sinks for from a height over the floor, in seconds. */
@@ -247,8 +273,7 @@ const legOf = (
 });
 
 /** The legs every flight ends with: from hanging over its landing, a beat, then down onto it and settled, landed. */
-const descent = (over: Vec, landing: Spot, heading: number, pitch: number): ReadonlyArray<Leg> => {
-  const foot = footOf(landing);
+const descent = (over: Vec, foot: Vec, heading: number, pitch: number): ReadonlyArray<Leg> => {
   const facing = [heading, heading] as const;
 
   return [
@@ -262,16 +287,18 @@ const descent = (over: Vec, landing: Spot, heading: number, pitch: number): Read
 /**
  * Plans the coated robot's flight as the visitor lets it go `from` a point at a speed, facing
  * `heading`: a drop below `floating.throwsFrom`, else a throw. `edge` is how far either way of the
- * middle the view's edge falls where it flies, and `free` says whether a point of the floor is
- * free to land on.
+ * middle the view's edge falls where it flies, `free` says whether a point of the floor is free to
+ * land on, and `grounds` is the floor it flies over.
  */
 export const flightOf = ({
+  grounds,
   from,
   velocity,
   heading,
   edge,
   free,
 }: {
+  readonly grounds: Grounds;
   readonly from: Vec;
   readonly velocity: Vec;
   readonly heading: number;
@@ -281,12 +308,13 @@ export const flightOf = ({
   const speed = Math.hypot(velocity.x, velocity.y, velocity.z);
 
   return speed < floating.throwsFrom
-    ? dropOf(from, velocity, heading, free)
-    : throwOf(from, velocity, heading, edge, free);
+    ? dropOf(grounds, from, velocity, heading, free)
+    : throwOf(grounds, from, velocity, heading, edge, free);
 };
 
 /** A drop: it rights itself over the free point nearest where the visitor's let-go carries it, hangs, and sinks onto it. */
 const dropOf = (
+  grounds: Grounds,
   from: Vec,
   velocity: Vec,
   heading: number,
@@ -297,10 +325,11 @@ const dropOf = (
     from.y + (velocity.y * floating.rights) / 3,
     from.z + (velocity.z * floating.rights) / 3,
   );
-  const landing = landingFor(carried, 'dropped', free);
+  const landing = landingFor(grounds, carried, 'dropped', free);
+  const foot = footOf(grounds, landing);
   const over = vecOf(
     landing.x,
-    Math.max(carried.y, groundAt(landing.x) + floating.hangsAt),
+    Math.max(carried.y, grounds.groundAt(landing.x) + (grounds.radius + floating.hangsOver)),
     landing.z,
   );
   const way = Math.hypot(over.x - from.x, over.y - from.y, over.z - from.z);
@@ -309,6 +338,7 @@ const dropOf = (
   return {
     lift: 'dropped',
     landing,
+    foot,
     shout: null,
     legs: [
       legOf(
@@ -320,13 +350,14 @@ const dropOf = (
         'drift',
         { velocity },
       ),
-      ...descent(over, landing, facing, 0),
+      ...descent(over, foot, facing, 0),
     ],
   };
 };
 
 /** A throw: carried and braking to a hover in the room, then off and round past the view's edges, pass after pass, to pull up and sink onto the floor. */
 const throwOf = (
+  grounds: Grounds,
   from: Vec,
   velocity: Vec,
   heading: number,
@@ -335,10 +366,15 @@ const throwOf = (
 ): CoatFlight => {
   const hover = vecOf(
     clamp(from.x + (velocity.x * flying.carries) / 3, -hoverRoom.across, hoverRoom.across),
-    clamp(from.y + (velocity.y * flying.carries) / 3, hoverRoom.low, hoverRoom.high),
+    clamp(
+      from.y + (velocity.y * flying.carries) / 3,
+      grounds.radius + hoverRoom.above,
+      hoverRoom.high,
+    ),
     clamp(from.z + (velocity.z * flying.carries) / 3, hoverRoom.back, hoverRoom.front),
   );
-  const landing = landingFor(hover, 'thrown', free);
+  const landing = landingFor(grounds, hover, 'thrown', free);
+  const foot = footOf(grounds, landing);
   const facing = towardViewer(hover);
   const settled = turnTo(heading, facing);
   const flies = turnTo(settled, rightward);
@@ -403,11 +439,11 @@ const throwOf = (
         pass,
         pitch: [flying.level, -flying.flares],
       }),
-      ...descent(over, landing, facesViewer, -flying.flares),
+      ...descent(over, foot, facesViewer, -flying.flares),
     );
   });
 
-  return { lift: 'thrown', landing, legs, shout: shoutFrom(legs) };
+  return { lift: 'thrown', landing, foot, legs, shout: shoutFrom(legs) };
 };
 
 /** How long a flight lasts, from the let-go to landed, in seconds. */
@@ -598,6 +634,6 @@ export const aloftAt = (flight: CoatFlight, seconds: number): Aloft => {
 
 /** Where the coated robot stands once its flight is over, on its feet on the floor where it lands, and which way it faces there, as its last leg does: toward the viewer. */
 export const landedAt = (flight: CoatFlight) => ({
-  position: footOf(flight.landing),
+  position: vecOf(flight.foot.x, flight.foot.y, flight.foot.z),
   heading: flight.legs[flight.legs.length - 1]?.heading[1] ?? towardViewer(flight.landing),
 });

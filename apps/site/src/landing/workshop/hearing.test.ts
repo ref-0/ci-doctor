@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vite-plus/test';
 
-import { type Cue, earOf } from './hearing';
+import { earOf } from './hearing';
+import type { Cue } from './kit/audio';
 import { stepWorkshop, switchLights } from './robots';
 import { worldOf } from './world';
 

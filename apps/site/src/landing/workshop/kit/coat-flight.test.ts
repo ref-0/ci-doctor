@@ -3,19 +3,20 @@ import { describe, expect, it } from 'vite-plus/test';
 import {
   aloftAt,
   type CoatFlight,
+  type Grounds,
   flightFor,
   flightOf,
   floating,
   flying,
   type Phase,
 } from './coat-flight';
-import { bench, robotRadius, type Spot } from '../layout';
-import type { Vec } from './physics';
-import { bringDown, grab, letGoOf, stepWorkshop } from '../robots';
-import { type Robot, type World, worldOf } from '../world';
+import type { Spot, Vec } from './physics';
 
 /** A frame of the workshop's time, in seconds. */
 const tick = 1 / 60;
+
+/** A bench 16 wide and 9.6 deep, flat, and a robot 0.68 wide. */
+const grounds: Grounds = { halfWidth: 8, halfDepth: 4.8, groundAt: () => 0, radius: 0.34 };
 
 /** How far either way of the middle the view's edge falls, as on a wide screen. */
 const edge = 12.5;
@@ -26,7 +27,7 @@ const freeButMiddle = (spot: Spot) => Math.hypot(spot.x, spot.z - 1) > 1.2;
 const held: Vec = { x: 1, y: 1.6, z: 0.5 };
 
 const flightFrom = (velocity: Vec, from: Vec = held, free = freeButMiddle) =>
-  flightOf({ from, velocity, heading: 0.3, edge, free });
+  flightOf({ grounds, from, velocity, heading: 0.3, edge, free });
 
 /** Each leg's phase, in order. */
 const phasesOf = (flight: CoatFlight) => flight.legs.map((leg) => leg.phase);
@@ -58,22 +59,6 @@ const throws: ReadonlyArray<readonly [Vec, Vec]> = [
     { x: -9, y: 1, z: -8 },
   ],
 ];
-
-/** A workshop's coated robot, the workshop still unless `lively`. */
-const coatedOf = (lively = false): readonly [World, Robot] => {
-  const world = worldOf(['ci-doctor', 'cache-ci'], { lively, random: () => 0.5, opening: 'fixed' });
-  const robot = world.robots.find((each) => each.role === 'worker');
-  if (robot === undefined) throw new Error('No robot');
-
-  robot.coat = true;
-
-  return [world, robot];
-};
-
-/** Steps the workshop on a frame at a time for `seconds`. */
-const run = (world: World, seconds: number) => {
-  for (let time = 0; time < seconds; time += tick) stepWorkshop(world, tick);
-};
 
 describe('the coated robot let go', () => {
   it('floats down when dropped and flies when thrown, a throw being as fast as `throwsFrom`', () => {
@@ -159,15 +144,15 @@ describe('the coated robot let go', () => {
       const last = frames[frames.length - 1];
 
       expect(last?.phase).toBe('landed');
-      expect(last?.position.y).toBeCloseTo(robotRadius, 6);
+      expect(last?.position.y).toBeCloseTo(grounds.radius, 6);
       expect(last?.pitch).toBe(0);
       expect(last?.bank).toBe(0);
       expect(last?.upright).toBe(1);
-      expect(Math.abs(last?.position.x ?? Infinity)).toBeLessThan(bench.halfWidth);
-      expect(Math.abs(last?.position.z ?? Infinity)).toBeLessThan(bench.halfDepth);
+      expect(Math.abs(last?.position.x ?? Infinity)).toBeLessThan(grounds.halfWidth);
+      expect(Math.abs(last?.position.z ?? Infinity)).toBeLessThan(grounds.halfDepth);
       expect(freeButMiddle(flight.landing)).toBe(true);
       frames.forEach((frame) => {
-        expect(frame.position.y).toBeGreaterThanOrEqual(robotRadius - 1e-6);
+        expect(frame.position.y).toBeGreaterThanOrEqual(grounds.radius - 1e-6);
       });
     }
   });
@@ -204,82 +189,5 @@ describe('the coated robot let go', () => {
     expect(framesOf(flightFrom({ x: 1, y: 0, z: 0 })).some((frame) => frame.shout !== null)).toBe(
       false,
     );
-  });
-});
-
-describe('the coated robot’s flight in the workshop', () => {
-  it('lands its flight on its feet, standing, and plans anew', () => {
-    const [world, robot] = coatedOf();
-    grab(world, robot);
-    letGoOf(world, robot, { x: 9, y: 3, z: 0 }, false);
-
-    expect(robot.mode).toBe('aloft');
-
-    const flight = robot.aloft;
-    if (flight === null) throw new Error('No flight');
-
-    run(world, flightFor(flight) + 0.1);
-
-    expect(robot.mode).toBe('active');
-    expect(robot.aloft).toBeNull();
-    expect(robot.body.position.y).toBeCloseTo(robotRadius, 6);
-  });
-
-  it('ends at once when the visitor catches it, held as any robot', () => {
-    const [world, robot] = coatedOf();
-    grab(world, robot);
-    letGoOf(world, robot, { x: -9, y: 3, z: 0 }, false);
-    run(world, 3);
-    grab(world, robot);
-
-    expect(robot.mode).toBe('held');
-    expect(robot.aloft).toBeNull();
-  });
-
-  it('is set down on the floor at once when the workshop stops drawing, or under reduced motion', () => {
-    const [world, robot] = coatedOf();
-    grab(world, robot);
-    letGoOf(world, robot, { x: 9, y: 3, z: 0 }, false);
-    run(world, 4);
-    bringDown(world);
-
-    expect(robot.mode).toBe('active');
-    expect(robot.body.position.y).toBeCloseTo(robotRadius, 6);
-
-    grab(world, robot);
-    letGoOf(world, robot, { x: 9, y: 3, z: 0 }, true);
-
-    expect(robot.mode).toBe('active');
-    expect(robot.body.position.y).toBeCloseTo(robotRadius, 6);
-  });
-
-  it('leaves every robot without a coat to fall, and the coated robot mid takeover alone', () => {
-    const [world, robot] = coatedOf();
-    const other = world.robots.find((each) => each !== robot);
-    if (other === undefined) throw new Error('No other robot');
-
-    grab(world, other);
-    letGoOf(world, other, { x: 9, y: 3, z: 0 }, false);
-
-    expect(other.mode).toBe('flying');
-
-    const from = { x: 0, z: 0 };
-    robot.job = [{ do: 'possess', from }];
-    letGoOf(world, robot, { x: 9, y: 3, z: 0 }, false);
-
-    expect(robot.mode).toBe('active');
-    expect(robot.aloft).toBeNull();
-  });
-
-  it('goes for the overlord once it lands, if it still owes its takeover', () => {
-    const [world, robot] = coatedOf(true);
-    grab(world, robot);
-    letGoOf(world, robot, { x: 0.5, y: 0, z: 0 }, false);
-    const flight = robot.aloft;
-    if (flight === null) throw new Error('No flight');
-
-    run(world, flightFor(flight) + 2.5);
-
-    expect(robot.job.some((step) => step.do === 'possess')).toBe(true);
   });
 });

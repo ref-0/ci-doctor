@@ -1,3 +1,4 @@
+import type { Block } from './kit/physics';
 import {
   BufferAttribute,
   BufferGeometry,
@@ -13,7 +14,6 @@ import { type BenchKind, benchOf } from './benches-model';
 import { consoleOf, type Readout } from './console-model';
 import { canvasOf, textureOf } from './kit/drawings';
 import type { Inks } from './kit/inks';
-import type { Block } from './layout';
 import type { Overlord } from './overlord-model';
 import { mugOf, type Prop } from './props-model';
 import {

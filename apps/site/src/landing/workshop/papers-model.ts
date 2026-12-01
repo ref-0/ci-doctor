@@ -1,3 +1,4 @@
+import { type Block, inside } from './kit/physics';
 import {
   type CanvasTexture,
   DoubleSide,
@@ -12,7 +13,7 @@ import type { Flight } from './drones';
 import { textureOf } from './kit/drawings';
 import { approach, eased } from './hatch-model';
 import type { Inks } from './kit/inks';
-import { type Block, bench, inside, robotRadius } from './layout';
+import { bench, robotRadius } from './layout';
 import { noteCanvasOf, noteCount } from './kit/notes';
 import type { Robot } from './world';
 

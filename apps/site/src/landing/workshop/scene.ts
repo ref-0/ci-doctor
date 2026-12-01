@@ -1,3 +1,4 @@
+import { type Block, inside, type Spot } from './kit/physics';
 import {
   AdditiveBlending,
   type Blending,
@@ -97,7 +98,6 @@ import { floodShut, type Lamps, lampsModel, lightLamps, overhead, throwOf } from
 import {
   arms,
   bench,
-  type Block,
   alarm,
   belt,
   bin,
@@ -107,7 +107,6 @@ import {
   floodlights,
   groundAt,
   hopper,
-  inside,
   kicker,
   loop,
   mergeButton,
@@ -121,11 +120,12 @@ import {
   shelfFacing,
   slotAt,
   socket,
-  type Spot,
   type StationKind,
   steamVent,
   switchSpot,
   workSpot,
+  radio,
+  switchBox,
 } from './layout';
 import {
   type ArmModel,
@@ -1240,7 +1240,7 @@ export const openWorkshop = async ({
   const renderer = rendererOf();
   const scene = new Scene();
   const camera = new PerspectiveCamera(view.fov, 1, 0.1, 80);
-  const lights = lightsOf(renderer, scene);
+  const lights = lightsOf(renderer, scene, switchBox);
   let shedding = false;
   const composer = composerOf(
     renderer,
@@ -1323,7 +1323,7 @@ export const openWorkshop = async ({
   const radioParts = radioModel(materials);
   pickable(pickOf, radioParts.group, { kind: 'radio' } satisfies Pick);
   scene.add(radioParts.group);
-  const sounds = soundsOf();
+  const sounds = soundsOf(radio.x);
   const listen = earOf(world);
   const sound = (on: boolean) => {
     sounds.turn(on);
@@ -1389,7 +1389,11 @@ export const openWorkshop = async ({
 
     if (index === playful) flight.position.copy(preludeCourse(0).at);
   });
-  const pageShadows = pageShadowsOf(scene);
+  const pageShadows = pageShadowsOf(scene, {
+    halfWidth: bench.halfWidth,
+    run: platform.run,
+    groundAt,
+  });
   let readAt = -10;
   const kickerParts = kickerModel(materials, {
     x: kicker.x,
@@ -6138,7 +6142,7 @@ export const openWorkshop = async ({
       limboLoad.share = 0.75;
       await Promise.all([composer.join(built.group), composer.join(built.yard)]);
       limboParts = built;
-      limboView = seen.limboViewOf(host);
+      limboView = seen.limboViewOf(host, stop.at);
       limboLoad.share = 1;
       world.limbo.ready = true;
     } catch {

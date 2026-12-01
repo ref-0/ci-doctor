@@ -1,6 +1,29 @@
 import { Vector3 } from 'three';
 
-import { type Limbo, type Rider, stop } from '../limbo';
+import type { Vec } from './physics';
+
+/** How the visitor steers the rider: ahead or back, aside to the right or left, and turning left or right, each from -1 to 1. */
+export interface Steer {
+  ahead: number;
+  aside: number;
+  turn: number;
+}
+
+/** The robot the visitor sees through, as the view reads it: where it is in the stop and how fast it moves, which way it faces, whether it's getting up and for how long, and how far it lies flat, 0 to 1. */
+export interface Seer {
+  readonly position: Vec;
+  readonly velocity: Vec;
+  heading: number;
+  readonly act: string;
+  readonly for: number;
+  readonly prone: number;
+}
+
+/** The stop as the keys steer it: which way they push, and the robot the visitor sees through, if any. */
+export interface Steered {
+  readonly steer: Steer;
+  readonly rider: Seer | null;
+}
 
 /**
  * How the visitor sees and steers the robot down in the stop, through its own eyes: `key` takes a
@@ -12,9 +35,9 @@ import { type Limbo, type Rider, stop } from '../limbo';
  */
 export interface LimboView {
   readonly key: (event: KeyboardEvent, down: boolean) => boolean;
-  readonly steer: (limbo: Limbo) => void;
-  readonly look: (across: number, up: number, limbo: Limbo) => void;
-  readonly eye: (rider: Rider, clock: number) => { position: Vector3; target: Vector3 };
+  readonly steer: (limbo: Steered) => void;
+  readonly look: (across: number, up: number, limbo: Steered) => void;
+  readonly eye: (rider: Seer, clock: number) => { position: Vector3; target: Vector3 };
   readonly veil: (shown: Veil) => void;
   readonly still: () => void;
   readonly dispose: () => void;
@@ -32,7 +55,7 @@ export interface Veil {
 const sight = { high: 0.2, drag: 0.005, pitch: 0.7, drops: 0.3, floored: 0.22 } as const;
 
 /** The keys that move the robot: which way each pushes, ahead, aside to the right, or turning left. */
-const pushes: ReadonlyMap<string, readonly [keyof Limbo['steer'], number]> = new Map([
+const pushes: ReadonlyMap<string, readonly [keyof Steer, number]> = new Map([
   ['w', ['ahead', 1]],
   ['arrowup', ['ahead', 1]],
   ['s', ['ahead', -1]],
@@ -54,8 +77,8 @@ const layerIn = (host: HTMLElement, style: Partial<CSSStyleDeclaration>) => {
   return layer;
 };
 
-/** Builds the stop's view over the stage in `host`. */
-export const limboViewOf = (host: HTMLElement): LimboView => {
+/** Builds the stop's view over the stage in `host`, the stop's middle standing `at` in the scene. */
+export const limboViewOf = (host: HTMLElement, at: Vec): LimboView => {
   const held = new Set<string>();
   let pitch = 0;
   let walked = 0;
@@ -130,13 +153,13 @@ export const limboViewOf = (host: HTMLElement): LimboView => {
       const rising = rider.act === 'rising' ? Math.min(1, rider.for * 1.6) : 0;
       const tilt = pitch + (1.2 - pitch) * rising + rider.prone * sight.floored;
       const position = new Vector3(
-        stop.at.x + rider.position.x,
-        stop.at.y +
+        at.x + rider.position.x,
+        at.y +
           rider.position.y +
           sight.high -
           rider.prone * sight.drops +
           Math.sin(walked * 7) * 0.012,
-        stop.at.z + rider.position.z,
+        at.z + rider.position.z,
       );
       const target = position
         .clone()
