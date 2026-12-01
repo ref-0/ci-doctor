@@ -6,7 +6,8 @@ Every commit, and every pull request's title, starts `type(scope): subject`, or 
 | -------- | ---------------------------------------------------------------------------------- |
 | `skills` | `skills/`, the skills the plugin ships                                             |
 | `scorer` | `scorer/`, `@ref0/ci-doctor`                                                       |
-| `guide`  | `docs/`, the guide at ci-doctor.ref0.dev, and `scripts/site/`, which builds it     |
+| `site` | `apps/site/`, the site at ci-doctor.ref0.dev, Worker `ci-doctor-site` |
+| `guide`  | `docs/`, the guide, and `scripts/site/`, which builds it into Worker `ci-doctor-guide`, behind the site's `/llms.txt` |
 | `evals`  | `evals/`                                                                           |
 | `plugin` | the plugin's manifests: `plugin.json` and `.claude-plugin/`, `.codex-plugin/` and `.cursor-plugin/` |
 | `ci`     | `.github/` and the scripts only CI runs                                            |

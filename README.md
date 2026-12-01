@@ -115,6 +115,7 @@ Paste the [AI Quickstart](#ai-quickstart)'s first prompt: it picks the method fo
 | [`tools/`](tools/)                        | Workspace tools and upstream skill sync                                                                  |
 | [`templates/`](templates/)                | CI workflows and the selection planner                                                                   |
 | [`cache/remote/`](cache/remote/README.md) | Vite+ remote cache on Cloudflare                                                                         |
+| `apps/site/`                              | The site at ci-doctor.ref0.dev: the scores, the reports and the skills' workshop                         |
 
 Everything is a reference implementation with `<placeholders>`. Adapt it; don't copy it unchanged.
 
@@ -133,6 +134,8 @@ node scripts/check.ts
 ```
 
 After editing a source an excerpt copies, run `node scripts/skills/excerpts.ts` first. `node scripts/site/build.ts` builds the guide site into `dist/site/`; `scripts/site/README.md` says how it's deployed.
+
+The site, `apps/site/`, is a pnpm workspace's package. After `pnpm install --frozen-lockfile`, `pnpm run check:site`, `pnpm run test:site` and `pnpm run build:site` check it, as CI's `ci.yml` does on each pull request that changes it.
 
 A release is a pull request into `main`, `chore: release <version>`, that bumps every `version` (the checks keep them equal, and Claude Code updates a plugin only when it changes), points the skills' GitHub links at the new tag and turns the CHANGELOG's Unreleased section into the version's entry. [`release.yml`](.github/workflows/release.yml) checks the release pull request, and once it passes, merging it publishes the scorer to npm and tags the merge.
 
