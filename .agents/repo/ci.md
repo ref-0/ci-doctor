@@ -6,8 +6,8 @@ What runs on a pull request and a merge to `main`, and what deploys where.
 
 | Workflow                                         | Runs on                                                                                            | What it does                                                                                                                                                     |
 | ------------------------------------------------ | -------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| [`ci.yml`](../../.github/workflows/ci.yml)           | A pull request into `main`, or a push to it, that changes `apps/site/` or a root file the site reads | The site's format and lint, types, env types, tests and build, in one job on `ubuntu-latest`. `CI result` is the job to require                                   |
-| [`release.yml`](../../.github/workflows/release.yml) | Every pull request into `main`, and every push to it                                                | The build checks and the scorer's tests; on a release's merge, publishes `@ref0/ci-doctor` to npm and tags it                                                    |
+| [`ci.yml`](../../.github/workflows/ci.yml)           | Every pull request into `main`, and every push to it | The site's format and lint, types, env types, tests and build, in one job on `ubuntu-latest`, when the change touches `apps/site/` or a root file the site reads; otherwise that job skips. `CI result` reports on every pull request, and is the job to require |
+| [`release.yml`](../../.github/workflows/release.yml) | Every pull request into `main`, and every push to it                                                | On a release's pull request and its merge, the build checks, the scorer's tests and a dry-run publish; on the merge, publishes `@ref0/ci-doctor` to npm and tags it. On any other pull request or push it finds the version tagged and skips them, so `node scripts/check.ts` before pushing is what checks the skills and the scorer |
 | [`title.yml`](../../.github/workflows/title.yml)     | A pull request's title                                                                              | Checks it against [`commits.md`](commits.md)                                                                                                                     |
 
 ci-doctor is public, so its workflows are written out here: they call no private repo's workflow or action.
@@ -24,7 +24,7 @@ Cloudflare's Workers Builds deploys Worker `ci-doctor-site`, `apps/site/`, from 
 | Root directory    | `/`                                                                      |
 | Build command     | `pnpm --filter @ref0/ci-doctor-site build`                               |
 | Deploy command    | `pnpm --filter @ref0/ci-doctor-site exec wrangler deploy`                |
-| Build watch paths | `apps/site/*`, `pnpm-lock.yaml` and `pnpm-workspace.yaml`                |
+| Build watch paths | `apps/site/*`, `package.json`, `pnpm-lock.yaml`, `pnpm-workspace.yaml` and `tsconfig.base.json` |
 
 The deploy keeps the Worker's name, domain, D1, R2 and `GUIDE` binding, all from `apps/site/wrangler.jsonc`. Workers Builds doesn't migrate D1: before a change that reads a new file in `apps/site/migrations/` merges, apply it with `wrangler d1 migrations apply ci-doctor-site --remote`, from `apps/site/`.
 

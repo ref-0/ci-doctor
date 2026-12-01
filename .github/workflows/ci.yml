@@ -1,33 +1,17 @@
-# Checks the site, apps/site, on a pull request into main and on a push to main that changes it: its format and
-# lint, its types, its Worker's env types, its tests and its build, whose scenesStayLazy fails a build that loads
-# the 3D workshop with the home page. Workers Builds deploys main's build, as .agents/repo/ci.md says; this
-# workflow deploys nothing. `result` is the one job to require.
+# Checks the site, apps/site, on every pull request into main and push to main: its format and lint, its types, its
+# Worker's env types, its tests and its build, whose scenesStayLazy fails a build that loads the 3D workshop with the
+# home page. Workers Builds deploys main's build, as .agents/repo/ci.md says; this workflow deploys nothing.
 #
-# Its paths are the site's and every root file its install, config or build reads. A change elsewhere runs no
-# job here: release.yml checks the scorer and the skills.
+# `changes` reads which files the pull request or push changes, and the site's job runs only when one is the site's
+# or a root file its install, config or build reads. The workflow itself has no paths filter, so `CI result`, the one
+# job to require, reports on every pull request: a skipped site job passes it, a failed or cancelled one fails it.
 name: CI
 
 on:
   pull_request:
     branches: [main]
-    paths:
-      - apps/site/**
-      - .github/workflows/ci.yml
-      - package.json
-      - pnpm-lock.yaml
-      - pnpm-workspace.yaml
-      - tsconfig.base.json
-      - vite.config.ts
   push:
     branches: [main]
-    paths:
-      - apps/site/**
-      - .github/workflows/ci.yml
-      - package.json
-      - pnpm-lock.yaml
-      - pnpm-workspace.yaml
-      - tsconfig.base.json
-      - vite.config.ts
 
 permissions:
   contents: read
@@ -38,8 +22,41 @@ concurrency:
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
+  changes:
+    name: What changed
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      site: ${{ steps.changes.outputs.site }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      # A pull request's checkout is its merge into the base, so the base's commit to it is what the pull request
+      # changes; a push's is what it moved main by. With no commit to compare, as a new branch's push, the site runs.
+      - name: Does it change the site
+        id: changes
+        env:
+          BASE: ${{ github.event_name == 'pull_request' && github.event.pull_request.base.sha || github.event.before }}
+        run: |
+          if [ -z "$BASE" ] || ! git cat-file -e "$BASE^{commit}" 2> /dev/null; then
+            echo "No commit to compare with: the site's checks run."
+            echo "site=true" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          paths='^(apps/site/|\.github/workflows/ci\.yml$|package\.json$|pnpm-lock\.yaml$|pnpm-workspace\.yaml$|tsconfig\.base\.json$|vite\.config\.ts$)'
+          if git diff --name-only "$BASE" HEAD | grep -qE "$paths"; then
+            echo "site=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "Nothing the site reads changed: its checks skip."
+            echo "site=false" >> "$GITHUB_OUTPUT"
+          fi
+
   site:
     name: The site
+    needs: [changes]
+    if: ${{ needs.changes.outputs.site == 'true' }}
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
@@ -76,17 +93,20 @@ jobs:
         if: ${{ !cancelled() && steps.install.outcome == 'success' }}
         run: pnpm --filter @ref0/ci-doctor-site build
 
-  # The one job to require: it fails unless the site's job passed.
+  # The one job to require: it passes when the site's job passed, or skipped because nothing it reads changed.
   result:
     name: CI result
     if: ${{ always() }}
-    needs: [site]
+    needs: [changes, site]
     runs-on: ubuntu-latest
     timeout-minutes: 2
     steps:
       - name: Every job passed
         env:
+          CHANGES: ${{ needs.changes.result }}
+          WANTED: ${{ needs.changes.outputs.site }}
           SITE: ${{ needs.site.result }}
         run: |
-          echo "site: $SITE"
-          [ "$SITE" = success ]
+          echo "changes: $CHANGES, site wanted: $WANTED, site: $SITE"
+          [ "$CHANGES" = success ] || exit 1
+          if [ "$WANTED" = true ]; then [ "$SITE" = success ]; else [ "$SITE" = skipped ]; fi

@@ -38,8 +38,11 @@
         "paths": [
           "scorer/",
           "apps/site/",
+          "package.json",
           "pnpm-lock.yaml",
-          "pnpm-workspace.yaml"
+          "pnpm-workspace.yaml",
+          "tsconfig.base.json",
+          "vite.config.ts"
         ],
         "run": [
           "test:scorer",

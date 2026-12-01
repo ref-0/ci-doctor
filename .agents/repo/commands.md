@@ -8,7 +8,7 @@ pnpm runs the root and its workspace, `apps/*`, which is the site, `apps/site/`:
 
 ## Pre-push set
 
-Before every push, from the root. The pre-push hook runs these, as the root `package.json`'s `"ref0-workspace"."prePush"` names them, each through `vp run --cache`. The scorer's own install comes first: `npm ci --prefix scorer`. When a push changes `scorer/`, `apps/site/`, `pnpm-lock.yaml` or `pnpm-workspace.yaml`, the hook also runs `test:scorer`, `check:site`, `test:site` and `build:site`, all four, since the hook takes one set of paths.
+Before every push, from the root. The pre-push hook runs these, as the root `package.json`'s `"ref0-workspace"."prePush"` names them, each through `vp run --cache`. The scorer's own install comes first: `npm ci --prefix scorer`. When a push changes `scorer/`, `apps/site/` or a root file the site reads (`package.json`, `pnpm-lock.yaml`, `pnpm-workspace.yaml`, `tsconfig.base.json`, `vite.config.ts`), the hook also runs `test:scorer`, `check:site`, `test:site` and `build:site`, all four, since the hook takes one set of paths.
 
 1. Format and lint: the site's, `pnpm run check:site`, whose first step is `vp check apps/site`. None of the rest of the repo's. The pre-commit hook runs `vp fmt` on the staged files, not `vp check --fix`: 1,279 lint errors outside `apps/site/` that `--fix` can't fix (measured 28 Nov) would refuse commits.
 2. Types: `pnpm run check:types`, the scorer's `tsc`, and the site's in `pnpm run check:site`: its `tsc`, then `wrangler types --check` on its Worker's env types. Nothing else has a type check.
