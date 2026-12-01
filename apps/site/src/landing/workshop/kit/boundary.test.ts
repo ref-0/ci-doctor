@@ -2,6 +2,7 @@ import { readdirSync, readFileSync } from 'node:fs';
 import { dirname, join, relative, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
+import { type ESTree, parseSync, Visitor } from 'vite';
 import { describe, expect, it } from 'vite-plus/test';
 
 /** The workshop's folder, whose root is the composition. */
@@ -15,89 +16,145 @@ const layers: ReadonlyArray<{ readonly folder: string; readonly reads: ReadonlyA
   { folder: 'kit', reads: ['kit'] },
 ];
 
-/** Every module a file's code imports: statically, for its side effects, dynamically, or re-exported. */
-const importsOf = (code: string) => {
-  const bare = code.replace(/\/\*[\s\S]*?\*\//g, '').replace(/^\s*\/\/.*$/gm, '');
-  const found = [
-    ...bare.matchAll(/(?:^|[\s;])(?:import|export)\b[^'";]*?\bfrom\s*['"]([^'"]+)['"]/gm),
-    ...bare.matchAll(/(?:^|[\s;])import\s*['"]([^'"]+)['"]/gm),
-    ...bare.matchAll(/\bimport\s*\(\s*['"]([^'"]+)['"]\s*\)/g),
-  ];
+/** What an import names when it isn't a plain string: a module worked out as the code runs. */
+const computed = '<computed>';
 
-  return found.map((match) => match[1] ?? '');
+/** A module named by a quoted string or a plain template, else `computed`. */
+const textOf = (node: ESTree.Expression | ESTree.SpreadElement | undefined) => {
+  const quoted = node?.type === 'Literal' && /^['"]/.test(node.raw ?? '');
+  if (quoted) return String(node.value);
+
+  if (node?.type === 'TemplateLiteral' && node.expressions.length === 0)
+    return node.quasis[0]?.value.cooked ?? computed;
+
+  return computed;
 };
 
 /**
- * Whether a file in `folder` may import `specifier`: three.js, or a module in a folder its layer
- * reads; and, for a test, the test runner and Node's own modules.
+ * Every module a file's code loads, read from its syntax, not its text: static imports and
+ * re-exports, type imports, side-effect imports, `import()`, `import x = require()` and
+ * `require()`. Comments and strings load nothing.
  */
-const allowed = (
-  folder: string,
-  reads: ReadonlyArray<string>,
-  specifier: string,
-  test: boolean,
-) => {
+const importsOf = (path: string, code: string) => {
+  const parsed = parseSync(path, code);
+  const [error] = parsed.errors;
+  if (error !== undefined) throw new Error(`Couldn't read ${path}: ${error.message}`);
+
+  const found: Array<string> = [];
+  new Visitor({
+    ImportDeclaration: (node) => found.push(node.source.value),
+    ExportAllDeclaration: (node) => found.push(node.source.value),
+    ExportNamedDeclaration: (node) => {
+      if (node.source !== null) found.push(node.source.value);
+    },
+    ImportExpression: (node) => found.push(textOf(node.source)),
+    TSImportType: (node) => found.push(node.source.value),
+    TSExternalModuleReference: (node) => found.push(node.expression.value),
+    CallExpression: (node) => {
+      if (node.callee.type === 'Identifier' && node.callee.name === 'require')
+        found.push(textOf(node.arguments[0]));
+    },
+  }).visit(parsed.program);
+
+  return found;
+};
+
+/** The modules a test may load besides its layer's: its runner, the parser, and Node's own. */
+const testTools = (specifier: string) =>
+  specifier === 'vite-plus/test' || specifier === 'vite' || specifier.startsWith('node:');
+
+/**
+ * Whether the file at `path`, from the workshop's folder, may import `specifier`: three.js, or a
+ * module in a folder its layer reads; and, for a test, its tools.
+ */
+const allowed = (path: string, reads: ReadonlyArray<string>, specifier: string) => {
   if (specifier === 'three' || specifier.startsWith('three/')) return true;
 
-  if (test && (specifier === 'vite-plus/test' || specifier.startsWith('node:'))) return true;
+  if (path.endsWith('.test.ts') && testTools(specifier)) return true;
 
   if (!specifier.startsWith('.')) return false;
 
-  const target = relative(workshop, resolve(workshop, folder, specifier));
+  const target = relative(workshop, resolve(workshop, dirname(path), specifier));
 
   return reads.some((read) => target.startsWith(`${read}/`));
 };
 
-/** Each import across the boundary in a layer's files, as `file: import`. */
+/** Each import across the boundary in files of a layer that reads `reads`, as `file: import`, each file by its path from the workshop's folder. */
 const crossingsIn = (
-  folder: string,
   reads: ReadonlyArray<string>,
   files: ReadonlyArray<readonly [string, string]>,
 ) =>
-  files.flatMap(([name, code]) =>
-    importsOf(code)
-      .filter((specifier) => !allowed(folder, reads, specifier, name.endsWith('.test.ts')))
-      .map((specifier) => `${folder}/${name}: ${specifier}`),
+  files.flatMap(([path, code]) =>
+    importsOf(path, code)
+      .filter((specifier) => !allowed(path, reads, specifier))
+      .map((specifier) => `${path}: ${specifier}`),
   );
 
-/** This file, which holds the rule's examples as text. */
-const itself = 'kit/boundary.test.ts';
+/** Every TypeScript file in a folder and its subfolders, by its path from the workshop's folder, with its code. */
+const filesIn = (folder: string): ReadonlyArray<readonly [string, string]> =>
+  readdirSync(join(workshop, folder), { withFileTypes: true }).flatMap((entry) => {
+    const path = `${folder}/${entry.name}`;
+    if (entry.isDirectory()) return filesIn(path);
 
-/** A layer's files, by name, with their code. */
-const filesIn = (folder: string) =>
-  readdirSync(join(workshop, folder))
-    .filter((name) => name.endsWith('.ts') && `${folder}/${name}` !== itself)
-    .map((name) => [name, readFileSync(join(workshop, folder, name), 'utf8')] as const);
+    return entry.name.endsWith('.ts')
+      ? [[path, readFileSync(join(workshop, path), 'utf8')] as const]
+      : [];
+  });
 
 describe("the workshop's layers", () => {
   it.each(layers)('keeps $folder/ to three.js and what it may read', ({ folder, reads }) => {
     const files = filesIn(folder);
 
-    expect(files.length).toBeGreaterThan(0);
-    expect(crossingsIn(folder, reads, files)).toEqual([]);
+    expect(files.map(([path]) => path)).toContain(`${folder}/boundary.test.ts`);
+    expect(crossingsIn(reads, files)).toEqual([]);
   });
 
-  it('names each file and import that crosses, the scene, a page package or a model', () => {
+  it('names each file and import that crosses, however it loads', () => {
     const code = [
       "import { bench } from '../layout';",
       "import '../story';",
-      "import type { Robot } from '../world';",
+      "import/* a gap */type { Robot } from '../world';",
       "import { icons } from '@ref0/ui/icons';",
-      "const model = () => import('../models/robot-model');",
       "export { sun } from '../room-model';",
+      "export * from '../upgrades';",
+      "import hearing = require('../hearing');",
+      "const limbo = require('../limbo');",
+      'const model = () => import(`../models/robot-model`, {});',
+      'const scene = (name: string) => import(`../${name}`);',
+      "type Hauler = typeof import('../hauler');",
       "import { Vector3 } from 'three';",
+      "import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';",
       "import { canvasOf } from './drawings';",
       "import { describe } from 'vite-plus/test';",
+      "const said = `import '../uses'`; // import '../slow-time'",
+    ].join('\n');
+    const nested = [
+      "import { bench } from '../../layout';",
+      "import { canvasOf } from '../drawings';",
     ].join('\n');
 
-    expect(crossingsIn('kit', ['kit'], [['made-up.ts', code]])).toEqual([
+    expect(
+      crossingsIn(
+        ['kit'],
+        [
+          ['kit/made-up.ts', code],
+          ['kit/deep/nested.ts', nested],
+        ],
+      ),
+    ).toEqual([
       'kit/made-up.ts: ../layout',
+      'kit/made-up.ts: ../story',
       'kit/made-up.ts: ../world',
       'kit/made-up.ts: @ref0/ui/icons',
       'kit/made-up.ts: ../room-model',
-      'kit/made-up.ts: vite-plus/test',
-      'kit/made-up.ts: ../story',
+      'kit/made-up.ts: ../upgrades',
+      'kit/made-up.ts: ../hearing',
+      'kit/made-up.ts: ../limbo',
       'kit/made-up.ts: ../models/robot-model',
+      `kit/made-up.ts: ${computed}`,
+      'kit/made-up.ts: ../hauler',
+      'kit/made-up.ts: vite-plus/test',
+      'kit/deep/nested.ts: ../../layout',
     ]);
   });
 });
