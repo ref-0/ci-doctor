@@ -1,8 +1,8 @@
 import { CanvasTexture, Mesh, MeshStandardMaterial, PlaneGeometry } from 'three';
 
-import { canvasOf, textureOf } from './kit/drawings';
-import { bench } from './layout';
-import type { Robot, Stain } from './world';
+import { canvasOf, textureOf } from '../kit/drawings';
+import { bench } from '../layout';
+import type { Robot, Stain } from '../world';
 
 /** How many pixels of the stains' drawing go to each unit of floor. */
 const pixels = 56;

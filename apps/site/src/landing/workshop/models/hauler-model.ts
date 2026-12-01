@@ -22,10 +22,10 @@ import {
 import * as three from 'three';
 import { mergeGeometries, toCreasedNormals } from 'three/addons/utils/BufferGeometryUtils.js';
 
-import { canvasOf, drawHazardBand, textureOf } from './kit/drawings';
-import { across, held, lifting } from './hauler';
-import type { Inks } from './kit/inks';
-import { groundAt, hauler as size, heavy as load } from './layout';
+import { canvasOf, drawHazardBand, textureOf } from '../kit/drawings';
+import { across, held, lifting } from '../hauler';
+import type { Inks } from '../kit/inks';
+import { groundAt, hauler as size, heavy as load } from '../layout';
 import {
   apart,
   bake,
@@ -42,9 +42,9 @@ import {
   ring,
   rounded,
   shine,
-} from './kit/parts';
-import { emit, owedOf, poolOf, puffOf, stepPool } from './kit/sprites';
-import type { Hauler, Heavy } from './world';
+} from '../kit/parts';
+import { emit, owedOf, poolOf, puffOf, stepPool } from '../kit/sprites';
+import type { Hauler, Heavy } from '../world';
 
 /**
  * The hauler's four repulsor pods, under its corners: how far across and along from its middle

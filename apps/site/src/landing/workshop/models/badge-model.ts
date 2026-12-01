@@ -2,8 +2,8 @@ import { type Harness, harnesses, harnessGlyphs } from '@ref0/ui/icons';
 import { Euler, Mesh, MeshStandardMaterial, Quaternion, Vector3 } from 'three';
 import { DecalGeometry } from 'three/addons/geometries/DecalGeometry.js';
 
-import { canvasOf, textureOf } from './kit/drawings';
-import type { Materials } from './kit/parts';
+import { canvasOf, textureOf } from '../kit/drawings';
+import type { Materials } from '../kit/parts';
 import type { RobotModel } from './robot-model';
 
 /** The harnesses the workers wear on their stickers, one each, in the atlas's order. */

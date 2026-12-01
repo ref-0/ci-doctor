@@ -1,8 +1,8 @@
 import { Euler, Quaternion, Vector3 } from 'three';
 
-import { type Aloft, floating } from './kit/coat-flight';
+import { type Aloft, floating } from '../kit/coat-flight';
 import type { RobotModel } from './robot-model';
-import type { Motion, Robot } from './world';
+import type { Motion, Robot } from '../world';
 
 /** A robot's look between frames: its turn in the air or lying, its tumble, its antenna's swing, its blinking, and how far it has rolled, for a porter's wheels. */
 export interface Poise {

@@ -8,8 +8,8 @@ import {
   Vector3,
 } from 'three';
 
-import type { Inks } from './kit/inks';
-import { charger, pad } from './layout';
+import type { Inks } from '../kit/inks';
+import { charger, pad } from '../layout';
 import {
   bake,
   ball,
@@ -25,7 +25,7 @@ import {
   rounded,
   spring,
   ventOf,
-} from './kit/parts';
+} from '../kit/parts';
 
 /**
  * The charger behind the pad and what the scene moves on it: the post, which a pick names, and

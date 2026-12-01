@@ -22,9 +22,9 @@ import {
   part,
   ring,
   rounded,
-} from './kit/parts';
+} from '../kit/parts';
 import type { RobotModel } from './robot-model';
-import type { Robot } from './world';
+import type { Robot } from '../world';
 
 /**
  * The costumes the robots wear for fun, one each, over their trade's kit: none hides a face's

@@ -16,10 +16,10 @@ import {
   ShaderMaterial,
 } from 'three';
 
-import { canvasOf, drawWall, textureOf } from './kit/drawings';
-import type { Inks } from './kit/inks';
-import { sun, sunLayer } from './kit/render';
-import { belt, bench, hatch, platform, switchBox, wall } from './layout';
+import { canvasOf, drawWall, textureOf } from '../kit/drawings';
+import type { Inks } from '../kit/inks';
+import { sun, sunLayer } from '../kit/render';
+import { belt, bench, hatch, platform, switchBox, wall } from '../layout';
 import { clouds, far, type Outside, outsideOf } from './outside-model';
 import {
   bake,
@@ -33,7 +33,7 @@ import {
   ring,
   rounded,
   shine,
-} from './kit/parts';
+} from '../kit/parts';
 
 /** How far the back wall reaches either side of the bench's middle: just past the bench's edges, with nothing standing along its sides. */
 const sides = { x: bench.halfWidth + 0.1 } as const;

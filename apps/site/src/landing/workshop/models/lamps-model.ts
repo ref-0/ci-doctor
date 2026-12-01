@@ -11,10 +11,10 @@ import {
   Vector3,
 } from 'three';
 
-import { canvasOf, textureOf } from './kit/drawings';
+import { canvasOf, textureOf } from '../kit/drawings';
 import { between, eased, hatchOf } from './hatch-model';
-import type { Inks } from './kit/inks';
-import { belt, floodlights, switchBox, wall } from './layout';
+import type { Inks } from '../kit/inks';
+import { belt, floodlights, switchBox, wall } from '../layout';
 import {
   aimDown,
   apart,
@@ -33,8 +33,8 @@ import {
   shine,
   spring,
   ventOf,
-} from './kit/parts';
-import type { Circuit } from './world';
+} from '../kit/parts';
+import type { Circuit } from '../world';
 
 /**
  * The lamps hung over the line from a beam along the back wall's top: where each hangs across, how

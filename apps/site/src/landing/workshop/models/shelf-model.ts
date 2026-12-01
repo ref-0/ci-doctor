@@ -10,9 +10,9 @@ import {
   Vector3,
 } from 'three';
 
-import { canvasOf, textureOf } from './kit/drawings';
-import type { Inks } from './kit/inks';
-import { bake, ball, box, groupOf, type Materials, part, rounded } from './kit/parts';
+import { canvasOf, textureOf } from '../kit/drawings';
+import type { Inks } from '../kit/inks';
+import { bake, ball, box, groupOf, type Materials, part, rounded } from '../kit/parts';
 import { ledSignOf } from './sign-model';
 
 /** The bookcase on the bench: half its width and depth, and how tall it stands, not counting its sign. */

@@ -1,4 +1,4 @@
-import type { Spot } from './kit/physics';
+import type { Spot } from '../kit/physics';
 import {
   AdditiveBlending,
   CircleGeometry,
@@ -13,9 +13,9 @@ import {
   Vector3,
 } from 'three';
 
-import { canvasOf, drawNameplate, textureOf } from './kit/drawings';
-import type { Inks } from './kit/inks';
-import { belt, press, wall } from './layout';
+import { canvasOf, drawNameplate, textureOf } from '../kit/drawings';
+import type { Inks } from '../kit/inks';
+import { belt, press, wall } from '../layout';
 import {
   bake,
   ball,
@@ -35,7 +35,7 @@ import {
   shine,
   spring,
   ventOf,
-} from './kit/parts';
+} from '../kit/parts';
 
 /** An arm's sizes: its pedestal's height, where its shoulder turns above the bench, its two links, and its palm, from the wrist to a build's top. */
 const reach = { pedestal: 0.32, shoulder: 0.5, upper: 0.82, fore: 0.74, palm: 0.1 } as const;

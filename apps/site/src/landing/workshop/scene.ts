@@ -32,9 +32,9 @@ import {
 
 import { soundsOf } from './kit/audio';
 import { stagedLayer } from './kit/batches';
-import { dealHarnesses, dealRest, nextHarness } from './badge-model';
+import { dealHarnesses, dealRest, nextHarness } from './models/badge-model';
 import { aloftAt, type Aloft } from './kit/coat-flight';
-import { blowCoat, dress, spreadFingers, wearCoat } from './costumes';
+import { blowCoat, dress, spreadFingers, wearCoat } from './models/costumes';
 import {
   alarmPostModel,
   beaconModel,
@@ -46,7 +46,7 @@ import {
   moneyFireModel,
   nozzleTip,
   sprayModel,
-} from './hazards-model';
+} from './models/hazards-model';
 import {
   carry,
   type Course,
@@ -62,21 +62,21 @@ import {
   readingOf,
   tributeCourse,
   tumble,
-} from './drones';
+} from './models/drones';
 import { earOf } from './hearing';
 import { pageOf, rush, tiltEye, tilting } from './kit/hero';
 import { pointAt } from './kit/ledges';
 import { tracks } from './kit/music';
 import { plumeModel } from './kit/plume';
-import { radioModel } from './radio-model';
+import { radioModel } from './models/radio-model';
 import { pageShadowsOf } from './kit/page-shadows';
-import { type ShaftModel, shaftModel } from './shaft-model';
-import { shelfModel } from './shelf-model';
+import { type ShaftModel, shaftModel } from './models/shaft-model';
+import { shelfModel } from './models/shelf-model';
 import { cracksOf } from './kit/cracks';
 import { darkAt, giveUp, type Heard, speech as keeperSpeech, catchUp, stop } from './limbo';
-import type { LimboModel } from './limbo-model';
+import type { LimboModel } from './models/limbo-model';
 import type { LimboView } from './kit/limbo-view';
-import { mergeButtonModel } from './merge-button-model';
+import { mergeButtonModel } from './models/merge-button-model';
 import { composerOf, lightsOf, rendererOf } from './kit/render';
 import { codeBurstOf } from './kit/code-burst';
 import {
@@ -91,10 +91,17 @@ import {
   markOf,
   textureOf,
 } from './kit/drawings';
-import { chevronsEach, type Fixtures, fixturesModel } from './fixtures-model';
-import { chargerModel } from './charger-model';
+import { chevronsEach, type Fixtures, fixturesModel } from './models/fixtures-model';
+import { chargerModel } from './models/charger-model';
 import { type Inks, inksOf, nightOf } from './kit/inks';
-import { floodShut, type Lamps, lampsModel, lightLamps, overhead, throwOf } from './lamps-model';
+import {
+  floodShut,
+  type Lamps,
+  lampsModel,
+  lightLamps,
+  overhead,
+  throwOf,
+} from './models/lamps-model';
 import {
   arms,
   bench,
@@ -135,8 +142,8 @@ import {
   kickerModel,
   poseArm,
   pressModel,
-} from './machines-model';
-import { beatOf, blinkOf, type Halt, type Poise, poiseOf, poseRobot, tipOf } from './motion';
+} from './models/machines-model';
+import { beatOf, blinkOf, type Halt, type Poise, poiseOf, poseRobot, tipOf } from './models/motion';
 import {
   cylinder,
   groupOf,
@@ -148,9 +155,15 @@ import {
   rounded,
   shine,
 } from './kit/parts';
-import { headlampLightOf, type RobotModel, robotModel, showFace, showFoam } from './robot-model';
-import { poolModel } from './pool-model';
-import { lightRoom, roomModel } from './room-model';
+import {
+  headlampLightOf,
+  type RobotModel,
+  robotModel,
+  showFace,
+  showFoam,
+} from './models/robot-model';
+import { poolModel } from './models/pool-model';
+import { lightRoom, roomModel } from './models/room-model';
 import {
   begin,
   bringDown,
@@ -185,20 +198,20 @@ import {
   type Treat,
   treat,
 } from './robots';
-import { approach, between, type Hatch, hatchOf, hatchRaised } from './hatch-model';
-import { haulerModelOf } from './hauler-model';
-import { papersOf, reading as noteHeld } from './papers-model';
-import { stainsModel } from './stains-model';
-import { type StationModel, stationModel } from './stations-model';
+import { approach, between, type Hatch, hatchOf, hatchRaised } from './models/hatch-model';
+import { haulerModelOf } from './models/hauler-model';
+import { papersOf, reading as noteHeld } from './models/papers-model';
+import { stainsModel } from './models/stains-model';
+import { type StationModel, stationModel } from './models/stations-model';
 import { backlogOf, captionOf, minutesOf, scoreOf, working } from './story';
-import { wallLifeOf } from './wall-life-model';
+import { wallLifeOf } from './models/wall-life-model';
 import {
   type CrateModel,
   crateYardOf,
   toolModel,
   type UpgradeModel,
   upgradeModel,
-} from './things-model';
+} from './models/things-model';
 import { armAt, rateAt, slowOn, slowsTime } from './slow-time';
 import { plays, poseOf, toolUses, type Use } from './uses';
 import {
@@ -233,7 +246,7 @@ import {
   worldOf,
   type World,
 } from './world';
-import type { Overlord, OverlordAct, Possession } from './overlord-model';
+import type { Overlord, OverlordAct, Possession } from './models/overlord-model';
 
 /** A skill as the workshop shows it: its name, its line, and its mark as drawn on the page. */
 export interface WorkshopSkill {
@@ -6125,7 +6138,7 @@ export const openWorkshop = async ({
 
     try {
       const [model, seen] = await Promise.all([
-        import('./limbo-model'),
+        import('./models/limbo-model'),
         import('./kit/limbo-view'),
         composer.join(shaft.group),
       ]);

@@ -7,7 +7,7 @@ import {
   MeshStandardMaterial,
 } from 'three';
 
-import { radio } from './layout';
+import { radio } from '../layout';
 import {
   apart,
   bake,
@@ -24,7 +24,7 @@ import {
   rounded,
   spring,
   ventOf,
-} from './kit/parts';
+} from '../kit/parts';
 
 /** The radio's sizes: its body, and its two speakers' radius and their middles across from its own. */
 const size = { width: 0.5, height: 0.27, depth: 0.17, speaker: 0.082, apart: 0.15 } as const;

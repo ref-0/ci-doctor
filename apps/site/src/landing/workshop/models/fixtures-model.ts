@@ -25,8 +25,8 @@ import {
   drawRetryBelt,
   type FloorPlan,
   textureOf,
-} from './kit/drawings';
-import type { Inks } from './kit/inks';
+} from '../kit/drawings';
+import type { Inks } from '../kit/inks';
 import {
   belt,
   bench,
@@ -39,8 +39,8 @@ import {
   slotAt,
   socket,
   wall,
-} from './layout';
-import { slotOrder } from './upgrades';
+} from '../layout';
+import { slotOrder } from '../upgrades';
 import {
   apart,
   bake,
@@ -56,8 +56,8 @@ import {
   rounded,
   spring,
   ventOf,
-} from './kit/parts';
-import { crateSize, stackAt } from './world';
+} from '../kit/parts';
+import { crateSize, stackAt } from '../world';
 
 /**
  * The fixed parts of the workshop and what the scene changes on them: the bench, the shadow it

@@ -10,12 +10,12 @@ import {
   Vector3,
 } from 'three';
 
-import { dealHarnesses } from './badge-model';
-import { dress } from './costumes';
+import { dealHarnesses } from './models/badge-model';
+import { dress } from './models/costumes';
 import { canvasOf, drawCacheStamp, textureOf, type Face } from './kit/drawings';
 import { type Inks, inksOf, nightOf } from './kit/inks';
 import { robotRadius, switchBox } from './layout';
-import { blinkOf, beatOf, type Poise, poiseOf, poseRobot, tipOf } from './motion';
+import { blinkOf, beatOf, type Poise, poiseOf, poseRobot, tipOf } from './models/motion';
 import {
   bake,
   cylinder,
@@ -29,8 +29,8 @@ import {
   shine,
 } from './kit/parts';
 import { composerOf, lightsOf, rendererOf } from './kit/render';
-import { type RobotModel, robotModel, showFace, showFoam } from './robot-model';
-import { type CrateModel, crateYardOf } from './things-model';
+import { type RobotModel, robotModel, showFace, showFoam } from './models/robot-model';
+import { type CrateModel, crateYardOf } from './models/things-model';
 import { crateSize, type Motion, type Robot, worldOf } from './world';
 
 /** One side of the change the stage shows: a score out of 100, the PR checks' wait in minutes, the score's colour, and its sticker's picture. */

@@ -10,9 +10,9 @@ import {
   type WebGLRenderer,
 } from 'three';
 
-import { canvasOf, textureOf } from './kit/drawings';
-import type { Inks } from './kit/inks';
-import { type BoardLine, boardOf, type Limbo, rail, shove, stop } from './limbo';
+import { canvasOf, textureOf } from '../kit/drawings';
+import type { Inks } from '../kit/inks';
+import { type BoardLine, boardOf, type Limbo, rail, shove, stop } from '../limbo';
 import {
   apart,
   bake,
@@ -24,7 +24,7 @@ import {
   part,
   ring,
   rounded,
-} from './kit/parts';
+} from '../kit/parts';
 import { type CrateModel, crateYardOf } from './things-model';
 
 /**

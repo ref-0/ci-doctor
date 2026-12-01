@@ -22,8 +22,8 @@ import {
 } from 'three';
 
 import { type Badge, type BadgeMount, badgeOf, wear, type WornHarness } from './badge-model';
-import { canvasOf, drawFace, textureOf, type Face } from './kit/drawings';
-import { robotRadius } from './layout';
+import { canvasOf, drawFace, textureOf, type Face } from '../kit/drawings';
+import { robotRadius } from '../layout';
 import {
   bake,
   ball,
@@ -36,8 +36,8 @@ import {
   part,
   ring,
   rounded,
-} from './kit/parts';
-import type { Trade } from './world';
+} from '../kit/parts';
+import type { Trade } from '../world';
 
 /**
  * A lump of the foam a robot wears: its mesh, its size when full, and how covered the robot must

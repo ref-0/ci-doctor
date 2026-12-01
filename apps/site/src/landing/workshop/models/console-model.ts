@@ -15,8 +15,8 @@ import {
   PointsMaterial,
 } from 'three';
 
-import { canvasOf, textureOf } from './kit/drawings';
-import type { Inks } from './kit/inks';
+import { canvasOf, textureOf } from '../kit/drawings';
+import type { Inks } from '../kit/inks';
 import { type Overlord, overlordOf } from './overlord-model';
 import {
   apart,
@@ -31,8 +31,8 @@ import {
   onePass,
   part,
   rounded,
-} from './kit/parts';
-import type { Caption, Tone } from './story';
+} from '../kit/parts';
+import type { Caption, Tone } from '../story';
 
 /**
  * What ci-doctor's hologram shows: where the story is and the line's numbers; ci-doctor's score,

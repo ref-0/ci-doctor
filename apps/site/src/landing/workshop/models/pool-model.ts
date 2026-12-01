@@ -1,4 +1,4 @@
-import type { Spot } from './kit/physics';
+import type { Spot } from '../kit/physics';
 import {
   CircleGeometry,
   type Group,
@@ -9,8 +9,8 @@ import {
   TorusGeometry,
 } from 'three';
 
-import { pool } from './layout';
-import { bake, cylinder, groupOf, part } from './kit/parts';
+import { pool } from '../layout';
+import { bake, cylinder, groupOf, part } from '../kit/parts';
 
 /**
  * The paddling pool's model. `step` moves its water at the clock's `now`, sending ripples out from
