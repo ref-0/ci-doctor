@@ -14,7 +14,7 @@ catalog:
   '@ref0/brand': 0.1.0
   # The site's components, tokens and styles.
   '@ref0/ui': 0.1.0
-  '@ref0/workspace': 0.9.0
+  '@ref0/workspace': 0.13.0
   '@tailwindcss/vite': 4.3.5
   '@tanstack/react-router': 1.170.46
   '@tanstack/react-start': 1.169.7
@@ -57,3 +57,4 @@ permissions:
 minimumReleaseAgeExclude:
   - '@ref0/brand@0.1.0'
   - '@ref0/ui@0.1.0'
+  - '@ref0/workspace@0.13.0'

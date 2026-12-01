@@ -192,8 +192,8 @@ catalogs:
       specifier: 0.1.0
       version: 0.1.0
     '@ref0/workspace':
-      specifier: 0.9.0
-      version: 0.9.0
+      specifier: 0.13.0
+      version: 0.13.0
     '@tailwindcss/vite':
       specifier: 4.3.5
       version: 4.3.5
@@ -253,7 +253,7 @@ importers:
     devDependencies:
       '@ref0/workspace':
         specifier: 'catalog:'
-        version: 0.9.0(tsrs@7.1.0-beta.tsrs4)(typescript@7.0.2)(vite-plus@1.8.0(@types/node@26.6.11)(@vitest/ui@5.1.1)(esbuild@0.28.2)(happy-dom@21.0.4)(jiti@2.7.0)(typescript@7.0.2))
+        version: 0.13.0(tsrs@7.1.0-beta.tsrs4)(typescript@7.0.2)(vite-plus@1.8.0(@types/node@26.6.11)(@vitest/ui@5.1.1)(esbuild@0.28.2)(happy-dom@21.0.4)(jiti@2.7.0)(typescript@7.0.2))
       vite-plus:
         specifier: 'catalog:'
         version: 1.8.0(@types/node@26.6.11)(@vitest/ui@5.1.1)(esbuild@0.28.2)(happy-dom@21.0.4)(jiti@2.7.0)(typescript@7.0.2)
@@ -1279,8 +1279,8 @@ packages:
       react: ^19.0.0
       react-dom: ^19.0.0
 
-  '@ref0/workspace@0.9.0':
-    resolution: {integrity: sha512-aXpoG2sb2yGX3xyh6z1ij1WdeGWxt2WVw1pSTOqv8X4ILtPFHe5t1kQmcD8QKqMUzDY1DME6nWGpUYdfJItqdw==}
+  '@ref0/workspace@0.13.0':
+    resolution: {integrity: sha512-MUNJ89xQEWbewe4OG8QiU7sZHMqIzNMX6g4QK2FhVz/aP7ZivSmybKQTHFPpKp9zjtdFCbWR5be7Hx/266CfMg==}
     engines: {node: '>=24'}
     hasBin: true
     peerDependencies:
@@ -4590,7 +4590,7 @@ snapshots:
       - redux
       - supports-color
 
-  '@ref0/workspace@0.9.0(tsrs@7.1.0-beta.tsrs4)(typescript@7.0.2)(vite-plus@1.8.0(@types/node@26.6.11)(@vitest/ui@5.1.1)(esbuild@0.28.2)(happy-dom@21.0.4)(jiti@2.7.0)(typescript@7.0.2))':
+  '@ref0/workspace@0.13.0(tsrs@7.1.0-beta.tsrs4)(typescript@7.0.2)(vite-plus@1.8.0(@types/node@26.6.11)(@vitest/ui@5.1.1)(esbuild@0.28.2)(happy-dom@21.0.4)(jiti@2.7.0)(typescript@7.0.2))':
     dependencies:
       effect: 4.1.7
       git-cliff: 2.14.2
