@@ -83,8 +83,12 @@ export const REPO_TESTS = [
   'scripts/graph/test/graph.test.ts',
 ];
 
-/** Files the old-name scan leaves alone: history, provenance, and this file's own patterns and their tests. */
+/**
+ * What the old-name scan leaves alone: history, provenance, this file's own patterns and their tests,
+ * and the site, `apps/site/`, whose code is no skill's or guide's. A path ending in `/` is a folder.
+ */
 export const SCAN_SKIPS = [
+  'apps/site/',
   'CHANGELOG.md',
   'scripts/check.ts',
   'scripts/check.test.ts',
@@ -394,7 +398,9 @@ export const site = (root: string): { problems: string[]; files: number } => {
 export const oldNames = (root: string, files = tracked(root)): string[] => {
   const problems: string[] = [];
   for (const file of files.filter(
-    (f) => /\.(md|ts|ya?ml|sh)$/.test(f) && !SCAN_SKIPS.includes(f),
+    (f) =>
+      /\.(md|ts|ya?ml|sh)$/.test(f) &&
+      !SCAN_SKIPS.some((skip) => (skip.endsWith('/') ? f.startsWith(skip) : f === skip)),
   )) {
     readFileSync(join(root, file), 'utf8')
       .split('\n')

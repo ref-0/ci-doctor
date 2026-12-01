@@ -1,0 +1,31 @@
+{
+  // Worker "ci-doctor-site": ci-doctor's site, server-rendered by TanStack Start. `/llms.txt` and
+  // `/llms-full.txt` come from Worker "ci-doctor-guide" by service binding; every other path is
+  // this app's, the guides and skills read on GitHub. Workers Builds deploys it on each merge to main. Always ref0's
+  // account, never the login's default.
+  //
+  // D1 "ci-doctor-site" holds a summary row per stored report, and R2 bucket "ci-doctor-site" each
+  // report's JSON. Workers Builds doesn't migrate D1: before a change that reads a new file in
+  // `migrations/` merges, apply it with `wrangler d1 migrations apply ci-doctor-site --remote`.
+  //
+  // ci-doctor.ref0.dev is its Custom Domain, and it has no workers.dev URL.
+  "name": "ci-doctor-site",
+  "main": "src/server.ts",
+  "account_id": "02fe72f0303c484b256a69ec2de97a77",
+  "compatibility_date": "2026-10-01",
+  "compatibility_flags": ["nodejs_compat"],
+  "workers_dev": false,
+  "routes": [{ "pattern": "ci-doctor.ref0.dev", "custom_domain": true }],
+  "preview_urls": true,
+  "services": [{ "binding": "GUIDE", "service": "ci-doctor-guide" }],
+  "d1_databases": [
+    {
+      "binding": "DB",
+      "database_name": "ci-doctor-site",
+      "database_id": "70eadd91-cd48-4f56-a3ca-0f8991197247",
+      "migrations_dir": "migrations",
+    },
+  ],
+  "r2_buckets": [{ "binding": "REPORTS", "bucket_name": "ci-doctor-site" }],
+  "observability": { "enabled": true },
+}

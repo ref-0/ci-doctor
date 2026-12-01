@@ -1,0 +1,1047 @@
+/* The landing page's headline: base.css's Display/S on a phone, Display/M from 640 px. */
+.landing-title {
+  font: 500 32px/38px var(--font-sans);
+  letter-spacing: -0.015em;
+  text-wrap: balance;
+}
+
+@media (min-width: 640px) {
+  .landing-title {
+    font: 500 48px/52px var(--font-sans);
+    letter-spacing: -0.025em;
+  }
+}
+
+/*
+ * The workshop's scanner drone reading the headline: the letters under its beam, at
+ * `--workshop-scan` from the headline's left, light in the workshop's blue, `--workshop-ink`, and
+ * fade back either side. Only the letters' paint changes; the text stays as it is.
+ */
+.landing-title[data-scanning] {
+  background: linear-gradient(
+      90deg,
+      var(--foreground) calc(var(--workshop-scan) - 1.4em),
+      var(--workshop-ink, var(--primary)) calc(var(--workshop-scan) - 0.25em),
+      var(--workshop-ink, var(--primary)) calc(var(--workshop-scan) + 0.25em),
+      var(--foreground) calc(var(--workshop-scan) + 1.4em)
+    )
+    0 0 / 100% 100% no-repeat;
+  background-clip: text;
+  color: transparent;
+}
+
+@media (forced-colors: active) {
+  .landing-title[data-scanning] {
+    background: none;
+    color: CanvasText;
+  }
+}
+
+/*
+ * Headings group with what follows them: more space above than below. A section's gap and a
+ * block's padding give the space above; these add to it, and the space below stays the flex gap.
+ */
+.landing h2 {
+  margin-bottom: --spacing(2);
+}
+
+/*
+ * A section's description, the line right under its title, sits close to the title, as a section's
+ * closing line sits under its content, and leaves more room before the section's body.
+ */
+.landing h2:has(+ p) {
+  margin-bottom: 0;
+}
+
+.landing h2 + p {
+  margin-bottom: --spacing(3);
+}
+
+/*
+ * The home card's score cards, as the score site's `render.mjs home` draws them on its 1200 px
+ * card, a little narrower. --u is one of the card's pixels, at most 0.647 px, over a 1120 px row:
+ * two cards of at least 400 px, the pill and a 56 px gap each side, the cards growing to fill the
+ * column so the row is as wide as the words above it. The row shrinks with a narrower column
+ * until the cards would be too small to read side by side. Then they stack, each the column's
+ * width, the arrow turned down, with the same room above the glow. Nothing moves.
+ */
+.score-cards {
+  container-type: inline-size;
+}
+
+.score-cards-row {
+  --u: min(0.647px, calc(100cqw / 1120));
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: calc(56 * var(--u));
+}
+
+.score-card {
+  position: relative;
+  display: flex;
+  flex: 1 0 calc(400 * var(--u));
+  align-items: flex-end;
+  height: calc(214 * var(--u));
+  padding: 0 calc(36 * var(--u)) calc(32 * var(--u));
+  border: 1px solid var(--border);
+  border-radius: calc(22 * var(--u));
+  background: var(--card);
+}
+
+/* The after card glows in its score's colour; the before card's numbers are dimmed. */
+.score-card[data-live] {
+  border-color: color-mix(in srgb, var(--tone) 53%, transparent);
+  box-shadow: 0 0 calc(56 * var(--u)) calc(2 * var(--u))
+    color-mix(in srgb, var(--tone) 18%, transparent);
+}
+
+.score-card:not([data-live]) :is(.score-card-wait, .score-card-score) {
+  opacity: 0.6;
+}
+
+.score-card-wait {
+  position: absolute;
+  top: calc(26 * var(--u));
+  right: calc(32 * var(--u));
+  font-size: calc(28 * var(--u));
+  line-height: 1.2;
+  color: var(--muted-foreground);
+}
+
+.score-card-score {
+  display: flex;
+  align-items: baseline;
+  gap: calc(10 * var(--u));
+}
+
+.score-card-number {
+  font-size: calc(120 * var(--u));
+  font-weight: 700;
+  line-height: 0.85;
+  letter-spacing: -0.033em;
+  color: var(--tone);
+}
+
+.score-card-out-of {
+  font-size: calc(30 * var(--u));
+  color: var(--muted-foreground);
+}
+
+/* The sticker, tilted out over the card's top corner: left of the before card, right of the after. */
+.score-card-sticker {
+  position: absolute;
+  top: calc(-26 * var(--u));
+  left: calc(-18 * var(--u));
+  width: calc(64 * var(--u));
+  height: calc(64 * var(--u));
+  rotate: -12deg;
+}
+
+.score-card[data-live] .score-card-sticker {
+  right: calc(-18 * var(--u));
+  left: auto;
+  rotate: 12deg;
+}
+
+.score-cards-change {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: calc(14 * var(--u));
+}
+
+.score-cards-pill {
+  display: flex;
+  align-items: center;
+  gap: 0.25em;
+  height: calc(50 * var(--u));
+  padding: 0 calc(20 * var(--u));
+  border: 1px solid var(--border);
+  border-radius: 9999px;
+  background: var(--card);
+  font-size: calc(26 * var(--u));
+  white-space: nowrap;
+  color: var(--muted-foreground);
+}
+
+.score-cards-arrow {
+  width: calc(52 * var(--u));
+  height: calc(52 * var(--u));
+  fill: none;
+  stroke: var(--muted-foreground);
+  stroke-width: 2.4;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.score-card b {
+  font-weight: 700;
+  color: var(--foreground);
+}
+
+.score-cards-pill code {
+  color: var(--foreground);
+}
+
+/*
+ * The score stage, from 768 px: a strip of the workshop's floor, up to 68rem wide and wider than
+ * the column, 14 to 5. The cards sit in its middle until it has drawn, then fade out as it fades
+ * in. Where it can't be drawn, the cards are all there is.
+ */
+.score-stage {
+  display: none;
+}
+
+@media (width >= 768px) {
+  .score-cards[data-staged] {
+    position: relative;
+    left: 50%;
+    display: grid;
+    width: min(68rem, 100vw - 3rem);
+    aspect-ratio: 14 / 5;
+    translate: -50% 0;
+    align-items: center;
+    container-type: normal;
+  }
+
+  .score-cards[data-staged] > * {
+    grid-area: 1 / 1;
+  }
+
+  .score-cards[data-staged] .score-cards-row {
+    --u: 0.647px;
+    width: min(100%, 48.75rem);
+    margin-inline: auto;
+    transition: opacity 400ms;
+  }
+
+  .score-cards[data-staged] .score-stage {
+    position: relative;
+    display: block;
+    height: 100%;
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity 600ms;
+  }
+
+  .score-cards[data-staged] .score-stage-ready {
+    opacity: 1;
+  }
+
+  .score-cards[data-staged] .score-cards-staged {
+    opacity: 0;
+  }
+}
+
+/* Too narrow for both cards side by side at a readable size: stacked, the arrow turned down. */
+@container (width < 560px) {
+  .score-cards-row {
+    --u: 0.647px;
+    flex-direction: column;
+    gap: calc(48 * var(--u));
+  }
+
+  .score-card {
+    flex: none;
+    width: 100%;
+  }
+
+  .score-cards-change {
+    flex-direction: row;
+  }
+
+  .score-cards-arrow {
+    rotate: 90deg;
+  }
+}
+
+/*
+ * The checks card, in the dialog "See it in action" opens: a row a job, a grid of its lamp, name, machine, bar and time.
+ * Over the bars lies the timeline, its cells placed by `translate`, one a slice of time, drawn as
+ * `Meter`'s are, so a fix moves each to its new place. Its dashed end is the run before's.
+ */
+.checks-card {
+  container: checks-card / inline-size;
+}
+
+/*
+ * The header: the lamp, the result and the counts, one line each, and the total by them; on a
+ * phone, the total gets its own line under them. Each line keeps its height whatever it says.
+ */
+.checks-card-head {
+  display: grid;
+  grid-template:
+    'lamp title total' auto
+    'lamp counts total' auto
+    'lamp branch total' auto / auto minmax(0, 1fr) auto;
+  column-gap: --spacing(2.5);
+  row-gap: --spacing(0.5);
+  padding-inline-end: --spacing(9);
+}
+
+.checks-card-lamp {
+  grid-area: lamp;
+}
+
+.checks-card-title {
+  grid-area: title;
+}
+
+.checks-card-counts {
+  grid-area: counts;
+}
+
+/* The pull request's branch and the one it merges into, under its counts. */
+.checks-card-branch {
+  grid-area: branch;
+  padding-block-start: --spacing(0.5);
+}
+
+.checks-card-total {
+  grid-area: total;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: --spacing(0.5);
+}
+
+.checks-card-narrow {
+  display: none;
+}
+
+/* The page behind the checks card: the workshop is busy, so it's blurred and dimmed further than a dialog's page is. */
+[data-slot='dialog-overlay']:has(~ .checks-card-dialog) {
+  background: color-mix(in oklab, var(--background) 82%, transparent);
+  backdrop-filter: blur(14px);
+}
+
+/* The close button's tap area, 44 px, under a finger. */
+@media (pointer: coarse) {
+  .checks-card-dialog [data-slot='close-button']::after {
+    content: '';
+    position: absolute;
+    inset: -6px;
+  }
+}
+
+.checks-card-timeline {
+  --row-h: 1.75rem;
+  --lamp: 12px;
+  --gap: --spacing(3);
+  --name: 6.5rem;
+  --machine: 7rem;
+  --time: 3.5rem;
+}
+
+.checks-card-grid {
+  display: grid;
+  grid-template-columns: var(--lamp) var(--name) var(--machine) 1fr var(--time);
+  column-gap: var(--gap);
+  align-items: center;
+}
+
+.checks-card-row {
+  height: var(--row-h);
+}
+
+/* A machine's vCPUs over a short bar of how busy they are, as wide as the words. */
+.checks-card-machine {
+  display: inline-flex;
+  flex-direction: column;
+  gap: 3px;
+  justify-self: start;
+  border-radius: --spacing(1);
+  outline: 3px dotted transparent;
+  outline-offset: 3px;
+}
+
+/* A machine ci-runners resizes or adds, outlined dotted in the marks' blue. */
+.checks-card-machine[data-marked] {
+  outline-color: var(--cell-waiting);
+}
+
+.checks-card-load {
+  height: 3px;
+  overflow: hidden;
+  border-radius: 999px;
+  background: color-mix(in oklch, var(--muted-foreground) 22%, transparent);
+}
+
+.checks-card-load > span {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: var(--muted-foreground);
+}
+
+.checks-card-load > [data-busy] {
+  background: var(--fg-primary);
+}
+
+/* As tall as the most rows any run draws, so the dialog never changes height. */
+.checks-card-body {
+  min-height: calc(var(--rows) * var(--row-h));
+}
+
+.checks-card-time {
+  grid-column: 5;
+  text-align: right;
+  white-space: nowrap;
+}
+
+.checks-card-cells {
+  position: absolute;
+  inset-block: 0;
+  left: calc(var(--lamp) + var(--name) + var(--machine) + 3 * var(--gap));
+  right: calc(var(--time) + var(--gap));
+  container-type: inline-size;
+}
+
+.checks-card-cells > * {
+  --step: calc(100cqw / var(--cols));
+  position: absolute;
+  top: 0;
+  left: 0;
+}
+
+.checks-card-cell {
+  --side: calc(var(--step) * 0.8);
+  --cell-y: calc((var(--row-h) - var(--side)) / 2);
+  width: var(--side);
+  height: var(--side);
+  border-radius: calc(var(--side) * 0.22);
+  background: var(--fg-primary);
+}
+
+.checks-card-cell[data-slow='now'] {
+  background: var(--signal-attention);
+}
+
+.checks-card-cell[data-failing] {
+  background: var(--signal-conflict);
+}
+
+/*
+ * Once sped up or moved, a lighter amber, so a viewer still sees which tests changed: 45% amber
+ * into a normal cell's grey on dark, and into the page on light, where that grey is darker than
+ * the amber.
+ */
+.checks-card-cell[data-slow='was'] {
+  background: color-mix(
+    in oklab,
+    var(--signal-attention) 45%,
+    light-dark(var(--popover), color-mix(in oklab, var(--fg-primary) 70%, var(--popover)))
+  );
+}
+
+/* The dotted outline a fix draws round the cells it's about to change, a beat before it acts, tinted its blue. */
+.checks-card-mark {
+  --pad: 4px;
+  width: calc((var(--length) - 1) * var(--step) + var(--side) + 2 * var(--pad));
+  height: calc(var(--side) + 2 * var(--pad));
+  margin: calc(-1 * var(--pad));
+  border: 3px dotted var(--cell-waiting);
+  border-radius: calc(var(--side) * 0.22 + var(--pad));
+  background: color-mix(in oklch, var(--cell-waiting) 12%, transparent);
+}
+
+/* The run before's end, a dashed line through the cells, once a fix has moved the end. */
+.checks-card-marker {
+  left: calc(var(--cols) * var(--step));
+  height: 100%;
+  border-inline-start: 1px dashed var(--border);
+  opacity: 0;
+}
+
+.checks-card-marker[data-shown] {
+  opacity: 1;
+}
+
+/* The time saved: a soft green band from the run's end to the old end, its time inside it. */
+.checks-card-measure {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  height: var(--row-h);
+  border-radius: --spacing(1);
+  background: color-mix(in oklch, var(--signal-done) 10%, transparent);
+  font: var(--text-mono-s) / 1 var(--font-mono);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  color: var(--signal-done);
+  opacity: 0;
+}
+
+.checks-card-measure[data-shown],
+.checks-card-saved[data-shown] {
+  opacity: 1;
+}
+
+/* Beside the total only on a phone, which has no room for the band. */
+.checks-card-saved {
+  display: none;
+  opacity: 0;
+}
+
+/*
+ * The motion: cells fill as their time runs; a fix moves them to their new places on ease-fold,
+ * slower than UI's 300 ms so a person can follow them, and fades what goes and comes. Under
+ * reduced motion nothing moves.
+ */
+@variant motion-safe {
+  .checks-card-cell {
+    transition:
+      translate 900ms var(--ease-fold),
+      width 900ms var(--ease-fold),
+      opacity 200ms var(--ease-snappy),
+      background-color 900ms var(--ease-fold);
+  }
+
+  .checks-card-machine {
+    transition: outline-color 300ms var(--ease-snappy);
+  }
+
+  /* A machine's load fills or drains as its job starts or moves to another machine. */
+  .checks-card-load > span {
+    transition:
+      width 900ms var(--ease-fold),
+      background-color 900ms var(--ease-fold);
+  }
+
+  /* A cell a fix drops fades as it shrinks into its kin, not before it gets there. */
+  .checks-card-cell[data-gone] {
+    transition-duration: 900ms;
+  }
+
+  .checks-card-fade {
+    transition: opacity 300ms var(--ease-snappy);
+
+    @starting-style {
+      opacity: 0;
+    }
+  }
+
+  /* The old end comes in once the cells have settled. */
+  .checks-card-marker {
+    transition: opacity 300ms var(--ease-snappy) 900ms;
+  }
+
+  /*
+   * The time saved fades in once, then glides to each new end as its number counts there, over
+   * the counting's 1500 ms, and leaves at once when the story starts over.
+   */
+  .checks-card-measure {
+    transition:
+      translate 1500ms var(--ease-fold),
+      width 1500ms var(--ease-fold),
+      opacity 300ms var(--ease-snappy);
+  }
+
+  .checks-card-measure:not([data-shown]) {
+    transition: none;
+  }
+
+  .checks-card-saved[data-shown] {
+    transition: opacity 300ms var(--ease-snappy);
+  }
+
+  /* The pill turns green as its last words rise, slower than a skill's change, as the story's end. */
+  .checks-card-pill {
+    transition:
+      background-color 400ms var(--ease-snappy),
+      color 400ms var(--ease-snappy),
+      box-shadow 400ms var(--ease-snappy);
+  }
+
+  /* The pill's next skill rises into place out of a blur. */
+  .checks-card-skill {
+    transition:
+      opacity 200ms var(--ease-snappy),
+      translate 200ms var(--ease-snappy),
+      filter 200ms var(--ease-snappy);
+
+    @starting-style {
+      opacity: 0;
+      translate: 0 0.5em;
+      filter: blur(3px);
+    }
+  }
+}
+
+/* A phone: a row's name and machine on its first line, its bar and time under them; no band. */
+@container checks-card (width < 30rem) {
+  .checks-card figure {
+    gap: --spacing(4);
+  }
+
+  .checks-card-head {
+    grid-template:
+      'lamp title' auto
+      'lamp counts' auto
+      'lamp branch' auto
+      'lamp total' auto / auto minmax(0, 1fr);
+    padding-inline-end: 0;
+  }
+
+  .checks-card-title {
+    padding-inline-end: --spacing(9);
+  }
+
+  .checks-card-total {
+    flex-direction: row;
+    align-items: center;
+    justify-content: space-between;
+  }
+
+  .checks-card-wide {
+    display: none;
+  }
+
+  .checks-card-narrow {
+    display: inline;
+  }
+
+  .checks-card-saved {
+    display: inline-flex;
+  }
+
+  /* The machine's words say what they are, so a phone drops the column heads for the room. */
+  .checks-card-timeline > p {
+    display: none;
+  }
+
+  .checks-card-figure {
+    gap: --spacing(3);
+  }
+
+  /* Rows as short as two lines allow, so fifteen of them and the header fit a phone's sheet. */
+  .checks-card-timeline {
+    --row-h: 1.875rem;
+    --gap: --spacing(2);
+  }
+
+  .checks-card-grid {
+    grid-template-columns: var(--lamp) 1fr var(--machine);
+  }
+
+  .checks-card-row {
+    align-content: space-between;
+    padding-block: --spacing(0.5);
+  }
+
+  /* The header has the run's time, so a phone drops each job's for the room. */
+  .checks-card-time {
+    display: none;
+  }
+
+  /* A phone sets the load's bar beside the words, keeping the row two lines. */
+  .checks-card-machine {
+    flex-direction: row;
+    align-items: center;
+    gap: --spacing(1.5);
+  }
+
+  .checks-card-load {
+    width: 1.75rem;
+  }
+
+  .checks-card-marker,
+  .checks-card-measure {
+    display: none;
+  }
+
+  .checks-card-cells {
+    left: calc(var(--lamp) + var(--gap));
+  }
+
+  .checks-card-cell {
+    --cell-y: calc(var(--row-h) - --spacing(1.5) - var(--side) / 2);
+  }
+}
+
+/* A report's score, as the score card draws it: the number in its score's colour, "/100" muted. */
+.report-score {
+  display: flex;
+  align-items: baseline;
+  gap: 4px;
+  line-height: 0.85;
+}
+
+@property --score {
+  syntax: '<integer>';
+  inherits: false;
+  initial-value: 0;
+}
+
+@keyframes report-score-count {
+  from {
+    --score: 0;
+  }
+}
+
+/* The score counts up from 0 over 900 ms as the page opens, drawn by a counter, so the page as
+   served already says it, and reduced motion shows it at once. */
+.report-score-number {
+  font: 700 96px/0.85 var(--font-sans);
+  letter-spacing: -0.033em;
+  color: var(--tone);
+  font-variant-numeric: tabular-nums;
+  counter-reset: score var(--score);
+  animation: report-score-count 900ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.report-score-number::after {
+  content: counter(score);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .report-score-number {
+    animation: none;
+  }
+}
+
+.report-score-out-of {
+  font: 400 24px/1 var(--font-sans);
+  color: var(--muted-foreground);
+}
+
+@media (min-width: 640px) {
+  .report-score-number {
+    font-size: 128px;
+  }
+}
+
+/*
+ * The workshop's loading screen: a charging rail in the site's blue. The lit length runs on as the
+ * scene builds, current arcs along it to a little robot riding its end, sparks fly off its antenna,
+ * and a row of cells lights under it, one per twelfth.
+ */
+/* The loader sits a set way down the stage, under the hero, and its glow sits round it. */
+.workshop-loading {
+  --workshop-loader-top: clamp(3rem, calc(28svh - 6rem), 10rem);
+  padding-top: var(--workshop-loader-top);
+  background: radial-gradient(
+    ellipse 40% 32% at 50% calc(var(--workshop-loader-top) + 2.5rem),
+    color-mix(in oklch, var(--primary) 10%, transparent),
+    transparent 70%
+  );
+}
+
+.workshop-belt {
+  background:
+    repeating-linear-gradient(
+      -60deg,
+      transparent 0 7px,
+      color-mix(in oklch, var(--primary) 22%, transparent) 7px 9px
+    ),
+    oklch(24% 0.025 263);
+  background-size: 23px 100%;
+  border: 1px solid color-mix(in oklch, var(--primary) 35%, transparent);
+  box-shadow:
+    inset 0 2px 5px oklch(0% 0 0 / 0.5),
+    0 0 18px color-mix(in oklch, var(--primary) 18%, transparent);
+  animation: workshop-belt-run 600ms linear infinite;
+}
+
+.workshop-belt-lit {
+  background: linear-gradient(
+    90deg,
+    color-mix(in oklch, var(--primary) 10%, transparent),
+    var(--primary)
+  );
+  box-shadow: 0 0 14px var(--primary);
+}
+
+.workshop-arc polyline {
+  fill: none;
+  stroke: oklch(92% 0.06 263);
+  stroke-width: 1.4;
+  stroke-linejoin: round;
+  vector-effect: non-scaling-stroke;
+  filter: drop-shadow(0 0 3px var(--primary)) drop-shadow(0 0 6px var(--primary));
+  opacity: 0;
+  animation: workshop-arc-flick 300ms steps(1) infinite;
+}
+
+.workshop-arc polyline:nth-child(2) {
+  animation-delay: -100ms;
+}
+
+.workshop-arc polyline:nth-child(3) {
+  animation-delay: -200ms;
+}
+
+.workshop-crate {
+  background: linear-gradient(oklch(40% 0.03 263), oklch(22% 0.03 263));
+  border: 1.5px solid color-mix(in oklch, var(--primary) 60%, oklch(40% 0.03 263));
+  box-shadow:
+    0 0 10px color-mix(in oklch, var(--primary) 70%, transparent),
+    inset 0 1px 0 oklch(100% 0 0 / 0.18),
+    0 3px 4px oklch(0% 0 0 / 0.35);
+}
+
+.workshop-eye {
+  background: oklch(92% 0.08 263);
+  box-shadow: 0 0 5px var(--primary);
+  animation: workshop-eye-blink 3.2s ease-in-out infinite;
+}
+
+.workshop-antenna {
+  background: color-mix(in oklch, var(--primary) 60%, oklch(40% 0.03 263));
+  translate: -50% 0;
+}
+
+.workshop-antenna::after {
+  content: '';
+  position: absolute;
+  top: -3px;
+  left: -2px;
+  width: 5px;
+  height: 5px;
+  border-radius: 9999px;
+  background: oklch(92% 0.08 263);
+  box-shadow: 0 0 8px var(--primary);
+  animation: workshop-core-hum 1.2s ease-in-out infinite;
+}
+
+.workshop-spark {
+  background: oklch(95% 0.05 263);
+  box-shadow: 0 0 6px var(--primary);
+  opacity: 0;
+  animation: workshop-spark-fly 700ms ease-out infinite;
+}
+
+.workshop-spark:nth-child(4) {
+  --spark-x: -14px;
+  --spark-y: -16px;
+  animation-delay: 230ms;
+}
+
+.workshop-spark:nth-child(5) {
+  --spark-x: 10px;
+  --spark-y: -12px;
+  animation-delay: 470ms;
+}
+
+.workshop-cell {
+  background: color-mix(in oklch, var(--foreground) 10%, transparent);
+  transition:
+    background-color 200ms ease-out,
+    box-shadow 200ms ease-out;
+}
+
+.workshop-cell[data-lit] {
+  background: var(--primary);
+  box-shadow: 0 0 8px var(--primary);
+}
+
+@keyframes workshop-belt-run {
+  to {
+    background-position: 23px 0;
+  }
+}
+
+@keyframes workshop-arc-flick {
+  0% {
+    opacity: 1;
+  }
+
+  33% {
+    opacity: 0;
+  }
+}
+
+@keyframes workshop-core-hum {
+  50% {
+    box-shadow: 0 0 14px var(--primary);
+  }
+}
+
+@keyframes workshop-eye-blink {
+  0%,
+  92%,
+  100% {
+    scale: 1 1;
+  }
+
+  96% {
+    scale: 1 0.15;
+  }
+}
+
+@keyframes workshop-spark-fly {
+  0% {
+    opacity: 1;
+    transform: translate(0, 0) scale(1);
+  }
+
+  100% {
+    opacity: 0;
+    transform: translate(var(--spark-x, -4px), var(--spark-y, -14px)) scale(0.4);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .workshop-belt,
+  .workshop-eye,
+  .workshop-antenna::after {
+    animation: none;
+  }
+
+  .workshop-arc polyline {
+    animation: none;
+  }
+
+  .workshop-arc polyline:first-child {
+    opacity: 0.8;
+  }
+
+  .workshop-spark {
+    display: none;
+  }
+}
+
+/*
+ * The workshop's name tags, its pointer's tip, its reading panel and its sound button: a tag shows
+ * only when the keyboard reaches its book, as the books' own covers mark them for the pointer; the
+ * tip, panel and button as small cards over the scene.
+ */
+.workshop-tag {
+  background: color-mix(in oklch, var(--card) 70%, transparent);
+  color: color-mix(in oklch, var(--foreground) 90%, transparent);
+  border: 1px solid color-mix(in oklch, var(--foreground) 12%, transparent);
+  box-shadow: 0 2px 8px oklch(0% 0 0 / 0.25);
+  backdrop-filter: blur(6px);
+  transition:
+    opacity 150ms,
+    background-color 150ms;
+}
+
+.workshop-tag[aria-expanded='true'] {
+  background: var(--primary);
+  color: var(--primary-foreground);
+}
+
+@property --workshop-hidden {
+  syntax: '<length>';
+  inherits: false;
+  initial-value: 0px;
+}
+
+@property --workshop-foot {
+  syntax: '<length>';
+  inherits: false;
+  initial-value: 0px;
+}
+
+@property --workshop-fade {
+  syntax: '<length>';
+  inherits: false;
+  initial-value: 0px;
+}
+
+/* How thick the floor's lip is at the stage's foot while the workshop waits on the shelf. */
+.workshop {
+  --workshop-lip: 10px;
+}
+
+/* How much of the workshop's canvas, above the stage, a close-up hides, so it never covers the
+   hero; and where its picture ends at its foot and over how long a fade. Each eases with the
+   camera's move. */
+.workshop canvas {
+  transition:
+    --workshop-hidden 450ms ease,
+    --workshop-foot 600ms ease,
+    --workshop-fade 600ms ease;
+}
+
+/* The floor's lip: the slab's front face under the picture's cut edge, lit from above. */
+.workshop-lip {
+  height: var(--workshop-lip);
+  background: linear-gradient(
+    light-dark(oklch(34% 0.008 70), oklch(17% 0.006 260)),
+    light-dark(oklch(22% 0.006 70), oklch(11% 0.005 260))
+  );
+  box-shadow:
+    inset 0 1px 0 light-dark(oklch(62% 0.01 70 / 0.7), oklch(34% 0.01 260 / 0.6)),
+    0 10px 18px -6px light-dark(oklch(0% 0 0 / 0.35), oklch(0% 0 0 / 0.6));
+}
+
+.workshop-tip,
+.workshop-panel,
+.workshop-bubble {
+  background: color-mix(in oklch, var(--card) 94%, transparent);
+  border: 1px solid var(--border);
+  box-shadow: var(--shadow-card);
+  backdrop-filter: blur(8px);
+}
+
+/* The line round F's key while the coated robot slows time: white, drawn as far as time has
+   slowed, over a soft dark edge so it reads on the light theme's white card as on the dark. The
+   scene sets how far on the svg, which both lines take. Hidden till time starts to slow. */
+.workshop-ring {
+  visibility: hidden;
+  stroke-dasharray: 1;
+  stroke-dashoffset: 1;
+  overflow: visible;
+}
+
+.workshop-ring path {
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.workshop-ring-edge {
+  stroke: oklch(0 0 0 / 0.55);
+  stroke-width: 3;
+}
+
+.workshop-ring-line {
+  stroke: #fff;
+  stroke-width: 1.5;
+}
+
+/* A robot's speech bubble: its tail points down at the robot's head, and once its line is all
+   typed out, a caret blinks at its end, as if waiting for the visitor. */
+.workshop-bubble::before {
+  content: '';
+  position: absolute;
+  bottom: -6px;
+  left: calc(50% - 6px + var(--tail, 0px));
+  width: 12px;
+  height: 12px;
+  rotate: 45deg;
+  background: inherit;
+  border-right: 1px solid var(--border);
+  border-bottom: 1px solid var(--border);
+}
+
+.workshop-bubble[data-done]::after {
+  content: '▾';
+  position: absolute;
+  right: 0.55rem;
+  bottom: 0.15rem;
+  color: var(--muted-foreground);
+  animation: workshop-caret 0.9s steps(1) infinite;
+}
+
+@keyframes workshop-caret {
+  50% {
+    opacity: 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .workshop-bubble[data-done]::after {
+    animation: none;
+  }
+}
+
+/*
+ * The workshop runs the screen's full width, its floor off both edges, so the page clips what a
+ * scrollbar's width pushes past the right edge rather than scrolling sideways.
+ */
+html:has(.workshop) {
+  overflow-x: clip;
+}

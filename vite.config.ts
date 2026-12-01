@@ -1,18 +1,57 @@
 import { base, merge } from '@ref0/workspace/lint/config';
 import { antiSlop, antiSlopEffect, generic, t3code } from '@ref0/workspace/lint/plugins';
-import { defineConfig } from 'vite-plus';
+import { defaultExclude, defineConfig } from 'vite-plus';
 
 // The shared format and lint settings from `@ref0/workspace`, and `vp staged`'s, which the
 // pre-commit hook runs: `vp fmt` on the staged files.
 export default defineConfig({
-  // The excerpts are generated word for word from the guide, so formatting one makes it stale.
+  // The excerpts are generated word for word from the guide, and the site's `*.gen.ts` files by
+  // TanStack Router and `wrangler types`, so formatting one makes it stale.
   fmt: {
     ...base.fmt,
-    ignorePatterns: [...base.fmt.ignorePatterns, 'skills/ci-doctor/references/excerpts/**'],
+    ignorePatterns: [
+      ...base.fmt.ignorePatterns,
+      'skills/ci-doctor/references/excerpts/**',
+      '**/*.gen.ts',
+      '**/*.gen.d.ts',
+    ],
   },
-  // The shared rules name each of these plugins' rules, so each repo registers them.
-  lint: merge(base.lint, { jsPlugins: [antiSlop, antiSlopEffect, t3code, generic] }),
+  // The shared rules name each of these plugins' rules, so each repo registers them. The site
+  // imports only these of @ref0/ui's entries: its pages, not the kit's blocks, charts or cast.
+  lint: merge(base.lint, {
+    jsPlugins: [antiSlop, antiSlopEffect, t3code, generic],
+    overrides: [
+      {
+        files: ['apps/site/**'],
+        rules: {
+          'no-restricted-imports': [
+            'error',
+            {
+              patterns: [
+                {
+                  group: [
+                    '@ref0/ui/*',
+                    ...['brand', 'code', 'hooks', 'icons', 'inspect', 'lib'].map(
+                      (entry) => `!@ref0/ui/${entry}`,
+                    ),
+                  ],
+                  message:
+                    "The site imports @ref0/ui's ., brand, code, hooks, icons, inspect and lib entries alone.",
+                },
+              ],
+            },
+          ],
+        },
+      },
+    ],
+  }),
   // `vp fmt` alone, not `base.staged`'s `vp check --fix`: the repo's lint errors that `--fix` can't
   // fix would refuse commits.
   staged: { '*': 'vp fmt' },
+  // Vitest runs the site's tests alone, `pnpm exec vp test run` from the root. The skills', the
+  // scorer's and the scripts' tests are `node --test`'s, which `scripts/check.ts` runs.
+  test: {
+    include: ['apps/**/*.test.ts'],
+    exclude: [...defaultExclude, '**/dist/**', '**/.wrangler/**'],
+  },
 });
