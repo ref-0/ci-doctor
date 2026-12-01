@@ -90,6 +90,11 @@ const FIELDS: [string, string][] = [
   ['efficiency.vcpuMinutesPerMergedPr', 'number|null'],
   ['efficiency.usdPerMergedPr', 'number|null|undefined'],
   ['efficiency.pricedShare', 'number|null|undefined'],
+  ['efficiency.roundingShare', 'number|null|undefined'],
+  ['efficiency.cancelledShare', 'number|null|undefined'],
+  ['efficiency.failedShare', 'number|null|undefined'],
+  ['efficiency.osMatrix', 'object|null|undefined'],
+  ['efficiency.slowestSteps', 'array|undefined'],
   ['efficiency.runners', 'array|undefined'],
   ['efficiency.prices', 'object|undefined'],
   ['jobs', 'object|undefined'],
@@ -145,6 +150,10 @@ const RATES = [
   'jobs.setupShare',
   'efficiency.sizedShare',
   'efficiency.pricedShare',
+  'efficiency.roundingShare',
+  'efficiency.cancelledShare',
+  'efficiency.failedShare',
+  'efficiency.osMatrix.minutesShare',
 ];
 const NOT_NEGATIVE = [
   'headsPerWeek',

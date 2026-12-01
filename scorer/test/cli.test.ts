@@ -1326,6 +1326,160 @@ describe('what efficiency is measured in', () => {
     }
   });
 
+  type FakeJob = {
+    name: string;
+    labels: string[];
+    steps: { name: string }[];
+  };
+  const jobsOf = (routes: Routes) =>
+    Object.entries(routes).flatMap(([key, answer]) =>
+      /\/attempts\/1\/jobs\?page=1$/.test(key) ? [(answer.json as { jobs: FakeJob[] }).jobs] : [],
+    );
+  const prRuns = (routes: Routes) =>
+    (
+      routes[`repos/${PUBLIC}/actions/runs?event=pull_request&page=1`]!.json as {
+        workflow_runs: { conclusion: string; head_sha: string }[];
+      }
+    ).workflow_runs;
+
+  it("says how much of the cost is jobs rounded up to a whole minute, and none where the runner's provider bills as run", async () => {
+    // Each sampled job runs 5 min 45 s, which GitHub bills as 6 minutes.
+    const hosted = (await report(fakeRepo({ repo: PUBLIC }))).efficiency;
+    const depot = (await report(relabel(fakeRepo({ repo: PUBLIC }), ['depot-ubuntu-24.04-4'])))
+      .efficiency;
+    const own = (await report(relabel(fakeRepo({ repo: PUBLIC }), ['self-hosted', 'big-box'])))
+      .efficiency;
+
+    assert.equal(hosted.roundingShare, 0.04);
+    assert.equal(depot.roundingShare, 0);
+    assert.equal(own.roundingShare, null);
+  });
+
+  it('gives the job minutes of failed runs whole and of cancelled runs by half', async () => {
+    // One of the 20 runs failed.
+    const one = (await report(fakeRepo({ repo: PUBLIC }))).efficiency;
+    const routes = fakeRepo({ repo: PUBLIC });
+    for (const run of prRuns(routes))
+      if (/-sha-[0-3]$/.test(run.head_sha)) run.conclusion = 'cancelled';
+    const four = (await report(routes)).efficiency;
+
+    assert.equal(one.failedShare, 0.05);
+    assert.equal(one.cancelledShare, 0);
+    // 4 cancelled runs count as 2 of 18.
+    assert.equal(four.cancelledShare, 0.11);
+    assert.equal(four.failedShare, 0);
+  });
+
+  const withLeg = (routes: Routes, linux: string, other: string, labels: string[]) => {
+    for (const jobs of jobsOf(routes)) {
+      jobs[0]!.name = linux;
+      jobs.push({ ...jobs[0]!, name: other, labels });
+    }
+    return routes;
+  };
+
+  it("finds an OS matrix's macOS and Windows legs, and asks a repo that pays for them to run one on pull requests", async () => {
+    const closed = await report(
+      withLeg(
+        fakeRepo({ repo: PRIVATE, private: true }),
+        'test (ubuntu-latest)',
+        'test (macos-latest)',
+        ['macos-latest'],
+      ),
+      PRIVATE,
+    );
+    const open = await report(
+      withLeg(fakeRepo({ repo: PUBLIC }), 'test (ubuntu-latest)', 'test (windows-latest)', [
+        'windows-latest',
+      ]),
+    );
+    const fix = /macOS and Windows legs of "test" take 50% of PR job minutes/;
+
+    assert.deepEqual(closed.efficiency.osMatrix, { minutesShare: 0.5, jobs: ['test'] });
+    assert.deepEqual(
+      closed.fixes
+        .filter((f: { text: string }) => fix.test(f.text))
+        .map(({ wait, bill }: { wait: string; bill: string }) => [wait, bill]),
+      [['same', 'down']],
+    );
+    // A public repo's standard runners cost it nothing: the legs are found, and nothing is asked.
+    assert.deepEqual(open.efficiency.osMatrix, { minutesShare: 0.5, jobs: ['test'] });
+    assert.ok(!open.fixes.some((f: { text: string }) => fix.test(f.text)));
+  });
+
+  it('finds the legs of a job that names its runner itself', async () => {
+    const r = await report(
+      withLeg(
+        fakeRepo({ repo: PUBLIC }),
+        'Build&Test: node-26, ubuntu-latest',
+        'Build&Test: node-26, macos-latest',
+        ['macos-latest'],
+      ),
+    );
+
+    assert.deepEqual(r.efficiency.osMatrix, { minutesShare: 0.5, jobs: ['Build&Test: node-26, *'] });
+    assert.deepEqual(
+      r.efficiency.slowestSteps.map((x: { job: string; runs: number }) => [x.job, x.runs]),
+      [
+        ['Build&Test: node-#, *', 6],
+        ['Build&Test: node-#, *', 6],
+      ],
+    );
+  });
+
+  it('takes a macOS job with no Linux job of its name as no matrix', async () => {
+    const r = await report(
+      withLeg(fakeRepo({ repo: PRIVATE, private: true }), 'test', 'notarize', ['macos-latest']),
+      PRIVATE,
+    );
+
+    assert.equal(r.efficiency.osMatrix, null);
+  });
+
+  it("lists the sampled jobs' slowest steps by their median, a matrix's legs as one, and none under 30 seconds or named for a link", async () => {
+    const routes = withLeg(fakeRepo({ repo: PUBLIC }), 'test (ubuntu-latest)', 'test (macos-latest)', [
+      'macos-latest',
+    ]);
+    const { slowestSteps } = (await report(routes)).efficiency;
+
+    // 3 sampled runs of two legs each: 300 s of tests and 30 s of install; "Set up job" takes 15 s.
+    assert.deepEqual(slowestSteps, [
+      { workflow: 'CI', job: 'test', step: 'Run pnpm vitest run', runs: 6, p50Sec: 300, p90Sec: 300 },
+      {
+        workflow: 'CI',
+        job: 'test',
+        step: 'Run pnpm install --frozen-lockfile',
+        runs: 6,
+        p50Sec: 30,
+        p90Sec: 30,
+      },
+    ]);
+
+    const linked = fakeRepo({ repo: PUBLIC });
+    for (const jobs of jobsOf(linked)) jobs[0]!.steps[2]!.name = 'Run curl https://pip.example/x';
+    assert.deepEqual(
+      (await report(linked)).efficiency.slowestSteps.map((x: { step: string }) => x.step),
+      ['Run pnpm install --frozen-lockfile'],
+    );
+  });
+
+  it('says which way each fix moves the wait and the bill, in the JSON and the text', async () => {
+    const routes = fakeRepo({ repo: PUBLIC });
+    for (const [key, answer] of Object.entries(routes))
+      if (key.endsWith('ci.yml?ref=main'))
+        answer.raw = answer.raw!.replace(/concurrency:\n.*\n.*\n/, '');
+    const r = await report(routes);
+    const text = await runCli(['--repo', PUBLIC], { routes });
+    const cancel = r.fixes.find((f: { text: string }) => f.text.startsWith('Cancel superseded'));
+
+    assert.deepEqual([cancel.wait, cancel.bill], ['same', 'down']);
+    for (const f of r.fixes) {
+      assert.match(f.wait, /^(down|same|up)$/);
+      assert.match(f.bill, /^(down|same|up)$/);
+    }
+    assert.match(text.stdout, /Cancel superseded PR runs[^\n]*\n     wait same, bill down\n     https/);
+  });
+
   it('gives vCPU-minutes a day beside the minutes per merged PR', async () => {
     const { efficiency } = await report(fakeRepo({ repo: PUBLIC }));
 

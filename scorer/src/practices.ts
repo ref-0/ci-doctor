@@ -136,6 +136,14 @@ const PATHS_ACTION = /dorny\/paths-filter|changed-files/;
 const DRAFT = /draft\s*==\s*'?false'?|draft\s*!=\s*'?true'?|!\s*\(?\s*github\.event\.pull_request\.draft|ready_for_review/;
 const COMPILER_CACHE = /rust-cache|sccache|ccache/;
 const SHARDS = /--shard|shardIndex|shard_index|total-shards|split-tests|knapsack|--partition|--splits?\b|CI_NODE_(INDEX|TOTAL)|matrix\.shard\b/i;
+// A Docker build, and each form its layer cache takes: BuildKit's `cache-from`, in an action's inputs, a command's flags or
+// a bake file's target, and the builders that keep layers themselves, Depot's, Blacksmith's and Namespace's.
+const DOCKER_BUILD = /(docker|depot|useblacksmith)\/(build-push|bake)-action|\bdepot (build|bake)\b|\bdocker (buildx )?(build|bake)\b|\bdocker compose\b[^\n]*\bbuild\b/;
+const DOCKER_CACHE = /cache-from|depot\/(build-push|bake)-action|\bdepot (build|bake)\b|useblacksmith\/(build-push-action|setup-docker-builder)|namespacelabs\/nscloud-setup-buildx-action|\bnsc build\b/;
+// A cache key that is new on every commit or run: with no `restore-keys` to fall back on, it never hits.
+const UNSTABLE_KEY = /github\.(sha|run_id|run_number|run_attempt)\b|\$\{?GITHUB_(SHA|RUN_ID|RUN_NUMBER|RUN_ATTEMPT)\b/;
+const CACHE_ACTION = /^[\w.-]+\/cache(\/(restore|save))?@/;
+const UPLOAD = /^actions\/upload-artifact@/;
 const TEST_RESULTS = /junit|buildpulse|trunk-io|test-results|test-reporter|codecov\/test-results-action|ctrf|allure|xunit|\.trx\b|publish-unit-test-result/i;
 
 const DEP_BOT = /^(dependabot|renovate|depfu|pyup|snyk|mend|whitesource)/i;
@@ -171,6 +179,16 @@ const changesJob = (parsed: { path: string; doc: Yaml }[], actions: Map<string, 
   }
   return { named };
 };
+
+/** Every step of a workflow's jobs or of a composite action, as the YAML holds them. */
+const stepsOf = (doc: Yaml | undefined): Record<string, Yaml>[] => {
+  if (!isMap(doc)) return [];
+  const jobs = isMap(doc.jobs) ? Object.values(doc.jobs) : [];
+  const holders = [...jobs, doc.runs];
+  return holders.flatMap((h) => (isMap(h) && Array.isArray(h.steps) ? h.steps.filter(isMap) : []));
+};
+/** A step's `uses`, or '' where it runs a command. */
+const usesOf = (step: Record<string, Yaml>) => (typeof step.uses === 'string' ? step.uses : '');
 
 export const practices = (source: Source, history?: History) => {
   const paths = source.tree.blobs.map((b) => b.path);
@@ -391,6 +409,24 @@ export const practices = (source: Source, history?: History) => {
   if (!depStrict && !depHint && depKnown && depConfigs && historyCut) unknown.push("The window's merged pull requests run past one page of search, so a bot's grouped update may be on a page not read");
   if (!depStrict && sharedPreset) unknown.push(`${renovate!.path} extends a preset kept in another repo, so whether it batches updates can't be read here`);
 
+  // The steps of every CI file that parses: a workflow's jobs' and a reached action's.
+  const steps = ci.flatMap((f) => stepsOf(yaml(f.text)).map((step) => ({ path: f.path, step })));
+  const caches = steps.filter(({ step }) => CACHE_ACTION.test(usesOf(step)) && isMap(step.with) && typeof step.with.key === 'string');
+  const keyOf = (step: Record<string, Yaml>) => (isMap(step.with) ? String(step.with.key) : '');
+  // One job saving under the commit's key for another to restore hands work on within a run, and is meant to miss across
+  // runs: a key two steps share, or one a `cache/save` or `cache/restore` step holds, isn't counted.
+  const missing = caches.find(
+    ({ step }) =>
+      UNSTABLE_KEY.test(keyOf(step)) &&
+      isMap(step.with) &&
+      step.with['restore-keys'] === undefined &&
+      !/\/(restore|save)@/.test(usesOf(step)) &&
+      caches.filter((other) => keyOf(other.step) === keyOf(step)).length === 1,
+  );
+  const uploads = steps.filter(({ step }) => UPLOAD.test(usesOf(step)));
+  const kept = uploads.find(({ step }) => !isMap(step.with) || step.with['retention-days'] === undefined);
+  const builds = firstIn(ci, DOCKER_BUILD);
+
   return {
     workflows: wf.all.length,
     // B. Running less
@@ -409,6 +445,9 @@ export const practices = (source: Source, history?: History) => {
       loose(ci, /cachix|buildcache|compil\w*[-_ ]?cache|\btarget\b[^\n]{0,60}\bcache\b|\bcache\b[^\n]{0,60}\btarget\b/i, COMPILER_CACHE),
       inSteps && cargo !== undefined,
     ),
+    // Each is null where the repo has nothing for it: no cache step with a key, or no Docker build.
+    stableCacheKeys: caches.length === 0 ? null : missing ? decide('stableCacheKeys', undefined, undefined, true) : decide('stableCacheKeys', caches[0]!.path, undefined, inSteps),
+    dockerLayerCache: builds === undefined ? null : decide('dockerLayerCache', firstIn(ci, DOCKER_CACHE), undefined, inSteps),
     frozenInstall: decide('frozenInstall', frozen, loose(ci, /\bvp (install|i)\b|\bnci\b|\bbun ci\b/, frozenIn), inSteps && yarnrc !== undefined),
     // D. Shards and runners
     shardsConfigured: decide('shardsConfigured', firstIn(ci, SHARDS), loose(ci, /\b(shards?|chunks?|partitions?|slices?)\b/i, SHARDS), inSteps),
@@ -426,6 +465,7 @@ export const practices = (source: Source, history?: History) => {
     // F. Tests and flakes
     testResults: decide('testResults', firstIn(ci, TEST_RESULTS), loose(ci, /--reporters?[= ]|test[-_ ]?reports?/i, TEST_RESULTS), inSteps),
     // G. Health
+    artifactRetention: uploads.length === 0 ? null : kept ? decide('artifactRetention', undefined, undefined, true) : decide('artifactRetention', uploads[0]!.path, undefined, inSteps),
     depBotsBatched: decide('depBotsBatched', depStrict, depHint, depKnown && !historyCut && (depConfigs || (!!history && botPrs.length > 0))),
     // H. Ready for agents
     agentsMd: agentsMd.length || treeComplete ? agentsMd : null,

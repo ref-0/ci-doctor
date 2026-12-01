@@ -5,6 +5,7 @@
 // It reads no more of GitHub than the scorer already has: the workflow files `practices` read and the jobs of the
 // sampled runs, both remembered by Gh.
 
+import type { Fix } from './fix.ts';
 import { runnerOf, vcpusOf } from './runners.ts';
 
 /** Steps that prepare a job rather than do its work. */
@@ -926,13 +927,15 @@ export const heavyBlocker = (g: JobGraph) => {
 /** Fixes the graph shows, in `fixesOf`'s shape. */
 export const graphFixes = (g: JobGraph | undefined) => {
   if (!g) return [];
-  const fixes: { text: string; page: string; weight: number }[] = [];
+  const fixes: Fix[] = [];
   const setup = setupInPath(g);
   if (setup !== undefined)
     fixes.push({
       text: `Setup on the critical path: ${m(setup)} min of setup in jobs that first wait on others; start it while they wait, and wait only for the step you need`,
       page: '07-shards-runners-and-billing.md#shorten-the-critical-path-before-buying-cores',
       weight: 6,
+      wait: 'down',
+      bill: 'same',
     });
   const b = heavyBlocker(g);
   if (b)
@@ -940,6 +943,8 @@ export const graphFixes = (g: JobGraph | undefined) => {
       text: `A blocker most jobs wait on: "${b.name}" holds up ${b.heldJobs} of ${b.jobs} jobs, ${m(b.heldJobMin)} job-min past their other needs; shorten it, or let them start setup and wait only for what they need`,
       page: '21-optimize-all-of-your-graphs.md#ci-jobs',
       weight: 6,
+      wait: 'down',
+      bill: 'same',
     });
   return fixes;
 };

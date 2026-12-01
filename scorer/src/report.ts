@@ -68,6 +68,44 @@ export const runnersLine = (r: Report) => {
     .join(', ')}`;
 };
 
+/**
+ * What the bill holds beside the work: each job rounded up to a whole minute, as a share of the cost, and the runs
+ * that were cancelled or failed, as shares of job minutes. Nothing where none is known or all are nothing.
+ */
+export const billLine = (r: Report) => {
+  const e = r.efficiency;
+  const parts = [
+    typeof e.roundingShare === 'number' && e.roundingShare >= 0.005
+      ? `${p(e.roundingShare)} of the cost is jobs rounded up to a whole minute`
+      : '',
+    typeof e.cancelledShare === 'number' && e.cancelledShare >= 0.005
+      ? `${p(e.cancelledShare)} of job minutes ran in cancelled runs`
+      : '',
+    typeof e.failedShare === 'number' && e.failedShare >= 0.005
+      ? `${p(e.failedShare)} in failed runs`
+      : '',
+  ].filter(Boolean);
+
+  return parts.length > 0 && `Of the bill: ${parts.join(', ')}`;
+};
+
+/** The sampled jobs' slowest steps, by their median: where a job's minutes go. */
+export const stepsLine = (r: Report) => {
+  const steps = r.efficiency.slowestSteps ?? [];
+
+  return (
+    steps.length > 0 &&
+    `Slowest steps, p50: ${steps
+      .slice(0, 3)
+      .map((x) => `"${x.job}" ${x.step} ${m(x.p50Sec / 60)} min`)
+      .join(', ')}`
+  );
+};
+
+/** Which way a fix moves the wait and the bill: "wait down, bill up". */
+export const movesWords = (f: { wait?: string; bill?: string }) =>
+  f.wait && f.bill ? `wait ${f.wait}, bill ${f.bill}` : '';
+
 export const promptBlock = (r: Report) =>
   [
     `<ci-report repo="${r.repo}" date="${r.date}">`,
@@ -77,6 +115,8 @@ export const promptBlock = (r: Report) =>
     `${inQueue(r) ? 'Merge-queue wait' : 'PR wait'} p50 / p75 / p90: ${m(r.wait.p50)} / ${m(r.wait.p75)} / ${m(r.wait.p90)} min (${inQueue(r) ? "a group's build, since pull requests run too little to time; those" : 'pushes'} that ran ${r.wait.heavyWorkflows.map((w) => `"${w}"`).join(', ')}; all ${inQueue(r) ? 'pushes and groups' : 'pushes'} p50 ${m(r.wait.allPushesP50)}) · queue p90 ${m(r.jobs?.queueP90Sec)} s · red heads ${p(r.wait.redRate)}${r.wait.redBy.length ? ` (${r.wait.redBy.map(([n, c]) => `${n} ×${c}`).join(', ')})` : ''} · green only on rerun ${p(r.wait.passedOnRerunRate)}`,
     `CI per merged PR: ${m(r.efficiency.jobMinutesPerMergedPr ?? NaN)} job-min, ${m(r.efficiency.vcpuMinutesPerMergedPr ?? NaN)} vCPU-min,${costPhrase(r)} across ${r.efficiency.workflowsOnPrs} PR workflows (expected for this size ~${r.efficiency.expectedVcpuMinutesPerMergedPr} vCPU-min); p50 wait expected for this size ~${r.efficiency.expectedWait} min; main red ${p(r.main.redRate)}`,
     runnersLine(r),
+    billLine(r),
+    stepsLine(r),
     r.jobs &&
       `Last to finish: "${r.wait.lastToFinish[0]?.[0]}", ${r.jobs.jobs} jobs, ${m(r.jobs.jobMinutes)} job-min; run ${m(r.jobs.spanMin)} min; longest job "${r.jobs.longest.name}" ${m(r.jobs.longest.minutes)} min; setup ${m(r.jobs.setupMinPerJob)} min a job, ${p(r.jobs.setupShare)} of job time`,
     ...(r.jobGraph ? promptLines(r.jobGraph) : []),
@@ -91,7 +131,10 @@ export const promptBlock = (r: Report) =>
     `Fix first: ${
       r.fixes
         .slice(0, 3)
-        .map((f, i) => `${i + 1}. ${f.text} (${f.guide.split('/').at(-1)!.slice(0, 2)})`)
+        .map(
+          (f, i) =>
+            `${i + 1}. ${f.text} (${[f.guide.split('/').at(-1)!.slice(0, 2), movesWords(f)].filter(Boolean).join('; ')})`,
+        )
         .join('  ') || 'nothing urgent'
     }`,
     `</ci-report>`,
@@ -112,6 +155,8 @@ const LABELS: Record<
   depCache: 'Dependency cache',
   remoteCache: 'Remote build cache',
   compilerCache: 'Compiler cache',
+  stableCacheKeys: 'Cache keys that can hit',
+  dockerLayerCache: 'Docker layer cache',
   frozenInstall: 'Frozen-lockfile install',
   shardsConfigured: 'Shards',
   timeouts: 'Job timeouts',
@@ -122,6 +167,7 @@ const LABELS: Record<
   testRunner: 'Test runner',
   testResults: 'Test results recorded',
   depBotsBatched: 'Dependency updates batched',
+  artifactRetention: 'Artifact retention set',
   agentsMd: 'Agent instructions',
   agentRules: 'Agent rules or skills',
   preCommit: 'Pre-commit hooks',
@@ -201,9 +247,18 @@ export const stackBlock = (st: Stack) => {
   ].join('\n');
 };
 
-const listBlock = (title: string, items: { text: string; guide: string }[]) =>
+const listBlock = (
+  title: string,
+  items: { text: string; guide: string; wait?: string; bill?: string }[],
+) =>
   items.length
-    ? [title, ...items.map((f, i) => `  ${i + 1}. ${f.text}\n     ${f.guide}`)].join('\n')
+    ? [
+        title,
+        ...items.map(
+          (f, i) =>
+            `  ${i + 1}. ${f.text}${movesWords(f) ? `\n     ${movesWords(f)}` : ''}\n     ${f.guide}`,
+        ),
+      ].join('\n')
     : '';
 
 /** Whole numbers of a unit, in words: "3 hours", never "3h". */

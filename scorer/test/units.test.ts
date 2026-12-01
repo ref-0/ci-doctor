@@ -3,7 +3,7 @@ import { join } from 'node:path';
 import { describe, it } from 'node:test';
 import { baseDir } from '../src/paths.ts';
 import { parseGitHubUrl } from '../src/repo.ts';
-import { practices } from '../src/score.ts';
+import { grade, practices } from '../src/score.ts';
 import { standingBody } from '../src/standing.ts';
 
 describe('parseGitHubUrl', () => {
@@ -82,5 +82,11 @@ describe('practices', () => {
   it("takes Oxlint's TypeScript config", () => {
     assert.equal(of({ 'package.json': '{}', 'oxlint.config.ts': '' }).fastLint, true);
     assert.equal(of({ 'package.json': '{}' }).fastLint, false);
+  });
+});
+
+describe('grade', () => {
+  it('starts S+ at 95, with A+ under it', () => {
+    assert.deepEqual([95, 94, 90, 89].map(grade), ['S+', 'A+', 'A', 'B+']);
   });
 });

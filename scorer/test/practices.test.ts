@@ -268,9 +268,88 @@ describe('frozen installs', () => {
   });
 });
 
+describe('caches that can hit', () => {
+  const cache = (key: string, more = '', uses = 'actions/cache@v4') => `      - uses: ${uses}\n        with:\n          path: dist\n          key: ${key}\n${more}`;
+
+  it('has nothing to say of a repo with no cache step that names a key', () => {
+    assert.equal(of(ci('      - run: npm test')).stableCacheKeys, null);
+    assert.equal(of(ci('      - uses: actions/setup-node@v4\n        with:\n          cache: pnpm')).stableCacheKeys, null);
+  });
+
+  it('takes a key on the lockfile, and one on the commit that has keys to fall back on', () => {
+    assert.equal(of(ci(cache("deps-${{ hashFiles('pnpm-lock.yaml') }}"))).stableCacheKeys, true);
+    assert.equal(of(ci(cache('build-${{ github.sha }}', '          restore-keys: build-\n'))).stableCacheKeys, true);
+  });
+
+  it('says a key on the commit or the run with nothing to fall back on never hits, and asks for the fix', () => {
+    for (const key of ['build-${{ github.sha }}', 'build-${{ github.run_id }}', 'build-$GITHUB_SHA']) assert.equal(of(ci(cache(key))).stableCacheKeys, false, key);
+
+    const fixes = fixesOf({ wait: { p50: 1 } }, of(ci(cache('build-${{ github.sha }}'))));
+    assert.deepEqual(
+      fixes.filter((f) => /never hits/.test(f.text)).map((f) => [f.wait, f.bill]),
+      [['down', 'down']],
+    );
+  });
+
+  it('leaves a key that hands work from one job to the next alone: two steps share it, or a save or a restore step holds it', () => {
+    const key = 'build-${{ github.sha }}';
+    assert.equal(of(ci(cache(key) + cache(key))).stableCacheKeys, true);
+    assert.equal(of(ci(cache(key, '', 'actions/cache/save@v4'))).stableCacheKeys, true);
+    assert.equal(of(ci(cache(key, '', 'actions/cache/restore@v4'))).stableCacheKeys, true);
+  });
+
+  it('reads a cache step in a local action a workflow calls', () => {
+    const p = of({
+      ...ci('      - uses: ./.github/actions/setup'),
+      '.github/actions/setup/action.yml': `runs:\n  using: composite\n  steps:\n    - uses: actions/cache@v4\n      with:\n        path: dist\n        key: build-\${{ github.sha }}\n`,
+    });
+    assert.equal(p.stableCacheKeys, false);
+  });
+});
+
+describe("a Docker build's layer cache", () => {
+  const build = (more = '') => `      - uses: docker/build-push-action@v6\n        with:\n          context: .\n${more}`;
+
+  it('has nothing to say of a repo that builds no image', () => {
+    assert.equal(of(ci('      - run: npm test')).dockerLayerCache, null);
+  });
+
+  it('is missing from a build with no cache, by the action or by the command', () => {
+    assert.equal(of(ci(build())).dockerLayerCache, false);
+    assert.equal(of(ci('      - run: docker build -t app .')).dockerLayerCache, false);
+    assert.equal(of(ci('      - run: docker compose -f ci.yml build')).dockerLayerCache, false);
+  });
+
+  it("takes BuildKit's cache-from and the builders that keep layers themselves", () => {
+    assert.equal(of(ci(build('          cache-from: type=gha\n          cache-to: type=gha,mode=max\n'))).dockerLayerCache, true);
+    assert.equal(of(ci('      - run: docker buildx build --cache-from type=registry,ref=app:cache .')).dockerLayerCache, true);
+    assert.equal(of(ci('      - uses: depot/build-push-action@v1')).dockerLayerCache, true);
+    assert.equal(of(ci('      - uses: useblacksmith/setup-docker-builder@v1\n' + build())).dockerLayerCache, true);
+  });
+
+  it('asks for the cache only where the wait is long', () => {
+    const asked = (p50: number) => fixesOf({ wait: { p50 } }, of(ci(build()))).some((f) => /no layer cache/.test(f.text));
+    assert.equal(asked(10), true);
+    assert.equal(asked(2), false);
+  });
+});
+
+describe('artifact retention', () => {
+  const upload = (more = '') => `      - uses: actions/upload-artifact@v4\n        with:\n          name: report\n          path: out\n${more}`;
+
+  it('is set only when every upload names its days, and has nothing to say with no upload', () => {
+    assert.equal(of(ci('      - run: npm test')).artifactRetention, null);
+    assert.equal(of(ci(upload('          retention-days: 3\n'))).artifactRetention, true);
+    assert.equal(of(ci(upload('          retention-days: 3\n') + upload())).artifactRetention, false);
+  });
+});
+
 describe('a truncated tree', () => {
   it('leaves what a file past the cut could show unknown, never missing', () => {
     const p = practices(source({ '.github/workflows/ci.yml': workflow('      - run: npm test'), 'package.json': '{}' }, { truncated: true }), NONE);
     for (const key of ['remoteCache', 'affected', 'mergeQueue', 'depBotsBatched', 'preCommit'] as const) assert.equal(p[key], null, key);
+    // A local action past the cut could hold the cache: a build with none seen isn't known to have none.
+    const built = practices(source({ '.github/workflows/ci.yml': workflow('      - run: docker build .'), 'package.json': '{}' }, { truncated: true }), NONE);
+    assert.equal(built.dockerLayerCache, null);
   });
 });
