@@ -46,8 +46,9 @@ export default defineConfig({
     ],
   }),
   // `vp fmt` alone, not `base.staged`'s `vp check --fix`: the repo's lint errors that `--fix` can't
-  // fix would refuse commits.
-  staged: { '*': 'vp fmt' },
+  // fix would refuse commits. A commit of only files fmt ignores, such as `.agents/`'s, has nothing
+  // to format, and passes.
+  staged: { '*': 'vp fmt --no-error-on-unmatched-pattern' },
   // Vitest runs the site's tests alone, `pnpm exec vp test run` from the root. The skills', the
   // scorer's and the scripts' tests are `node --test`'s, which `scripts/check.ts` runs.
   test: {
