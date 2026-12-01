@@ -7,7 +7,7 @@ import {
   MeshStandardMaterial,
 } from 'three';
 
-import type { Block } from '../kit/physics';
+import type { Spot } from '../kit/physics';
 import {
   apart,
   bake,
@@ -55,7 +55,10 @@ const meter = { segments: 10, sweep: 0.9 } as const;
  * slant on a coiled lead. The meter follows the speakers' thump while it plays. What stays still
  * is baked; the cones are left to thump.
  */
-export const radioModel = (materials: Materials, radio: Block): RadioModel => {
+export const radioModel = (
+  materials: Materials,
+  radio: Spot & { readonly turn: number },
+): RadioModel => {
   const shell = new MeshPhysicalMaterial({
     color: '#2c3136',
     metalness: 0.55,

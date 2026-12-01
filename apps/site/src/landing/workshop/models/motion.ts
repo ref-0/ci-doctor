@@ -3,7 +3,7 @@ import { Euler, Quaternion, Vector3 } from 'three';
 import { type Aloft, floating } from '../kit/coat-flight';
 import type { RobotModel } from './robot-model';
 import type { Face } from '../kit/drawings';
-import type { Body } from '../kit/physics';
+import type { Vec } from '../kit/physics';
 
 /**
  * What a robot is doing with its body: working through its job, held by the visitor, flying after
@@ -64,7 +64,7 @@ export type Motion =
  */
 export interface Mover {
   readonly id: number;
-  readonly body: Body;
+  readonly body: { readonly position: Vec; readonly velocity: Vec; readonly grounded: boolean };
   readonly heading: number;
   readonly mode: Mode;
   readonly modeFor: number;

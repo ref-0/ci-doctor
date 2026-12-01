@@ -9,7 +9,7 @@ import {
 } from 'three';
 
 import type { Inks } from '../kit/inks';
-import type { Block, Spot } from '../kit/physics';
+import type { Spot } from '../kit/physics';
 import {
   bake,
   ball,
@@ -145,9 +145,9 @@ const layTube = (geometry: BufferGeometry) => {
   normals.needsUpdate = true;
 };
 
-/** Where the charger stands, and the middle of the pad it charges robots on. */
+/** Where the charger stands and how tall it is, and the middle of the pad it charges robots on. */
 export interface ChargerPlaces {
-  readonly charger: Block;
+  readonly charger: Spot & { readonly top: number };
   readonly pad: Spot;
 }
 
