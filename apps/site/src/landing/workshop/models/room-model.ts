@@ -16,10 +16,9 @@ import {
   ShaderMaterial,
 } from 'three';
 
-import { canvasOf, drawWall, textureOf } from './kit/drawings';
-import type { Inks } from './kit/inks';
-import { sun, sunLayer } from './kit/render';
-import { belt, bench, hatch, platform, switchBox, wall } from './layout';
+import { canvasOf, drawWall, textureOf } from '../kit/drawings';
+import type { Inks } from '../kit/inks';
+import { sun, sunLayer } from '../kit/render';
 import { clouds, far, type Outside, outsideOf } from './outside-model';
 import {
   bake,
@@ -33,10 +32,24 @@ import {
   ring,
   rounded,
   shine,
-} from './kit/parts';
+} from '../kit/parts';
+
+/**
+ * Where the room's parts stand: the back wall, by its face, its height and its thickness; the
+ * bench, by its half width; the belt the hatch's chute feeds; the hatch, across and up the wall;
+ * the switch box set into the wall; and how far the platform drops to the page.
+ */
+export interface RoomPlaces {
+  readonly wall: { readonly z: number; readonly top: number; readonly thick: number };
+  readonly bench: { readonly halfWidth: number };
+  readonly belt: { readonly z: number; readonly top: number };
+  readonly hatch: { readonly x: number; readonly y: number };
+  readonly switchBox: { readonly x: number; readonly halfWidth: number };
+  readonly platform: { readonly drop: number };
+}
 
 /** How far the back wall reaches either side of the bench's middle: just past the bench's edges, with nothing standing along its sides. */
-const sides = { x: bench.halfWidth + 0.1 } as const;
+const sidesOf = ({ bench }: RoomPlaces) => ({ x: bench.halfWidth + 0.1 });
 
 /** The windows along the back wall, over the belt: each one's middle across, and their size and height. */
 const windows = { at: [-2.4, -0.9, 0.6, 2.1, 3.6], wide: 1.12, low: 0.98, high: 1.66 } as const;
@@ -71,7 +84,7 @@ export interface Room {
 }
 
 /** Where a point on a window's glass lands on the floor, following the sun's light. */
-const landing = (x: number, y: number) => {
+const landing = (x: number, y: number, { wall }: RoomPlaces) => {
   const along = y / -sun.travel.y;
 
   return [x + sun.travel.x * along, 0, wall.z + 0.03 + sun.travel.z * along] as const;
@@ -82,15 +95,16 @@ const landing = (x: number, y: number) => {
  * light lands on the floor, its four sides each a quad running from the glass (`v` 1) to the floor
  * (`v` 0) and across (`u` 0 to 1), so the light can fade along it and toward its edges.
  */
-const shaftsOf = (material: Material) => {
+const shaftsOf = (material: Material, places: RoomPlaces) => {
+  const { wall } = places;
   const positions: Array<number> = [];
   const uvs: Array<number> = [];
   const quad = (from: readonly [number, number], to: readonly [number, number]) => {
     const corners = [
       [from[0], from[1], wall.z + 0.03],
       [to[0], to[1], wall.z + 0.03],
-      landing(to[0], to[1]),
-      landing(from[0], from[1]),
+      landing(to[0], to[1], places),
+      landing(from[0], from[1], places),
     ];
     [0, 1, 2, 0, 2, 3].forEach((corner) => {
       positions.push(...(corners[corner] ?? [0, 0, 0]));
@@ -125,7 +139,7 @@ const shaftsOf = (material: Material) => {
  * gone at the floor; and dimmed, window by window, while a cloud drifting across the view outside
  * covers the sun. `tint` and `strength` are its uniforms.
  */
-const shaftLightOf = (outside: Outside) =>
+const shaftLightOf = (outside: Outside, { wall }: RoomPlaces) =>
   new ShaderMaterial({
     uniforms: {
       tint: { value: new Color('#ffe2b0') },
@@ -178,7 +192,9 @@ const shaftLightOf = (outside: Outside) =>
  * them up to the building's height, and the piers between and beside them, so sunlight gets in
  * only through the glass.
  */
-const buildingOf = () => {
+const buildingOf = (places: RoomPlaces) => {
+  const { wall } = places;
+  const sides = sidesOf(places);
   const blocker = new MeshBasicMaterial({ color: '#000000' });
   const [from, to] = [-sides.x - wall.thick - building.reach, sides.x + wall.thick + 0.3];
   const z = wall.z - 0.06;
@@ -220,7 +236,13 @@ const glowTexture = (anisotropy: number) => {
 };
 
 /** A work lamp on the back wall: a dark shade on an arm, its bulb lit, and its warm glow spread on the wall round it. */
-const sconceOf = (materials: Materials, x: number, bulb: Material, glow: Material) =>
+const sconceOf = (
+  materials: Materials,
+  x: number,
+  bulb: Material,
+  glow: Material,
+  { wall }: RoomPlaces,
+) =>
   groupOf([
     part(rounded(0.05, 0.12, 0.03, 0.01), materials.graphite, [
       x,
@@ -248,7 +270,8 @@ const sconceOf = (materials: Materials, x: number, bulb: Material, glow: Materia
  * Dust drifting in the windows' light: points scattered through the shafts of sunlight, each
  * drifting slowly on its own way for a while, then starting again elsewhere in the light.
  */
-const dustOf = (random: () => number) => {
+const dustOf = (random: () => number, places: RoomPlaces) => {
+  const { wall } = places;
   const positions = new Float32Array(motes * 3);
   const drifts = Array.from({ length: motes }, () => [
     (random() - 0.5) * 0.04,
@@ -260,7 +283,7 @@ const dustOf = (random: () => number) => {
     const window = windows.at[index % windows.at.length] ?? 0;
     const x = window + (random() - 0.5) * (windows.wide - 0.1);
     const y = windows.low + random() * (windows.high - windows.low);
-    const [floorX, , floorZ] = landing(x, y);
+    const [floorX, , floorZ] = landing(x, y, places);
     const down = 0.08 + random() * 0.84;
     positions.set(
       [x + (floorX - x) * down, y * (1 - down), wall.z + 0.03 + (floorZ - wall.z - 0.03) * down],
@@ -305,7 +328,7 @@ const dustOf = (random: () => number) => {
 };
 
 /** A window in the back wall: the view out through its glass, a deep dark reveal, an aluminium frame, mullions and a sill. */
-const windowOf = (materials: Materials, x: number, glass: Material) => {
+const windowOf = (materials: Materials, x: number, glass: Material, { wall }: RoomPlaces) => {
   const [wide, tall] = [windows.wide, windows.high - windows.low];
   const middle = (windows.high + windows.low) / 2;
   const bar = (width: number, height: number, [bx, by]: readonly [number, number], depth = 0.05) =>
@@ -343,7 +366,10 @@ const pipeOf = (
   materials: Materials,
   paint: Material,
   { y, radius, out }: { readonly y: number; readonly radius: number; readonly out: number },
+  places: RoomPlaces,
 ) => {
+  const { wall } = places;
+  const sides = sidesOf(places);
   const span = sides.x * 2;
   const z = wall.z + out;
   const flanges = Array.from({ length: 6 }, (_, index) =>
@@ -380,7 +406,7 @@ const trim = new MeshStandardMaterial({ color: '#8f8f8b', metalness: 0.5, roughn
  * in hazard stripes, rubber flaps hanging across it, and the roller bed they roll along to the
  * hopper.
  */
-const hatchOf = (materials: Materials, stripes: Material) => {
+const hatchOf = (materials: Materials, stripes: Material, { wall, belt, hatch }: RoomPlaces) => {
   const [wide, tall] = [0.58, 0.5];
   const bedFrom = wall.z;
   const bedTo = belt.z - 0.24;
@@ -434,7 +460,11 @@ const hatchOf = (materials: Materials, stripes: Material) => {
 };
 
 /** Paints the room's canvases in the given inks: the back wall's face, and its pipe. */
-const paintRoom = (room: Pick<Room, 'face' | 'paint'>, inks: Inks) => {
+const paintRoom = (
+  room: Pick<Room, 'face' | 'paint'>,
+  inks: Inks,
+  sides: { readonly x: number },
+) => {
   drawWall(room.face.context, inks, {
     span: sides.x * 2,
     words: [
@@ -479,7 +509,14 @@ const moonlight = new Color('#8fb0ff');
  * the windows onto the floor. The sides
  * stand open, so the floor runs out to the page.
  */
-export const roomModel = (materials: Materials, inks: Inks, anisotropy: number): Room => {
+export const roomModel = (
+  materials: Materials,
+  inks: Inks,
+  anisotropy: number,
+  places: RoomPlaces,
+): Room => {
+  const { wall, switchBox, platform } = places;
+  const sides = sidesOf(places);
   const span = sides.x * 2;
   const faceCanvas = canvasOf(2048, Math.round((2048 * wall.top) / span));
   const face = { context: faceCanvas.context, texture: textureOf(faceCanvas.canvas, anisotropy) };
@@ -490,7 +527,7 @@ export const roomModel = (materials: Materials, inks: Inks, anisotropy: number):
   });
 
   const outside = outsideOf(anisotropy, sun.toward.x / -sun.toward.z);
-  const light = shaftLightOf(outside);
+  const light = shaftLightOf(outside, places);
   const paint = new MeshStandardMaterial({ color: inks.primary, metalness: 0.3, roughness: 0.45 });
   const stripes = new MeshStandardMaterial({ color: inks.attention, roughness: 0.6 });
   const glow = new MeshBasicMaterial({
@@ -510,11 +547,11 @@ export const roomModel = (materials: Materials, inks: Inks, anisotropy: number):
     seed = (seed * 16807) % 2147483647;
 
     return seed / 2147483647;
-  });
+  }, places);
 
   const overcast = () => clouds.dims * outside.cover(windows.at);
   const room = { face, outside, overcast, light, paint, glow, bulb, motes: dust.material };
-  paintRoom(room, inks);
+  paintRoom(room, inks, sides);
 
   const wallFace = part(box(span + wall.thick * 2, wall.top, wall.thick), faceMaterial, [
     0,
@@ -546,10 +583,10 @@ export const roomModel = (materials: Materials, inks: Inks, anisotropy: number):
 
   const group = groupOf([
     backWall,
-    ...windows.at.map((x) => windowOf(materials, x, outside.material)),
-    shaftsOf(light),
-    buildingOf(),
-    pipeOf(materials, paint, { y: 1.62, radius: 0.034, out: 0.08 }),
+    ...windows.at.map((x) => windowOf(materials, x, outside.material, places)),
+    shaftsOf(light, places),
+    buildingOf(places),
+    pipeOf(materials, paint, { y: 1.62, radius: 0.034, out: 0.08 }, places),
     part(cylinder(0.034, 0.034, 1.4, 16), paint, [sides.x - 0.32, 0.92, wall.z + 0.08]),
     part(ring(0.07, 0.012), materials.graphite, [sides.x - 0.32, 0.34, wall.z + 0.15]),
     part(
@@ -573,8 +610,8 @@ export const roomModel = (materials: Materials, inks: Inks, anisotropy: number):
     ...[-5.4, -1.65, 1.35, 4.35].map((x) =>
       part(rounded(0.14, 0.14, 0.06, 0.015), materials.graphite, [x, 0.88, wall.z + 0.04]),
     ),
-    hatchOf(materials, stripes),
-    ...sconces.at.map((x) => sconceOf(materials, x, bulb, glow)),
+    hatchOf(materials, stripes, places),
+    ...sconces.at.map((x) => sconceOf(materials, x, bulb, glow, places)),
     dust.points,
   ]);
 

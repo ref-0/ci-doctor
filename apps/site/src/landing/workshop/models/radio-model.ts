@@ -7,7 +7,7 @@ import {
   MeshStandardMaterial,
 } from 'three';
 
-import { radio } from './layout';
+import type { Spot } from '../kit/physics';
 import {
   apart,
   bake,
@@ -24,7 +24,7 @@ import {
   rounded,
   spring,
   ventOf,
-} from './kit/parts';
+} from '../kit/parts';
 
 /** The radio's sizes: its body, and its two speakers' radius and their middles across from its own. */
 const size = { width: 0.5, height: 0.27, depth: 0.17, speaker: 0.082, apart: 0.15 } as const;
@@ -48,14 +48,17 @@ export interface RadioModel {
 const meter = { segments: 10, sweep: 0.9 } as const;
 
 /**
- * Builds the radio where it stands: a gunmetal boombox with machined aluminium cheeks on sprung
+ * Builds the radio where it stands, at `radio`: a gunmetal boombox with machined aluminium cheeks on sprung
  * rubber feet, a dark face with a speaker each side in its aluminium ring, a dial's window between
  * them over a ten-segment level meter in the site's blue, with its lamp and two knobs, an
  * edge-lit line along its face, vents on top, a steel carry handle and its aerial raised at a
  * slant on a coiled lead. The meter follows the speakers' thump while it plays. What stays still
  * is baked; the cones are left to thump.
  */
-export const radioModel = (materials: Materials): RadioModel => {
+export const radioModel = (
+  materials: Materials,
+  radio: Spot & { readonly turn: number },
+): RadioModel => {
   const shell = new MeshPhysicalMaterial({
     color: '#2c3136',
     metalness: 0.55,

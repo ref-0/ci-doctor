@@ -1,3 +1,4 @@
+import { harnesses, harnessGlyphs } from '@ref0/ui/icons';
 import { type Block, inside, type Spot } from './kit/physics';
 import {
   AdditiveBlending,
@@ -32,9 +33,9 @@ import {
 
 import { soundsOf } from './kit/audio';
 import { stagedLayer } from './kit/batches';
-import { dealHarnesses, dealRest, nextHarness } from './badge-model';
+import { dealHarnesses, dealRest, nextHarness } from './models/badge-model';
 import { aloftAt, type Aloft } from './kit/coat-flight';
-import { blowCoat, dress, spreadFingers, wearCoat } from './costumes';
+import { blowCoat, dress, spreadFingers, wearCoat } from './models/costumes';
 import {
   alarmPostModel,
   beaconModel,
@@ -46,11 +47,11 @@ import {
   moneyFireModel,
   nozzleTip,
   sprayModel,
-} from './hazards-model';
+} from './models/hazards-model';
 import {
   carry,
   type Course,
-  courseOf,
+  courseOn,
   type Flight,
   flightAt,
   fly,
@@ -61,22 +62,33 @@ import {
   type Reach,
   readingOf,
   tributeCourse,
-  tumble,
-} from './drones';
+  tumbleIn,
+} from './models/drones';
 import { earOf } from './hearing';
 import { pageOf, rush, tiltEye, tilting } from './kit/hero';
 import { pointAt } from './kit/ledges';
 import { tracks } from './kit/music';
 import { plumeModel } from './kit/plume';
-import { radioModel } from './radio-model';
+import { radioModel } from './models/radio-model';
 import { pageShadowsOf } from './kit/page-shadows';
-import { type ShaftModel, shaftModel } from './shaft-model';
-import { shelfModel } from './shelf-model';
+import { type ShaftModel, shaftModel } from './models/shaft-model';
+import { shelfModel } from './models/shelf-model';
 import { cracksOf } from './kit/cracks';
-import { darkAt, giveUp, type Heard, speech as keeperSpeech, catchUp, stop } from './limbo';
-import type { LimboModel } from './limbo-model';
+import {
+  boardOf,
+  catchUp,
+  darkAt,
+  giveUp,
+  type Heard,
+  type Limbo,
+  rail,
+  shove,
+  speech as keeperSpeech,
+  stop,
+} from './limbo';
+import type { LimboModel } from './models/limbo-model';
 import type { LimboView } from './kit/limbo-view';
-import { mergeButtonModel } from './merge-button-model';
+import { mergeButtonModel } from './models/merge-button-model';
 import { composerOf, lightsOf, rendererOf } from './kit/render';
 import { codeBurstOf } from './kit/code-burst';
 import {
@@ -91,10 +103,18 @@ import {
   markOf,
   textureOf,
 } from './kit/drawings';
-import { chevronsEach, type Fixtures, fixturesModel } from './fixtures-model';
-import { chargerModel } from './charger-model';
+import { chevronsEach, type Fixtures, fixturesModel } from './models/fixtures-model';
+import { chargerModel } from './models/charger-model';
 import { type Inks, inksOf, nightOf } from './kit/inks';
-import { floodShut, type Lamps, lampsModel, lightLamps, overhead, throwOf } from './lamps-model';
+import {
+  floodShut,
+  type Lamps,
+  lampsModel,
+  lightLamps,
+  overhead,
+  throwOf,
+  type Circuit,
+} from './models/lamps-model';
 import {
   arms,
   bench,
@@ -126,7 +146,13 @@ import {
   workSpot,
   radio,
   switchBox,
+  pad,
+  wall,
+  hatch as intake,
+  hauler as haulerLayout,
+  heavy as heavyLayout,
 } from './layout';
+import { slotOrder } from './upgrades';
 import {
   type ArmModel,
   armModel,
@@ -135,8 +161,8 @@ import {
   kickerModel,
   poseArm,
   pressModel,
-} from './machines-model';
-import { beatOf, blinkOf, type Halt, type Poise, poiseOf, poseRobot, tipOf } from './motion';
+} from './models/machines-model';
+import { beatOf, blinkOf, type Halt, type Poise, poiseOf, poseRobot, tipOf } from './models/motion';
 import {
   cylinder,
   groupOf,
@@ -148,9 +174,15 @@ import {
   rounded,
   shine,
 } from './kit/parts';
-import { headlampLightOf, type RobotModel, robotModel, showFace, showFoam } from './robot-model';
-import { poolModel } from './pool-model';
-import { lightRoom, roomModel } from './room-model';
+import {
+  headlampLightOf,
+  type RobotModel,
+  robotModel,
+  showFace,
+  showFoam,
+} from './models/robot-model';
+import { poolModel } from './models/pool-model';
+import { lightRoom, roomModel } from './models/room-model';
 import {
   begin,
   bringDown,
@@ -185,20 +217,22 @@ import {
   type Treat,
   treat,
 } from './robots';
-import { approach, between, type Hatch, hatchOf, hatchRaised } from './hatch-model';
-import { haulerModelOf } from './hauler-model';
-import { papersOf, reading as noteHeld } from './papers-model';
-import { stainsModel } from './stains-model';
-import { type StationModel, stationModel } from './stations-model';
+import { approach, between, type Hatch, hatchOf, hatchRaised } from './models/hatch-model';
+import { haulerModelOf } from './models/hauler-model';
+import { papersOf, reading as noteHeld } from './models/papers-model';
+import { stainsModel } from './models/stains-model';
+import { type StationModel, stationModel } from './models/stations-model';
 import { backlogOf, captionOf, minutesOf, scoreOf, working } from './story';
-import { wallLifeOf } from './wall-life-model';
+import { wallLifeOf } from './models/wall-life-model';
 import {
   type CrateModel,
   crateYardOf,
   toolModel,
   type UpgradeModel,
   upgradeModel,
-} from './things-model';
+  crateSize,
+  type ToolKind,
+} from './models/things-model';
 import { armAt, rateAt, slowOn, slowsTime } from './slow-time';
 import { plays, poseOf, toolUses, type Use } from './uses';
 import {
@@ -206,10 +240,8 @@ import {
   binHolds,
   blocksOf,
   byShelf,
-  type Circuit,
   circuits,
   type Crate,
-  crateSize,
   foaming,
   homage,
   emergingAt,
@@ -227,13 +259,18 @@ import {
   takingAt,
   type Thing,
   type Tool,
-  type ToolKind,
   type Upgrade,
   upFront,
   worldOf,
   type World,
 } from './world';
-import type { Overlord, OverlordAct, Possession } from './overlord-model';
+import type { Overlord, OverlordAct, Possession } from './models/overlord-model';
+
+/** Where each drone means to be, over the belt and the money pile. */
+const courseOf = courseOn({ belt, pile });
+
+/** Moves a loose drone a frame, in the room the robots roam. */
+const tumble = tumbleIn({ groundAt, roam, wall, bench });
 
 /** A skill as the workshop shows it: its name, its line, and its mark as drawn on the page. */
 export interface WorkshopSkill {
@@ -1294,9 +1331,32 @@ export const openWorkshop = async ({
   };
 
   await reach(0.48, 'Raising the walls');
-  const fixtures: Fixtures = fixturesModel(materials, inks, anisotropy);
-  const room = roomModel(materials, inks, anisotropy);
-  const lamps: Lamps = lampsModel(materials, inks, anisotropy);
+  const fixtures: Fixtures = fixturesModel(materials, inks, anisotropy, {
+    bench,
+    platform,
+    wall,
+    belt,
+    hopper: { ...hopper, second: stackAt(1), third: stackAt(2) },
+    bin,
+    loop,
+    pad,
+    pile,
+    socket: { y: socket.y, across: slotOrder.map((_, slot) => slotAt(slot)) },
+  });
+  const room = roomModel(materials, inks, anisotropy, {
+    wall,
+    bench,
+    belt,
+    hatch: intake,
+    switchBox,
+    platform,
+  });
+  const lamps: Lamps = lampsModel(materials, inks, anisotropy, {
+    wall,
+    belt,
+    switchBox,
+    floodlights,
+  });
   scene.add(fixtures.group, room.group, lamps.group);
   pickable(pickOf, lamps.box, {
     kind: 'fixture',
@@ -1320,7 +1380,7 @@ export const openWorkshop = async ({
     pickable(pickOf, lever.pivot, pick);
     pickable(pickOf, lever.hit, pick);
   });
-  const radioParts = radioModel(materials);
+  const radioParts = radioModel(materials, radio);
   pickable(pickOf, radioParts.group, { kind: 'radio' } satisfies Pick);
   scene.add(radioParts.group);
   const sounds = soundsOf(radio.x);
@@ -1408,7 +1468,11 @@ export const openWorkshop = async ({
         : 'The kicker: off until the merge workflow is in, so a failed build holds up the line',
   } satisfies Pick);
   scene.add(kickerParts.group);
-  const pressParts = pressModel(materials, inks, anisotropy);
+  const pressParts = pressModel(materials, inks, anisotropy, {
+    press: cachePress,
+    belt,
+    wall,
+  });
   pickable(pickOf, pressParts.group, {
     kind: 'fixture',
     words: () =>
@@ -1631,12 +1695,12 @@ export const openWorkshop = async ({
   };
 
   const foamPatches = foamPatchesModel(anisotropy, foaming.most);
-  const floorStains = stainsModel(anisotropy);
-  const papers = papersOf(inks, anisotropy);
+  const floorStains = stainsModel(anisotropy, bench);
+  const papers = papersOf(inks, anisotropy, { bench, robotRadius });
   papers.sheets.forEach((mesh, index) => {
     pickable(pickOf, mesh, { kind: 'note', index } satisfies Pick);
   });
-  const wallLife = wallLifeOf(materials, anisotropy);
+  const wallLife = wallLifeOf(materials, anisotropy, { wall, steamVent });
   pickable(pickOf, wallLife.clock, {
     kind: 'fixture',
     words: () => 'The clock: it keeps your own time',
@@ -1652,7 +1716,11 @@ export const openWorkshop = async ({
       vent('puff');
     },
   } satisfies Pick);
-  const haul = haulerModelOf(materials, inks, anisotropy);
+  const haul = haulerModelOf(materials, inks, anisotropy, {
+    groundAt,
+    hauler: haulerLayout,
+    heavy: heavyLayout,
+  });
   scene.add(haul.group);
   pickable(pickOf, haul.body, {
     kind: 'fixture',
@@ -1675,7 +1743,7 @@ export const openWorkshop = async ({
   const heard = { phase: world.hauler.phase, landings: 0, honkedAt: -10, state: world.heavy.state };
   const flights = drones.map(({ flight }) => flight);
   const blast = blastModel(anisotropy);
-  const chargerParts = chargerModel(materials, inks);
+  const chargerParts = chargerModel(materials, inks, { charger, pad });
   pickable(pickOf, chargerParts.post, {
     kind: 'fixture',
     words: () =>
@@ -1684,7 +1752,7 @@ export const openWorkshop = async ({
         : 'The charger: its cable plugs into the back of a robot’s head while it rests on the pad',
     poke: chargerParts.poke,
   } satisfies Pick);
-  const poolParts = poolModel();
+  const poolParts = poolModel(pool);
   pickable(pickOf, poolParts.group, {
     kind: 'fixture',
     words: () =>
@@ -1717,6 +1785,8 @@ export const openWorkshop = async ({
       trade: robot.trade,
       doctor: inks.primary,
       safety: inks.attention,
+      feet: robotRadius,
+      marks: { colors: harnesses, glyphs: harnessGlyphs },
     });
     dress(model, materials, robot);
     pickable(pickOf, model.root, { kind: 'robot', robot } satisfies Pick);
@@ -2044,7 +2114,7 @@ export const openWorkshop = async ({
    * workshop's sounds were last set; and who wears the coat.
    */
   let shaft: ShaftModel | null = null;
-  let limboParts: LimboModel | null = null;
+  let limboParts: LimboModel<Limbo> | null = null;
   let limboView: LimboView | null = null;
   const limboLoad = { started: false, failed: false, share: 0 };
   let wasBelow: Robot | null = null;
@@ -6120,12 +6190,12 @@ export const openWorkshop = async ({
     if (limboLoad.started) return;
 
     limboLoad.started = true;
-    shaft = shaftModel(materials, inks, anisotropy);
+    shaft = shaftModel(materials, inks, anisotropy, stop);
     scene.add(shaft.group);
 
     try {
       const [model, seen] = await Promise.all([
-        import('./limbo-model'),
+        import('./models/limbo-model'),
         import('./kit/limbo-view'),
         composer.join(shaft.group),
       ]);
@@ -6135,7 +6205,12 @@ export const openWorkshop = async ({
           requestAnimationFrame(() => resolve());
         });
       await nextFrame();
-      const built = await model.limboModel(renderer, materials, inks, stampInk, nextFrame);
+      const built = await model.limboModel(renderer, materials, inks, stampInk, nextFrame, {
+        stop,
+        rail,
+        shove,
+        boardOf,
+      });
       built.group.visible = false;
       built.yard.visible = false;
       scene.add(built.group, built.yard);

@@ -22,10 +22,8 @@ import {
 import * as three from 'three';
 import { mergeGeometries, toCreasedNormals } from 'three/addons/utils/BufferGeometryUtils.js';
 
-import { canvasOf, drawHazardBand, textureOf } from './kit/drawings';
-import { across, held, lifting } from './hauler';
-import type { Inks } from './kit/inks';
-import { groundAt, hauler as size, heavy as load } from './layout';
+import { canvasOf, drawHazardBand, textureOf } from '../kit/drawings';
+import type { Inks } from '../kit/inks';
 import {
   apart,
   bake,
@@ -42,9 +40,92 @@ import {
   ring,
   rounded,
   shine,
-} from './kit/parts';
-import { emit, owedOf, poolOf, puffOf, stepPool } from './kit/sprites';
-import type { Hauler, Heavy } from './world';
+} from '../kit/parts';
+import { emit, owedOf, poolOf, puffOf, stepPool } from '../kit/sprites';
+
+/**
+ * What the hauler is doing: parked in its bay; taking its driver on; driving to the heavy box;
+ * lifting it in its beam; taking it away past the screen's edge; driving back to its bay; letting
+ * its driver off; or standing where a driver left it, the box still in its beam if it had it.
+ */
+export type HaulPhase =
+  | 'parked'
+  | 'boarding'
+  | 'fetching'
+  | 'lifting'
+  | 'away'
+  | 'back'
+  | 'alighting'
+  | 'stranded';
+
+/**
+ * Whether a heavy box is about: none, one falling in from above, one on the floor waiting for the
+ * hauler, or one held in the hauler's beam.
+ */
+export type HeavyState = 'none' | 'falling' | 'waiting' | 'held';
+
+/**
+ * How the hauler lifts a box, in seconds, and when each part of it runs, as shares of the whole:
+ * its boom reaches out over the box, its beam comes on, the box rises off the floor, and the boom
+ * draws it in to ride over the hauler's front.
+ */
+export const lifting = {
+  seconds: 2.6,
+  out: [0, 0.3],
+  beam: [0.15, 0.4],
+  raise: [0.35, 0.65],
+  draw: [0.62, 1],
+} as const;
+
+/**
+ * Where the box rides in the beam: how far ahead of the hauler's middle, out over its nose and
+ * clear of its driver, how high its bottom floats, and how far it bobs.
+ */
+export const held = { ahead: 0.54, high: 0.74, bob: 0.025 } as const;
+
+/** How far along a share of a whole runs between `from` and `to`, 0 before and 1 after. */
+export const across = (share: number, [from, to]: readonly [number, number]) =>
+  Math.min(1, Math.max(0, (share - from) / (to - from)));
+
+/**
+ * The hauler as its model shows it: where it stands and which way it faces, what it's doing,
+ * whether anyone drives it, how fast it goes, how far through lifting a box it is, 0 to 1, and
+ * when it last honked.
+ */
+export interface Carrier {
+  readonly x: number;
+  readonly z: number;
+  readonly heading: number;
+  readonly phase: HaulPhase;
+  readonly driver: object | null;
+  readonly speed: number;
+  readonly lift: number;
+  readonly honkedAt: number;
+}
+
+/**
+ * The heavy box as the model shows it: whether it's about, where its middle is and its bottom's
+ * height, which way it's turned, and when the visitor last tried to shift it.
+ */
+export interface Cargo {
+  readonly state: HeavyState;
+  readonly x: number;
+  readonly y: number;
+  readonly z: number;
+  readonly turn: number;
+  readonly nudgedAt: number;
+}
+
+/**
+ * What the hauler's model stands on and carries: the ground's height across the page; the hauler,
+ * the way it faces parked in its bay, how high its deck stands and how far behind its middle its
+ * driver rides; and half the heavy box's size.
+ */
+export interface HaulerPlaces {
+  readonly groundAt: (x: number) => number;
+  readonly hauler: { readonly heading: number; readonly deck: number; readonly ride: number };
+  readonly heavy: { readonly half: number };
+}
 
 /**
  * The hauler's four repulsor pods, under its corners: how far across and along from its middle
@@ -105,8 +186,8 @@ export interface HaulerModel {
    * the dust a landing threw up.
    */
   readonly show: (
-    hauler: Hauler,
-    heavy: Heavy,
+    hauler: Carrier,
+    heavy: Cargo,
     frame: {
       readonly seconds: number;
       readonly clock: number;
@@ -115,7 +196,7 @@ export interface HaulerModel {
     },
   ) => void;
   /** Throws up a ring of dust round the box where it just landed. */
-  readonly land: (heavy: Heavy) => void;
+  readonly land: (heavy: Cargo) => void;
 }
 
 /** A cylinder one unit tall about its middle, stretched and turned each frame to span two points. */
@@ -337,8 +418,7 @@ const crateSkinOf = (inks: Inks, anisotropy: number) => {
  * side and its top, steel caps on its corners and two lifting eyes on top, baked to a draw for
  * each of its materials.
  */
-const crateOf = (materials: Materials, inks: Inks, anisotropy: number) => {
-  const half = load.half;
+const crateOf = (materials: Materials, inks: Inks, anisotropy: number, half: number) => {
   const skin = crateSkinOf(inks, anisotropy);
   const faces = [0, 1, 2, 3].map((turn) =>
     part(
@@ -586,6 +666,7 @@ export const haulerModelOf = (
   materials: Materials,
   inks: Inks,
   anisotropy: number,
+  { groundAt, hauler: size, heavy: load }: HaulerPlaces,
 ): HaulerModel => {
   const tint = new Color(inks.primary);
   const core = new MeshStandardMaterial({
@@ -749,7 +830,7 @@ export const haulerModelOf = (
   const under = floorPoolOf(anisotropy);
   const wakes = ringsOf(corners.length * ripples.each, 0.05);
 
-  const crate = crateOf(materials, inks, anisotropy);
+  const crate = crateOf(materials, inks, anisotropy, load.half);
   const dust = poolOf(20, puffOf(anisotropy), NormalBlending, new Color('#b8ad9c'));
   const wash = poolOf(6, puffOf(anisotropy), AdditiveBlending, tint.clone());
   const shown = groupOf([body, cone, halos, glow, under, wakes, crate, dust.anchor, wash.anchor]);
@@ -776,7 +857,7 @@ export const haulerModelOf = (
     blinkAt: 2,
   };
 
-  const float = (hauler: Hauler, heavy: Heavy, seconds: number, clock: number) => {
+  const float = (hauler: Carrier, heavy: Cargo, seconds: number, clock: number) => {
     const driven = hauler.driver !== null || heavy.state === 'held';
     hovering.rise = toward(hovering.rise, driven ? 1 : 0, hover.rate, seconds);
     hovering.load = toward(hovering.load, heavy.state === 'held' ? 1 : 0, 2, seconds);
@@ -805,7 +886,7 @@ export const haulerModelOf = (
     );
   };
 
-  const reachFor = (hauler: Hauler, heavy: Heavy) => {
+  const reachFor = (hauler: Carrier, heavy: Cargo) => {
     const out = heavy.state === 'held' ? 1 : hauler.lift;
     const reach = hauler.phase === 'lifting' ? across(hauler.lift, lifting.out) : out;
     const eased = reach * reach * (3 - 2 * reach);
@@ -835,7 +916,7 @@ export const haulerModelOf = (
     emitter.position.copy(at).setY(at.y - 0.05 + Math.sin(clock * 2.6) * 0.006);
   };
 
-  const lightBeam = (heavy: Heavy, strength: number, time: number) => {
+  const lightBeam = (heavy: Cargo, strength: number, time: number) => {
     emitter.getWorldPosition(from);
     from.y -= 0.09;
     const lit = heavy.state === 'held' ? strength : 0;
@@ -866,7 +947,7 @@ export const haulerModelOf = (
     glow.material.color.copy(tint).multiplyScalar(lit * Math.max(0.2, 1 - rise * 0.6));
   };
 
-  const showUnder = (hauler: Hauler, power: number, seconds: number, clock: number) => {
+  const showUnder = (hauler: Carrier, power: number, seconds: number, clock: number) => {
     padsAt.forEach((pad, index) => {
       padsWorld[index]?.copy(pad);
       padsWorld[index]?.applyMatrix4(hull.matrixWorld);
@@ -918,7 +999,7 @@ export const haulerModelOf = (
     });
   };
 
-  const showCrate = (heavy: Heavy, time: number) => {
+  const showCrate = (heavy: Cargo, time: number) => {
     crate.visible = heavy.state !== 'none';
     const rocked = time - heavy.nudgedAt;
     const rock = rocked < 0.6 ? Math.sin(rocked * 38) * 0.035 * (1 - rocked / 0.6) : 0;

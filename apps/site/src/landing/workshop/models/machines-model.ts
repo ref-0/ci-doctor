@@ -1,4 +1,4 @@
-import type { Spot } from './kit/physics';
+import type { Spot } from '../kit/physics';
 import {
   AdditiveBlending,
   CircleGeometry,
@@ -13,9 +13,8 @@ import {
   Vector3,
 } from 'three';
 
-import { canvasOf, drawNameplate, textureOf } from './kit/drawings';
-import type { Inks } from './kit/inks';
-import { belt, press, wall } from './layout';
+import { canvasOf, drawNameplate, textureOf } from '../kit/drawings';
+import type { Inks } from '../kit/inks';
 import {
   bake,
   ball,
@@ -35,7 +34,7 @@ import {
   shine,
   spring,
   ventOf,
-} from './kit/parts';
+} from '../kit/parts';
 
 /** An arm's sizes: its pedestal's height, where its shoulder turns above the bench, its two links, and its palm, from the wrist to a build's top. */
 const reach = { pedestal: 0.32, shoulder: 0.5, upper: 0.82, fore: 0.74, palm: 0.1 } as const;
@@ -523,6 +522,16 @@ export interface PressModel {
 }
 
 /**
+ * Where the press hangs: across, where its head rests, over the belt's middle, from the back
+ * wall's face.
+ */
+export interface PressPlaces {
+  readonly press: { readonly x: number; readonly rest: number };
+  readonly belt: { readonly z: number };
+  readonly wall: { readonly z: number };
+}
+
+/**
  * Builds the cache press, hung on the back wall between two windows: a dark plate bolted to the
  * wall, an arm in safety paint reaching out over the belt on a brace, a dark cylinder at its end,
  * and the head that slides out of it, a steel ram in a return spring, an edge-lit aluminium platen
@@ -530,7 +539,12 @@ export interface PressModel {
  * looks down at the belt before the head, its lamp sits on the arm, and its name plate faces the
  * floor. Its body and its head are each baked on their own.
  */
-export const pressModel = (materials: Materials, inks: Inks, anisotropy: number): PressModel => {
+export const pressModel = (
+  materials: Materials,
+  inks: Inks,
+  anisotropy: number,
+  { press, belt, wall }: PressPlaces,
+): PressModel => {
   const paint = new MeshPhysicalMaterial({
     color: inks.attention,
     roughness: 0.42,

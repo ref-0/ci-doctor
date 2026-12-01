@@ -1,8 +1,32 @@
 import { CanvasTexture, Mesh, MeshStandardMaterial, PlaneGeometry } from 'three';
 
-import { canvasOf, textureOf } from './kit/drawings';
-import { bench } from './layout';
-import type { Robot, Stain } from './world';
+import { canvasOf, textureOf } from '../kit/drawings';
+import type { Spot } from '../kit/physics';
+import type { Mode, Motion } from './motion';
+
+/** What a stain on the floor is: soot where something burned or blew up, oil the oil can dripped, or a scuff where something landed hard. */
+export type StainKind = 'scorch' | 'oil' | 'scuff';
+
+/**
+ * A stain as the floor shows it: what it is, where, how big and turned, the seed its shape is
+ * drawn from, and how strongly it shows, 0 to 1.
+ */
+export interface Marking {
+  readonly kind: StainKind;
+  readonly x: number;
+  readonly z: number;
+  readonly size: number;
+  readonly turn: number;
+  readonly seed: number;
+  readonly strength: number;
+}
+
+/** A robot as it wears the floor: whether it's about, how it moves, and where its body is. */
+export interface Walker {
+  readonly mode: Mode;
+  readonly motion: Motion;
+  readonly body: { readonly position: Spot };
+}
 
 /** How many pixels of the stains' drawing go to each unit of floor. */
 const pixels = 56;
@@ -22,8 +46,8 @@ export interface Stains {
   readonly mesh: Mesh;
   /** Shows the stains as they are now, and wears the floor a little under each robot walking. */
   readonly show: (
-    stains: ReadonlyArray<Stain>,
-    robots: ReadonlyArray<Robot>,
+    stains: ReadonlyArray<Marking>,
+    robots: ReadonlyArray<Walker>,
     seconds: number,
   ) => void;
 }
@@ -40,7 +64,7 @@ const seededOf = (seed: number) => {
 };
 
 /** Draws soot where something burned or blew up: a dark middle fading out, streaks thrown out round it, and specks of ash. */
-const drawScorch = (context: CanvasRenderingContext2D, stain: Stain, radius: number) => {
+const drawScorch = (context: CanvasRenderingContext2D, stain: Marking, radius: number) => {
   const random = seededOf(stain.seed);
   const strength = stain.strength;
   const middle = context.createRadialGradient(0, 0, 0, 0, 0, radius);
@@ -83,7 +107,7 @@ interface Splash {
 }
 
 /** The outline of a splash of oil, a lumpy round, and the drops flicked off round it, in the stain's own shape. */
-const splashOf = (stain: Stain, radius: number): Splash => {
+const splashOf = (stain: Marking, radius: number): Splash => {
   const random = seededOf(stain.seed);
   const edge = Array.from({ length: 10 }, (_, index) => {
     const turn = (index / 10) * Math.PI * 2;
@@ -123,7 +147,7 @@ const drawSplash = (context: CanvasRenderingContext2D, splash: Splash, color: st
 };
 
 /** Draws a scuff where something landed hard: a few dark streaks side by side, along the way it skidded. */
-const drawScuff = (context: CanvasRenderingContext2D, stain: Stain, radius: number) => {
+const drawScuff = (context: CanvasRenderingContext2D, stain: Marking, radius: number) => {
   const random = seededOf(stain.seed);
   context.lineCap = 'round';
 
@@ -140,12 +164,15 @@ const drawScuff = (context: CanvasRenderingContext2D, stain: Stain, radius: numb
 };
 
 /**
- * Makes the stains' layer: one sheet over the bench's floor, just above it, drawn from two canvases,
+ * Makes the stains' layer: one sheet over the floor of the `bench` given, by its halves, just above it, drawn from two canvases,
  * one for the stains' colour and one for how glossy they are, so oil catches the lamps. It also
  * holds the paths the robots wear walking the floor, darkening where they walk most. It's drawn
  * again only when something on it changes.
  */
-export const stainsModel = (anisotropy: number): Stains => {
+export const stainsModel = (
+  anisotropy: number,
+  bench: { readonly halfWidth: number; readonly halfDepth: number },
+): Stains => {
   const [wide, deep] = [bench.halfWidth * 2, bench.halfDepth * 2];
   const look = canvasOf(Math.round(wide * pixels), Math.round(deep * pixels));
   const gloss = canvasOf(Math.round((wide * pixels) / 2), Math.round((deep * pixels) / 2));
@@ -174,7 +201,7 @@ export const stainsModel = (anisotropy: number): Stains => {
 
   let [drawnAs, since, wornSince, wornChanged] = ['', redrawEvery, 0, false];
 
-  const draw = (stains: ReadonlyArray<Stain>) => {
+  const draw = (stains: ReadonlyArray<Marking>) => {
     const { context, canvas } = look;
     context.clearRect(0, 0, canvas.width, canvas.height);
     context.imageSmoothingEnabled = true;
@@ -210,7 +237,7 @@ export const stainsModel = (anisotropy: number): Stains => {
     roughnessMap.needsUpdate = true;
   };
 
-  const wearDown = (robots: ReadonlyArray<Robot>, seconds: number) => {
+  const wearDown = (robots: ReadonlyArray<Walker>, seconds: number) => {
     robots.forEach((robot) => {
       if (robot.mode !== 'active' || (robot.motion !== 'walk' && robot.motion !== 'run')) return;
 

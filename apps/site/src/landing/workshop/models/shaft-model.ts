@@ -1,9 +1,20 @@
 import { CylinderGeometry, Color, type Group, MeshBasicMaterial, PlaneGeometry } from 'three';
 
-import { canvasOf, textureOf } from './kit/drawings';
-import type { Inks } from './kit/inks';
-import { type Limbo, stop } from './limbo';
-import { bake, groupOf, type Materials, part, ring, rounded } from './kit/parts';
+import { canvasOf, textureOf } from '../kit/drawings';
+import type { Inks } from '../kit/inks';
+import type { Vec } from '../kit/physics';
+import type { RiderAct } from './limbo-model';
+import { bake, groupOf, type Materials, part, ring, rounded } from '../kit/parts';
+
+/**
+ * The stop as the chute shows it: the robot down there, if any, where it is and what it's doing;
+ * how far it has fallen down the chute; and how much of that the chute went by while it was held.
+ */
+export interface Fall {
+  readonly rider: { readonly position: Vec; readonly act: RiderAct } | null;
+  readonly fallen: number;
+  readonly slipped: number;
+}
 
 /**
  * The chute from the bin's shaft down to the stop below, and what the scene moves on it: `show`
@@ -12,7 +23,7 @@ import { bake, groupOf, type Materials, part, ring, rounded } from './kit/parts'
  */
 export interface ShaftModel {
   readonly group: Group;
-  readonly show: (limbo: Limbo, loaded: number) => void;
+  readonly show: (limbo: Fall, loaded: number) => void;
 }
 
 /** The chute's sizes: how wide it is, how far apart its rings are, how many it has, and how far a floor is. */
@@ -40,10 +51,20 @@ const drawPad = (context: CanvasRenderingContext2D, inks: Inks, floor: number, l
 };
 
 /**
- * Builds the chute, its foot on the stop's ceiling under the bin: a glass tube ringed in steel
+ * Builds the chute, its foot on the ceiling of the `stop` given, by where the stop is, how tall
+ * its room is and where the chute's mouth is in it, under the bin: a glass tube ringed in steel
  * down from the workshop's floor, and a pad on a bracket that rides down beside whoever falls.
  */
-export const shaftModel = (materials: Materials, inks: Inks, anisotropy: number): ShaftModel => {
+export const shaftModel = (
+  materials: Materials,
+  inks: Inks,
+  anisotropy: number,
+  stop: {
+    readonly at: Vec;
+    readonly ceiling: number;
+    readonly chute: { readonly x: number; readonly z: number };
+  },
+): ShaftModel => {
   const long = -stop.at.y - stop.ceiling - 1.5;
   const sheet = canvasOf(320, 220);
   const screen = new MeshBasicMaterial({

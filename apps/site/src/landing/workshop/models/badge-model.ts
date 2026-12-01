@@ -1,9 +1,8 @@
-import { type Harness, harnesses, harnessGlyphs } from '@ref0/ui/icons';
 import { Euler, Mesh, MeshStandardMaterial, Quaternion, Vector3 } from 'three';
 import { DecalGeometry } from 'three/addons/geometries/DecalGeometry.js';
 
-import { canvasOf, textureOf } from './kit/drawings';
-import type { Materials } from './kit/parts';
+import { canvasOf, textureOf } from '../kit/drawings';
+import type { Materials } from '../kit/parts';
 import type { RobotModel } from './robot-model';
 
 /** The harnesses the workers wear on their stickers, one each, in the atlas's order. */
@@ -14,10 +13,24 @@ export const wornHarnesses = [
   'opencode',
   't3code',
   'antigravity',
-] as const satisfies ReadonlyArray<Harness>;
+] as const;
 
 /** A harness a worker can wear. */
 export type WornHarness = (typeof wornHarnesses)[number];
+
+/**
+ * The marks the stickers draw, by harness: each one's colour, `currentColor` for the paper's ink,
+ * and its glyph, a path filled by the nonzero rule in its square box.
+ */
+export interface StickerMarks {
+  readonly colors: Readonly<Record<WornHarness, { readonly color: string }>>;
+  readonly glyphs: Readonly<
+    Record<
+      WornHarness,
+      { readonly path: string; readonly box: readonly [x: number, y: number, side: number] }
+    >
+  >;
+}
 
 /**
  * Where a kit sticks its sticker: on a part of its own, or on the head's shell; at a point on that
@@ -63,13 +76,18 @@ const inks = {
  * Draws one sticker in its cell: a white die-cut edge with a faint rim, its paper, a ring round a
  * light paper in the mark's colour so it shows on a white shell, and its harness's mark in the middle.
  */
-const drawSticker = (context: CanvasRenderingContext2D, harness: WornHarness, index: number) => {
+const drawSticker = (
+  context: CanvasRenderingContext2D,
+  harness: WornHarness,
+  index: number,
+  marks: StickerMarks,
+) => {
   const { side } = cells;
   const [x, y] = [(index % cells.across) * side, Math.floor(index / cells.across) * side];
   const middle = side / 2;
   const paper = inks[papers[harness]];
-  const { color } = harnesses[harness];
-  const glyph = harnessGlyphs[harness];
+  const { color } = marks.colors[harness];
+  const glyph = marks.glyphs[harness];
   const [boxX, boxY, boxSide] = glyph.box;
   const mark = side * 0.52;
   const ink = color === 'currentColor' ? paper.ink : color;
@@ -102,10 +120,10 @@ const drawSticker = (context: CanvasRenderingContext2D, harness: WornHarness, in
   context.restore();
 };
 
-/** The stickers' atlas and the one material every robot's sticker shares: vinyl, a little glossy, lifted off what it's stuck to so it never flickers through. */
-const atlasOf = (anisotropy: number) => {
+/** The stickers' atlas, drawn with `marks`, and the one material every robot's sticker shares: vinyl, a little glossy, lifted off what it's stuck to so it never flickers through. */
+const atlasOf = (anisotropy: number, marks: StickerMarks) => {
   const { canvas, context } = canvasOf(cells.across * cells.side, cells.down * cells.side);
-  wornHarnesses.forEach((harness, index) => drawSticker(context, harness, index));
+  wornHarnesses.forEach((harness, index) => drawSticker(context, harness, index, marks));
 
   return new MeshStandardMaterial({
     map: textureOf(canvas, anisotropy),
@@ -153,8 +171,9 @@ export const badgeOf = (
   anisotropy: number,
   part: Mesh,
   mount: BadgeMount,
+  marks: StickerMarks,
 ): Badge => {
-  const material = atlases.get(materials) ?? atlasOf(anisotropy);
+  const material = atlases.get(materials) ?? atlasOf(anisotropy, marks);
   atlases.set(materials, material);
   const { parent } = part;
   if (parent === null) throw new Error('A sticker needs its part hung in a group');

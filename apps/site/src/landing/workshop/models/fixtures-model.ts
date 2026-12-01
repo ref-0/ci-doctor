@@ -25,22 +25,9 @@ import {
   drawRetryBelt,
   type FloorPlan,
   textureOf,
-} from './kit/drawings';
-import type { Inks } from './kit/inks';
-import {
-  belt,
-  bench,
-  bin,
-  hopper,
-  loop,
-  pad,
-  pile,
-  platform,
-  slotAt,
-  socket,
-  wall,
-} from './layout';
-import { slotOrder } from './upgrades';
+} from '../kit/drawings';
+import type { Inks } from '../kit/inks';
+import type { Spot } from '../kit/physics';
 import {
   apart,
   bake,
@@ -56,8 +43,47 @@ import {
   rounded,
   spring,
   ventOf,
-} from './kit/parts';
-import { crateSize, stackAt } from './world';
+} from '../kit/parts';
+import { crateSize } from './things-model';
+
+/**
+ * Where the bench's fixtures stand, and their sizes: the bench's halves and its platform's edge,
+ * the back wall's face, the belt with its gate, the hopper with how high the second and third
+ * builds up its stack sit, the bin, the retry loop, the charging pad, the money pile that burns
+ * the floor round it, and the upgrades' sockets: how high, and each one's place across, in the
+ * sockets' order.
+ */
+export interface FixturePlaces {
+  readonly bench: { readonly halfWidth: number; readonly halfDepth: number };
+  readonly platform: { readonly drop: number; readonly run: number };
+  readonly wall: { readonly z: number };
+  readonly belt: {
+    readonly from: number;
+    readonly to: number;
+    readonly z: number;
+    readonly halfDepth: number;
+    readonly top: number;
+    readonly gate: number;
+  };
+  readonly hopper: Spot & { readonly second: number; readonly third: number };
+  readonly bin: {
+    readonly x: number;
+    readonly z: number;
+    readonly halfWidth: number;
+    readonly halfDepth: number;
+    readonly top: number;
+  };
+  readonly loop: {
+    readonly from: number;
+    readonly to: number;
+    readonly z: number;
+    readonly halfDepth: number;
+    readonly top: number;
+  };
+  readonly pad: Spot & { readonly radius: number };
+  readonly pile: Spot;
+  readonly socket: { readonly y: number; readonly across: ReadonlyArray<number> };
+}
 
 /**
  * The fixed parts of the workshop and what the scene changes on them: the bench, the shadow it
@@ -92,7 +118,12 @@ export const chevronsEach = 2.6;
  * toward the loader, aluminium rails, end drums, a rubber stop at the loader's end, and a lit sign
  * on the wall over it.
  */
-const retryLoopOf = (materials: Materials, inks: Inks, anisotropy: number) => {
+const retryLoopOf = (
+  materials: Materials,
+  inks: Inks,
+  anisotropy: number,
+  { loop, wall }: FixturePlaces,
+) => {
   const length = loop.to - loop.from;
   const middle = (loop.from + loop.to) / 2;
   const across = loop.halfDepth * 2;
@@ -161,7 +192,7 @@ const retryLoopOf = (materials: Materials, inks: Inks, anisotropy: number) => {
 };
 
 /** The belt's rubber, ribbed across, to scroll as it runs. */
-const beltTexture = (anisotropy: number) => {
+const beltTexture = (anisotropy: number, { belt }: FixturePlaces) => {
   const { canvas, context } = canvasOf(64, 64);
   context.fillStyle = '#151718';
   context.fillRect(0, 0, 64, 64);
@@ -175,8 +206,8 @@ const beltTexture = (anisotropy: number) => {
   return texture;
 };
 
-/** What the floor shows: the walkway along the belt's front. */
-const floorPlan: FloorPlan = {
+/** What the floor shows: the walkway along the belt's front, and the burn round the money pile. */
+const floorPlanOf = ({ bench, belt, bin, pile }: FixturePlaces): FloorPlan => ({
   bench,
   walkway: {
     back: belt.z + belt.halfDepth + 0.06,
@@ -185,7 +216,7 @@ const floorPlan: FloorPlan = {
     to: bin.x + bin.halfWidth + 0.1,
   },
   burn: { x: pile.x, z: pile.z, half: 1 },
-};
+});
 
 /** A canvas-faced panel: a box with the canvas on its front. */
 const panelOf = (
@@ -220,7 +251,7 @@ const ramp = { rows: 12, sweep: 10 } as const;
  * It's a shade lighter at its crest, where the light catches it, and fades out over its last
  * stretch, so the platform settles into the page rather than standing apart from it.
  */
-const rampOf = () => {
+const rampOf = ({ bench, platform }: FixturePlaces) => {
   const { drop, run } = platform;
   const corners: ReadonlyArray<readonly [number, number, number]> = [
     [bench.halfWidth, bench.halfDepth, 0],
@@ -292,11 +323,17 @@ const rampOf = () => {
  * Each of these is a child of the group, in that order, and its still parts are baked on their own,
  * as the visitor picks each apart.
  */
-export const fixturesModel = (materials: Materials, inks: Inks, anisotropy: number): Fixtures => {
+export const fixturesModel = (
+  materials: Materials,
+  inks: Inks,
+  anisotropy: number,
+  places: FixturePlaces,
+): Fixtures => {
+  const { bench, platform, wall, belt, hopper, bin, pad, socket } = places;
   const deep = Math.round((2048 * bench.halfDepth) / bench.halfWidth);
   const { canvas, context } = canvasOf(2048, deep);
   const shine = canvasOf(1024, Math.round(deep / 2));
-  drawFloor(context, shine.context, inks, floorPlan);
+  drawFloor(context, shine.context, inks, floorPlanOf(places));
   const roughnessMap = new CanvasTexture(shine.canvas);
   roughnessMap.anisotropy = anisotropy;
   const topMaterial = new MeshStandardMaterial({
@@ -309,7 +346,7 @@ export const fixturesModel = (materials: Materials, inks: Inks, anisotropy: numb
   const top = part(new PlaneGeometry(w, d), topMaterial, [0, 0.002, 0], [-Math.PI / 2, 0, 0]);
   top.castShadow = false;
   top.renderOrder = -1;
-  const benchGroup = groupOf([top, rampOf()]);
+  const benchGroup = groupOf([top, rampOf(places)]);
   const shade = new ShadowMaterial({ opacity: 0.3, depthWrite: false });
   shade.customProgramCacheKey = () => 'page-shade';
   shade.onBeforeCompile = (shader) => {
@@ -333,7 +370,7 @@ export const fixturesModel = (materials: Materials, inks: Inks, anisotropy: numb
   floor.castShadow = false;
   benchGroup.add(floor);
 
-  const beltSurface = beltTexture(anisotropy);
+  const beltSurface = beltTexture(anisotropy, places);
   const beltMaterial = new MeshStandardMaterial({
     map: beltSurface,
     metalness: 0,
@@ -353,7 +390,7 @@ export const fixturesModel = (materials: Materials, inks: Inks, anisotropy: numb
   });
   const across = belt.halfDepth * 2;
   const rollers = Math.floor(length / 0.42);
-  const sockets = slotOrder.map(() => lampOf());
+  const sockets = socket.across.map((x) => ({ x, lamp: lampOf() }));
   const socketFront = belt.z + across / 2 + 0.05;
   const beltGroup = groupOf([
     part(rounded(length + 0.18, belt.top - 0.06, across + 0.1, 0.03), materials.graphite, [
@@ -409,22 +446,18 @@ export const fixturesModel = (materials: Materials, inks: Inks, anisotropy: numb
     part(rounded(0.31, 0.03, across + 0.37, 0.012), materials.aluminium, [belt.gate, 1.15, belt.z]),
     part(rounded(0.05, 0.02, across - 0.02, 0.008), gateLamp, [belt.gate, 0.975, belt.z]),
     part(new PlaneGeometry(across, 0.62), curtain, [belt.gate, 0.66, belt.z], [0, Math.PI / 2, 0]),
-    ...sockets.flatMap((lamp, slot) => [
+    ...sockets.flatMap(({ x, lamp }) => [
       part(rounded(0.29, 0.22, 0.03, 0.02), materials.aluminium, [
-        slotAt(slot),
+        x,
         socket.y,
         socketFront + 0.005,
       ]),
       part(rounded(0.25, 0.18, 0.02, 0.014), materials.rubber, [
-        slotAt(slot),
+        x,
         socket.y + 0.005,
         socketFront + 0.016,
       ]),
-      part(rounded(0.16, 0.014, 0.012, 0.005), lamp, [
-        slotAt(slot),
-        socket.y - 0.093,
-        socketFront + 0.022,
-      ]),
+      part(rounded(0.16, 0.014, 0.012, 0.005), lamp, [x, socket.y - 0.093, socketFront + 0.022]),
     ]),
   ]);
 
@@ -455,9 +488,9 @@ export const fixturesModel = (materials: Materials, inks: Inks, anisotropy: numb
       [hopper.x + 0.2, belt.top - 0.06, hopper.z + 0.312],
     ),
     ...[-1, 1].map((sx) =>
-      part(box(0.006, stackAt(2) + crateSize / 2 + 0.02 - belt.top, 0.004), materials.trim, [
+      part(box(0.006, hopper.third + crateSize / 2 + 0.02 - belt.top, 0.004), materials.trim, [
         hopper.x + sx * cage,
-        (stackAt(2) + crateSize / 2 + 0.02 + belt.top) / 2,
+        (hopper.third + crateSize / 2 + 0.02 + belt.top) / 2,
         hopper.z + cage + 0.021,
       ]),
     ),
@@ -465,17 +498,17 @@ export const fixturesModel = (materials: Materials, inks: Inks, anisotropy: numb
     ...[-1, 1].flatMap((sx) =>
       [-1, 1].map((sz) =>
         part(
-          rounded(0.04, stackAt(2) + crateSize / 2 + 0.06 - belt.top, 0.04, 0.01),
+          rounded(0.04, hopper.third + crateSize / 2 + 0.06 - belt.top, 0.04, 0.01),
           materials.aluminium,
           [
             hopper.x + sx * cage,
-            (stackAt(2) + crateSize / 2 + 0.06 + belt.top) / 2,
+            (hopper.third + crateSize / 2 + 0.06 + belt.top) / 2,
             hopper.z + sz * cage,
           ],
         ),
       ),
     ),
-    ...[stackAt(1) - 0.05, stackAt(2) + crateSize / 2 + 0.04].flatMap((y) => [
+    ...[hopper.second - 0.05, hopper.third + crateSize / 2 + 0.04].flatMap((y) => [
       part(rounded(cage * 2 + 0.04, 0.035, 0.03, 0.01), materials.graphite, [
         hopper.x,
         y,
@@ -604,7 +637,7 @@ export const fixturesModel = (materials: Materials, inks: Inks, anisotropy: numb
     ),
   ]);
 
-  const retryLoop = retryLoopOf(materials, inks, anisotropy);
+  const retryLoop = retryLoopOf(materials, inks, anisotropy, places);
 
   return {
     group: groupOf(
@@ -620,7 +653,7 @@ export const fixturesModel = (materials: Materials, inks: Inks, anisotropy: numb
     lift,
     deck,
     queue: { context: queueScreen.context, texture: queueScreen.texture },
-    sockets,
+    sockets: sockets.map(({ lamp }) => lamp),
     counter: { context: counter.context, texture: counter.texture },
     pad: { context: padCanvas.context, texture: padTexture },
     loopSurface: retryLoop.texture,

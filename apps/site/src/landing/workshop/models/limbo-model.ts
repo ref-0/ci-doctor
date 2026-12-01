@@ -10,9 +10,9 @@ import {
   type WebGLRenderer,
 } from 'three';
 
-import { canvasOf, textureOf } from './kit/drawings';
-import type { Inks } from './kit/inks';
-import { type BoardLine, boardOf, type Limbo, rail, shove, stop } from './limbo';
+import { canvasOf, textureOf } from '../kit/drawings';
+import type { Inks } from '../kit/inks';
+import type { Vec } from '../kit/physics';
 import {
   apart,
   bake,
@@ -24,8 +24,105 @@ import {
   part,
   ring,
   rounded,
-} from './kit/parts';
+} from '../kit/parts';
 import { type CrateModel, crateYardOf } from './things-model';
+
+/**
+ * What the robot down in the stop is doing: falling down the chute, down where it landed, led to
+ * wait for the first train, charging its door, flung back by the keeper, floored, free to walk,
+ * held still for the keeper's stamp, or rising back up the chute.
+ */
+export type RiderAct =
+  | 'falling'
+  | 'down'
+  | 'led'
+  | 'charging'
+  | 'flung'
+  | 'floored'
+  | 'free'
+  | 'still'
+  | 'rising';
+
+/** What the train to main is doing: away, pulling in, standing with its doors open, standing with them shut, or pulling out. */
+export type TrainPhase = 'away' | 'arriving' | 'boarding' | 'shut' | 'leaving';
+
+/**
+ * What the stop's keeper is doing: aboard, stepping off, telling the rider why it's held, bracing
+ * for the rider's run at the door, shoving it back and warning it, coming over to it, stamping
+ * it, or stepping back on.
+ */
+export type KeeperAct =
+  | 'aboard'
+  | 'alighting'
+  | 'telling'
+  | 'bracing'
+  | 'warning'
+  | 'coming'
+  | 'stamping'
+  | 'boarding';
+
+/** Whether a build on the platform waits, slides aboard, or is aboard. */
+export type FreightState = 'waiting' | 'boarding' | 'aboard';
+
+/** A line on the stop's board: what merged, a remark on it, and what became of it. */
+export interface BoardLine {
+  readonly name: string;
+  readonly words: string;
+  readonly state: 'boarding' | 'departed' | 'held' | 'reverted';
+}
+
+/**
+ * The stop as its model shows it: the robot down there, if any, where it is and what it's doing;
+ * the train, where its middle is along the track, what it's doing and how open its doors are;
+ * the keeper, where it stands and faces, what it's doing and for how long; the builds on the
+ * platform, each by its merge's name and whether its checks failed, where it stands and whether
+ * it's aboard; and whether the keeper has stamped the rider.
+ */
+export interface Below {
+  readonly rider: { readonly position: Vec; readonly act: RiderAct } | null;
+  readonly train: { readonly x: number; readonly phase: TrainPhase; readonly doors: number };
+  readonly keeper: {
+    readonly position: Vec;
+    readonly heading: number;
+    readonly act: KeeperAct;
+    readonly for: number;
+  };
+  readonly freight: ReadonlyArray<{
+    readonly merge: { readonly name: string; readonly red: boolean };
+    readonly at: Vec;
+    readonly state: FreightState;
+  }>;
+  readonly stamped: boolean;
+}
+
+/**
+ * The stop's plan, as the scene tells it once: where the stop is and how it's laid out; the
+ * train, half its length, its doors' places along it and how far off it starts; the keeper's
+ * shove, how long its arms stay out and how long after it speaks, in seconds; and the board's
+ * lines for the stop as it is, the given number of them.
+ */
+export interface StopPlan<Seen extends Below> {
+  readonly stop: {
+    readonly at: Vec;
+    readonly halfLength: number;
+    readonly front: number;
+    readonly edge: number;
+    readonly wall: number;
+    readonly bed: number;
+    readonly rails: number;
+    readonly arch: number;
+    readonly tunnel: number;
+    readonly ceiling: number;
+    readonly chute: { readonly x: number; readonly z: number };
+  };
+  readonly rail: {
+    readonly halfCar: number;
+    readonly doors: ReadonlyArray<number>;
+    readonly far: number;
+  };
+  readonly shove: { readonly arms: number; readonly speaks: number };
+  readonly boardOf: (limbo: Seen, lines: number) => ReadonlyArray<BoardLine>;
+}
 
 /**
  * The stop under the workshop and what the scene moves in it: `group` holds the room, placed
@@ -35,10 +132,10 @@ import { type CrateModel, crateYardOf } from './things-model';
  * It labels one build a frame, each showing once it has its label, since a label is sent to the
  * graphics card on its own.
  */
-export interface LimboModel {
+export interface LimboModel<Seen extends Below> {
   readonly group: Group;
   readonly yard: InstancedMesh;
-  readonly show: (limbo: Limbo, clock: number) => boolean;
+  readonly show: (limbo: Seen, clock: number) => boolean;
 }
 
 /** How many dots of a drawing make one unit of the room, on its long walls and floor, and on its signs. */
@@ -326,8 +423,14 @@ const keeperFace = (inks: Inks) => {
   return canvas;
 };
 
-/** The train's sizes: its length, its width, how high its body stands over the platform, and its doorway's width and height. */
-const car = { long: rail.halfCar * 2, wide: 1.5, high: 1.26, door: 0.62, doorHigh: 1 } as const;
+/** The train's sizes, from half its length: its length, its width, how high its body stands over the platform, and its doorway's width and height. */
+const carOf = (halfCar: number) => ({
+  long: halfCar * 2,
+  wide: 1.5,
+  high: 1.26,
+  door: 0.62,
+  doorHigh: 1,
+});
 
 /** A box with round corners on a canvas, filled. */
 const plaque = (
@@ -506,7 +609,8 @@ const flapBoard = (inks: Inks) => {
  * middle one, two dark doorways with a lit strip over each saying where it goes, and a plate
  * saying who may ride.
  */
-const sideOf = (inks: Inks) => {
+const sideOf = (inks: Inks, rail: StopPlan<Below>['rail']) => {
+  const car = carOf(rail.halfCar);
   const dots = 400;
   const { canvas, context } = canvasOf(car.long * dots, Math.round(car.high * dots));
   const across = (x: number) => (x + car.long / 2) * dots;
@@ -595,9 +699,15 @@ const leafOf = () => {
  * cream car on dark bogies with a graphite roof, its doors' side drawn, and two doorways, each
  * with a pair of leaves that slide apart: `open` sets them, 0 shut to 1 open.
  */
-const trainOf = (materials: Materials, inks: Inks, anisotropy: number) => {
+const trainOf = (
+  materials: Materials,
+  inks: Inks,
+  anisotropy: number,
+  rail: StopPlan<Below>['rail'],
+) => {
+  const car = carOf(rail.halfCar);
   const cream = new MeshStandardMaterial({ color: '#e9e4d6', roughness: 0.32, metalness: 0.1 });
-  const drawn = drawnOf(sideOf(inks), anisotropy, 1.15);
+  const drawn = drawnOf(sideOf(inks, rail), anisotropy, 1.15);
   const door = drawnOf(leafOf(), anisotropy, 1.15);
   const lamp = new MeshBasicMaterial({ color: new Color('#fff4d8').multiplyScalar(2.4) });
   const tail = new MeshBasicMaterial({ color: new Color('#ff3020').multiplyScalar(1.8) });
@@ -732,10 +842,10 @@ const stampArm = (played: number) => {
 };
 
 /** How far out the keeper's arms are through its shove: thrust out at once, held, then let down. */
-const shoveArms = (played: number) => {
+const shoveArms = (played: number, arms: number) => {
   if (played < 0.07) return played / 0.07;
 
-  return Math.max(0, Math.min(1, 1 - (played - shove.arms) / 0.35));
+  return Math.max(0, Math.min(1, 1 - (played - arms) / 0.35));
 };
 
 /**
@@ -747,13 +857,14 @@ const shoveArms = (played: number) => {
  * way down. It draws its walls, floor and train a piece at a time, waiting on `pause` between
  * them, so building it holds no frame up for long.
  */
-export const limboModel = async (
+export const limboModel = async <Seen extends Below>(
   renderer: WebGLRenderer,
   materials: Materials,
   inks: Inks,
   stampInk: Material,
   pause: () => Promise<void>,
-): Promise<LimboModel> => {
+  { stop, rail, shove, boardOf }: StopPlan<Seen>,
+): Promise<LimboModel<Seen>> => {
   const anisotropy = renderer.capabilities.getMaxAnisotropy();
   const { halfLength, front, edge, wall, bed, ceiling, tunnel, arch } = stop;
   const long = halfLength * 2;
@@ -913,7 +1024,7 @@ export const limboModel = async (
     card(1.02, 0.2, wayOut, [stop.chute.x, ceiling - 0.5, stop.chute.z - 0.472]),
   ]);
   await pause();
-  const train = trainOf(materials, inks, anisotropy);
+  const train = trainOf(materials, inks, anisotropy, rail);
   train.group.position.set(-rail.far, 0, stop.rails);
   await pause();
   const keeper = keeperOf(materials, inks, anisotropy);
@@ -959,7 +1070,7 @@ export const limboModel = async (
       keeper.group.visible = act !== 'aboard';
       keeper.group.position.set(limbo.keeper.position.x, 0, limbo.keeper.position.z);
       keeper.group.rotation.y = limbo.keeper.heading;
-      const thrust = act === 'warning' ? shoveArms(limbo.keeper.for) : 0;
+      const thrust = act === 'warning' ? shoveArms(limbo.keeper.for, shove.arms) : 0;
       const spoken = act === 'warning' ? limbo.keeper.for - shove.speaks : limbo.keeper.for;
       const speaks = act === 'telling' || act === 'warning';
       keeper.pose(

@@ -11,10 +11,10 @@ import {
   Vector3,
 } from 'three';
 
-import { canvasOf, textureOf } from './kit/drawings';
+import { canvasOf, textureOf } from '../kit/drawings';
 import { between, eased, hatchOf } from './hatch-model';
-import type { Inks } from './kit/inks';
-import { belt, floodlights, switchBox, wall } from './layout';
+import type { Inks } from '../kit/inks';
+import type { Spot } from '../kit/physics';
 import {
   aimDown,
   apart,
@@ -33,8 +33,30 @@ import {
   shine,
   spring,
   ventOf,
-} from './kit/parts';
-import type { Circuit } from './world';
+} from '../kit/parts';
+
+/**
+ * The workshop's lights, each on its own switch in the switch box: the lamps hung over the line,
+ * the floodlights on their stands, and the lamps on the walls.
+ */
+export type Circuit = 'ceiling' | 'floor' | 'wall';
+
+/** A floodlight: where it stands on the floor, and the spot across the floor it aims at. */
+export interface Floodlight {
+  readonly stand: Spot;
+  readonly aim: Spot;
+}
+
+/**
+ * Where the lamps hang and stand: the back wall's face, the belt the lamps over the line shine
+ * on, the switch box across the wall, and the floodlights.
+ */
+export interface LampPlaces {
+  readonly wall: { readonly z: number };
+  readonly belt: { readonly z: number };
+  readonly switchBox: { readonly x: number };
+  readonly floodlights: ReadonlyArray<Floodlight>;
+}
 
 /**
  * The lamps hung over the line from a beam along the back wall's top: where each hangs across, how
@@ -131,10 +153,12 @@ const pendantOf = (
     bulbs,
     beam,
     enamel,
+    wall,
   }: {
     readonly bulbs: MeshStandardMaterial;
     readonly beam: Mesh;
     readonly enamel: MeshStandardMaterial;
+    readonly wall: LampPlaces['wall'];
   },
 ) => {
   const z = wall.z + overhead.out;
@@ -213,11 +237,7 @@ export interface Flood {
  * a wide lens in an edge-lit bezel that unfolds from facing straight up to its aim; with its beam
  * across the floor and the light it throws.
  */
-const floodOf = (
-  materials: Materials,
-  anisotropy: number,
-  { stand, aim }: (typeof floodlights)[number],
-): Flood => {
+const floodOf = (materials: Materials, anisotropy: number, { stand, aim }: Floodlight): Flood => {
   const lens = new MeshStandardMaterial({
     color: '#2a2d30',
     emissive: '#ffcf96',
@@ -437,7 +457,12 @@ const drawPlate = (context: CanvasRenderingContext2D, inks: Inks) => {
  * circuit, a lamp over each that shows it's on, and a box round each lever's column that the
  * visitor clicks.
  */
-const switchBoxOf = (materials: Materials, inks: Inks, anisotropy: number) => {
+const switchBoxOf = (
+  materials: Materials,
+  inks: Inks,
+  anisotropy: number,
+  { switchBox, wall }: LampPlaces,
+) => {
   const paint = new MeshStandardMaterial({
     color: inks.attention,
     metalness: 0.2,
@@ -523,7 +548,13 @@ const switchBoxOf = (materials: Materials, inks: Inks, anisotropy: number) => {
  * stays still is baked, but the floodlights, which move, and the switch box on its own, as the
  * visitor picks it apart, its levers left to turn.
  */
-export const lampsModel = (materials: Materials, inks: Inks, anisotropy: number): Lamps => {
+export const lampsModel = (
+  materials: Materials,
+  inks: Inks,
+  anisotropy: number,
+  places: LampPlaces,
+): Lamps => {
+  const { wall, belt, floodlights } = places;
   const enamel = new MeshStandardMaterial({ color: '#ece8df', roughness: 0.5, side: BackSide });
   const ceiling: Circuitry = {
     bulbs: bulbOf(),
@@ -540,7 +571,7 @@ export const lampsModel = (materials: Materials, inks: Inks, anisotropy: number)
     strength: 9,
   };
   const floods = floodlights.map((each) => floodOf(materials, anisotropy, each));
-  const { group: box, levers } = switchBoxOf(materials, inks, anisotropy);
+  const { group: box, levers } = switchBoxOf(materials, inks, anisotropy, places);
 
   const beamZ = wall.z + overhead.out;
   const span = 13.8;
@@ -575,7 +606,7 @@ export const lampsModel = (materials: Materials, inks: Inks, anisotropy: number)
 
       beam.position.set(0, 0, 0);
 
-      return pendantOf(materials, x, { bulbs: ceiling.bulbs, beam, enamel });
+      return pendantOf(materials, x, { bulbs: ceiling.bulbs, beam, enamel, wall });
     }),
     ...ceiling.lights.flatMap((spot) => [spot, spot.target]),
     ...floods.map((flood) => flood.group),

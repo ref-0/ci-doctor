@@ -9,8 +9,7 @@ import {
   Vector3,
 } from 'three';
 
-import { canvasOf, textureOf } from './kit/drawings';
-import { steamVent, wall } from './layout';
+import { canvasOf, textureOf } from '../kit/drawings';
 import {
   bake,
   ball,
@@ -21,8 +20,8 @@ import {
   part,
   ring,
   rounded,
-} from './kit/parts';
-import { emit, poolOf, type Puff, puffOf, stepPool } from './kit/sprites';
+} from '../kit/parts';
+import { emit, poolOf, type Puff, puffOf, stepPool } from '../kit/sprites';
 
 /** The wall clock: where its middle hangs on the back wall, above the bin and clear below the blue pipe, and its face's radius. */
 const clockAt = { x: 6.25, y: 1.28, radius: 0.235 } as const;
@@ -105,7 +104,7 @@ const handOf = (width: number, length: number, tail: number, material: MeshStand
  * Builds the wall clock: a graphite case on a bracket, a steel rim, a cream face that glows a
  * little at night, and an hour, minute and red second hand on a cap.
  */
-const clockOf = (materials: Materials, anisotropy: number) => {
+const clockOf = (materials: Materials, anisotropy: number, wall: Wall) => {
   const face = faceOf(anisotropy);
   const faceMaterial = new MeshStandardMaterial({
     map: face,
@@ -155,7 +154,7 @@ const clockOf = (materials: Materials, anisotropy: number) => {
  * aluminium blades on a hub, and a wire grille over them. The blades cast their shadows into the
  * window's patch of sun on the floor.
  */
-const fanOf = (materials: Materials) => {
+const fanOf = (materials: Materials, wall: Wall) => {
   const blades = Array.from({ length: 5 }, (_, index) =>
     groupOf(
       [part(rounded(0.075, 0.13, 0.005, 0.02), materials.aluminium, [0, 0.095, 0], [0, 0.45, 0])],
@@ -208,7 +207,7 @@ const fanOf = (materials: Materials) => {
  * Builds the steam vent: a copper pipe out of the wall on a steel flange, turning up at an elbow,
  * with a red valve wheel and a steel nozzle at its top.
  */
-const steamPipeOf = (materials: Materials) => {
+const steamPipeOf = (materials: Materials, { wall, steamVent }: WallPlaces) => {
   const red = new MeshStandardMaterial({ color: '#c0392b', roughness: 0.45, metalness: 0.2 });
   const rise = steamVent.nozzle - 0.05 - steamVent.y;
 
@@ -249,18 +248,42 @@ const steamPipeOf = (materials: Materials) => {
   );
 };
 
+/** The back wall: how far back its face stands. */
+export interface Wall {
+  readonly z: number;
+}
+
+/**
+ * The back wall, and the steam vent's pipe on it: where it is across, how high it leaves the wall
+ * and how far out, and how high its nozzle opens.
+ */
+export interface WallPlaces {
+  readonly wall: Wall;
+  readonly steamVent: {
+    readonly x: number;
+    readonly y: number;
+    readonly out: number;
+    readonly nozzle: number;
+  };
+}
+
 /**
  * Builds the life on the back wall: a clock keeping the visitor's own time, an extractor fan
  * turning slowly in a window, and a steam vent that trickles steam, and puffs or blasts when told.
  */
-export const wallLifeOf = (materials: Materials, anisotropy: number): WallLife => {
-  const clock = clockOf(materials, anisotropy);
-  const fan = fanOf(materials);
+export const wallLifeOf = (
+  materials: Materials,
+  anisotropy: number,
+  places: WallPlaces,
+): WallLife => {
+  const { wall, steamVent } = places;
+  const clock = clockOf(materials, anisotropy, wall);
+  const fan = fanOf(materials, wall);
   const steam = poolOf(72, puffOf(anisotropy), NormalBlending, new Color('#ffffff'));
   const sent = new Map<Puff, Flow>();
   const nozzle = new Vector3(steamVent.x, steamVent.nozzle, wall.z + steamVent.out);
   const drift = new Vector3();
-  const pipe = bake(steamPipeOf(materials));
+  const pipe = bake(steamPipeOf(materials, places));
   const group = new Group();
   group.add(clock.group, fan.group, pipe, steam.anchor);
 

@@ -8,8 +8,17 @@ import {
   RepeatWrapping,
 } from 'three';
 
-import { canvasOf, drawHazardBand, textureOf } from './kit/drawings';
-import { bake, cylinder, groupOf, lampOf, light, type Materials, part, rounded } from './kit/parts';
+import { canvasOf, drawHazardBand, textureOf } from '../kit/drawings';
+import {
+  bake,
+  cylinder,
+  groupOf,
+  lampOf,
+  light,
+  type Materials,
+  part,
+  rounded,
+} from '../kit/parts';
 
 /** A hatch's size: how wide its opening is across, how deep, and how wide a slot its shut doors leave between them for a ram. */
 export interface HatchSize {

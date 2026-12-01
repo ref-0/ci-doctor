@@ -1,8 +1,7 @@
 import { Quaternion, Vector3 } from 'three';
 
-import { belt, bench, groundAt, pile, roam, wall } from './layout';
 import type { DroneKind, DroneModel } from './machines-model';
-import { ledge, type Ledges } from './kit/physics';
+import { ledge, type Ledges, type Spot } from '../kit/physics';
 
 /**
  * How a drone is getting on: flying its course; held in the visitor's hand; thrown, tumbling
@@ -69,63 +68,79 @@ const handling = { stiffness: 5, push: 3.2, top: 3.4, lean: 0.32, turn: 3 } as c
 const orbit = { across: 1.5, deep: 1.15, high: 1.75 } as const;
 
 /**
- * Where a drone means to be at `clock`, by its kind: the scanner low over the gate while a build
+ * Where the drones fly their courses: the belt the scanner patrols and reads builds at the gate
+ * of, and the money pile the camera circles while it burns.
+ */
+export interface Beat {
+  readonly belt: {
+    readonly from: number;
+    readonly to: number;
+    readonly z: number;
+    readonly gate: number;
+  };
+  readonly pile: Spot;
+}
+
+/**
+ * Where a drone means to be at `clock`, by its kind, over the `beat` it is given once: the scanner low over the gate while a build
  * is read there, else patrolling up and down the belt; the camera circling the fire, facing it,
  * while the money burns, else weaving a figure of eight over the floor; and the courier on a wide,
  * high loop round the whole floor. Each bobs a little as it goes.
  */
-export const courseOf = (kind: DroneKind, clock: number, goings: Goings): Course => {
-  switch (kind) {
-    case 'scanner':
-      if (goings.reading)
-        return {
-          at: new Vector3(
-            belt.gate + Math.sin(clock * 0.6) * 0.05,
-            1.58 + Math.sin(clock * 1.7) * 0.04,
-            belt.z + 0.08 + Math.cos(clock * 0.8) * 0.04,
-          ),
-          face: Math.sin(clock * 0.4) * 0.3,
-        };
+export const courseOn =
+  ({ belt, pile }: Beat) =>
+  (kind: DroneKind, clock: number, goings: Goings): Course => {
+    switch (kind) {
+      case 'scanner':
+        if (goings.reading)
+          return {
+            at: new Vector3(
+              belt.gate + Math.sin(clock * 0.6) * 0.05,
+              1.58 + Math.sin(clock * 1.7) * 0.04,
+              belt.z + 0.08 + Math.cos(clock * 0.8) * 0.04,
+            ),
+            face: Math.sin(clock * 0.4) * 0.3,
+          };
 
-      return {
-        at: new Vector3(
-          (belt.from + belt.to) / 2 + (belt.to - belt.from) * 0.36 * Math.sin(clock * 0.3),
-          1.72 + Math.sin(clock * 1.3) * 0.05,
-          belt.z + 0.4 + Math.sin(clock * 0.5) * 0.12,
-        ),
-        face: null,
-      };
-    case 'camera': {
-      if (!goings.burning)
         return {
           at: new Vector3(
-            3 * Math.sin(clock * 0.21),
-            2.05 + Math.sin(clock * 0.9) * 0.12,
-            0.75 + 1.1 * Math.sin(clock * 0.42),
+            (belt.from + belt.to) / 2 + (belt.to - belt.from) * 0.36 * Math.sin(clock * 0.3),
+            1.72 + Math.sin(clock * 1.3) * 0.05,
+            belt.z + 0.4 + Math.sin(clock * 0.5) * 0.12,
           ),
           face: null,
         };
+      case 'camera': {
+        if (!goings.burning)
+          return {
+            at: new Vector3(
+              3 * Math.sin(clock * 0.21),
+              2.05 + Math.sin(clock * 0.9) * 0.12,
+              0.75 + 1.1 * Math.sin(clock * 0.42),
+            ),
+            face: null,
+          };
 
-      const x = pile.x + orbit.across * Math.cos(clock * 0.7);
-      const z = pile.z + orbit.deep * Math.sin(clock * 0.7);
+        const x = pile.x + orbit.across * Math.cos(clock * 0.7);
+        const z = pile.z + orbit.deep * Math.sin(clock * 0.7);
 
-      return {
-        at: new Vector3(x, orbit.high + Math.sin(clock * 1.3) * 0.1, z),
-        face: Math.atan2(pile.x - x, pile.z - z),
-      };
+        return {
+          at: new Vector3(x, orbit.high + Math.sin(clock * 1.3) * 0.1, z),
+          face: Math.atan2(pile.x - x, pile.z - z),
+        };
+      }
+
+      case 'courier':
+        return {
+          at: new Vector3(
+            5 * Math.cos(clock * 0.16),
+            2.25 + Math.sin(clock * 0.8) * 0.1,
+            0.5 + 2.4 * Math.sin(clock * 0.16),
+          ),
+          face: null,
+        };
     }
-
-    case 'courier':
-      return {
-        at: new Vector3(
-          5 * Math.cos(clock * 0.16),
-          2.25 + Math.sin(clock * 0.8) * 0.1,
-          0.5 + 2.4 * Math.sin(clock * 0.16),
-        ),
-        face: null,
-      };
-  }
-};
+  };
 
 /**
  * How the drones fly over a robot they pay tribute to: how fast they go round it, in radians a
@@ -495,69 +510,77 @@ export const carry = (
 const air = { drag: 1.3, thrownFall: 3.2, wreckFall: 9.8, floor: 0.12, bounce: 0.35 } as const;
 
 /**
- * Moves a loose drone a frame: thrown, it slows in the air, sinks a little and tumbles, its
+ * The room a loose drone tumbles in: the ground's height across the page, the far reaches robots
+ * roam to, the back wall and the bench's front edge.
+ */
+export interface TumbleRoom {
+  readonly groundAt: (x: number) => number;
+  readonly roam: { readonly halfWidth: number };
+  readonly wall: { readonly z: number };
+  readonly bench: { readonly halfDepth: number };
+}
+
+/**
+ * Moves a loose drone a frame, in the `room` it is given once: thrown, it slows in the air, sinks a little and tumbles, its
  * rotors fighting on; wrecked, it falls hard, its rotors dead. Either bounces off the bench's top
  * or the page off its ends, the back wall, the front edge and the far reaches robots roam to, its
  * tumble slowing each time, and comes down on any of `ledges` on the page, to lie there a while
  * and then slide off its nearer end. Says whether it hit something.
  */
-export const tumble = (
-  model: DroneModel,
-  flight: Flight,
-  seconds: number,
-  ledges: Ledges | null = null,
-) => {
-  const wrecked = flight.mode === 'wrecked';
-  const { position, velocity, spin } = flight;
-  const was = position.y;
-  velocity.multiplyScalar(Math.exp(-(wrecked ? 0.3 : air.drag) * seconds));
-  velocity.y -= (wrecked ? air.wreckFall : air.thrownFall) * seconds;
-  position.addScaledVector(velocity, seconds);
-  spin.multiplyScalar(Math.exp(-(wrecked ? 0.4 : 1.2) * seconds));
-  let hit = false;
+export const tumbleIn =
+  ({ groundAt, roam, wall, bench }: TumbleRoom) =>
+  (model: DroneModel, flight: Flight, seconds: number, ledges: Ledges | null = null) => {
+    const wrecked = flight.mode === 'wrecked';
+    const { position, velocity, spin } = flight;
+    const was = position.y;
+    velocity.multiplyScalar(Math.exp(-(wrecked ? 0.3 : air.drag) * seconds));
+    velocity.y -= (wrecked ? air.wreckFall : air.thrownFall) * seconds;
+    position.addScaledVector(velocity, seconds);
+    spin.multiplyScalar(Math.exp(-(wrecked ? 0.4 : 1.2) * seconds));
+    let hit = false;
 
-  const falling = flight.perched < 0;
-  const perch = falling
-    ? null
-    : (ledges?.(position.x, position.z, was - air.floor, position.y - air.floor) ?? null);
-  flight.perched = perchedAfter(flight.perched, perch !== null, seconds);
-  const floor = perch === null ? groundAt(position.x) + air.floor : perch.height + air.floor;
-  if (perch !== null && flight.perched > ledge.rest) velocity.x = perch.off * ledge.tip;
+    const falling = flight.perched < 0;
+    const perch = falling
+      ? null
+      : (ledges?.(position.x, position.z, was - air.floor, position.y - air.floor) ?? null);
+    flight.perched = perchedAfter(flight.perched, perch !== null, seconds);
+    const floor = perch === null ? groundAt(position.x) + air.floor : perch.height + air.floor;
+    if (perch !== null && flight.perched > ledge.rest) velocity.x = perch.off * ledge.tip;
 
-  if (position.y < floor) {
-    hit = velocity.y < -1;
-    position.y = floor;
-    velocity.y = Math.abs(velocity.y) * air.bounce;
-    velocity.x *= 0.6;
-    velocity.z *= 0.6;
-    spin.multiplyScalar(wrecked ? 0.3 : 0.6);
-  }
+    if (position.y < floor) {
+      hit = velocity.y < -1;
+      position.y = floor;
+      velocity.y = Math.abs(velocity.y) * air.bounce;
+      velocity.x *= 0.6;
+      velocity.z *= 0.6;
+      spin.multiplyScalar(wrecked ? 0.3 : 0.6);
+    }
 
-  const edges: ReadonlyArray<readonly ['x' | 'z', number, number]> = [
-    ['x', -roam.halfWidth, 1],
-    ['x', roam.halfWidth, -1],
-    ['z', wall.z + 0.25, 1],
-    ['z', bench.halfDepth, -1],
-  ];
-  edges.forEach(([side, edge, inward]) => {
-    if ((position[side] - edge) * inward >= 0) return;
+    const edges: ReadonlyArray<readonly ['x' | 'z', number, number]> = [
+      ['x', -roam.halfWidth, 1],
+      ['x', roam.halfWidth, -1],
+      ['z', wall.z + 0.25, 1],
+      ['z', bench.halfDepth, -1],
+    ];
+    edges.forEach(([side, edge, inward]) => {
+      if ((position[side] - edge) * inward >= 0) return;
 
-    hit = hit || Math.abs(velocity[side]) > 1;
-    position[side] = edge;
-    velocity[side] = Math.abs(velocity[side]) * inward * air.bounce;
-  });
+      hit = hit || Math.abs(velocity[side]) > 1;
+      position[side] = edge;
+      velocity[side] = Math.abs(velocity[side]) * inward * air.bounce;
+    });
 
-  const turnRate = spin.length();
+    const turnRate = spin.length();
 
-  if (turnRate > 0.001) {
-    turnBy.setFromAxisAngle(axis.copy(spin).divideScalar(turnRate), turnRate * seconds);
-    model.group.quaternion.premultiply(turnBy);
-  }
+    if (turnRate > 0.001) {
+      turnBy.setFromAxisAngle(axis.copy(spin).divideScalar(turnRate), turnRate * seconds);
+      model.group.quaternion.premultiply(turnBy);
+    }
 
-  model.group.position.copy(position);
-  flight.heading = model.group.rotation.y;
+    model.group.position.copy(position);
+    flight.heading = model.group.rotation.y;
 
-  if (!wrecked) spinRotors(model, seconds, 0.7);
+    if (!wrecked) spinRotors(model, seconds, 0.7);
 
-  return hit;
-};
+    return hit;
+  };

@@ -22,9 +22,15 @@ import {
   part,
   ring,
   rounded,
-} from './kit/parts';
+} from '../kit/parts';
 import type { RobotModel } from './robot-model';
-import type { Robot } from './world';
+import type { Trade } from './robot-model';
+
+/** A robot as its costume is picked: who it is, and its trade. */
+export interface Wearer {
+  readonly id: number;
+  readonly trade: Trade;
+}
 
 /**
  * The costumes the robots wear for fun, one each, over their trade's kit: none hides a face's
@@ -263,7 +269,7 @@ const duck = (model: RobotModel, materials: Materials, wardrobe: Wardrobe) => {
 };
 
 /** Which costume suits each robot: a dinosaur for the first welder and a tutu for the other, a propeller on the mechanic's hard hat, horns for the porter, the captain's hat for the foreman, and a duck floaty for ci-doctor. */
-const costumeOf = (robot: Pick<Robot, 'id' | 'trade'>): Costume => {
+const costumeOf = (robot: Wearer): Costume => {
   switch (robot.trade) {
     case 'welder':
       return robot.id % 2 === 0 ? 'dinosaur' : 'tutu';
@@ -279,11 +285,7 @@ const costumeOf = (robot: Pick<Robot, 'id' | 'trade'>): Costume => {
 };
 
 /** Dresses a robot's model in the costume that suits it. Call it once, right after building the model. */
-export const dress = (
-  model: RobotModel,
-  materials: Materials,
-  robot: Pick<Robot, 'id' | 'trade'>,
-) => {
+export const dress = (model: RobotModel, materials: Materials, robot: Wearer) => {
   const wardrobe = wardrobeOf(materials);
 
   switch (costumeOf(robot)) {

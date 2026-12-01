@@ -1,8 +1,79 @@
 import { Euler, Quaternion, Vector3 } from 'three';
 
-import { type Aloft, floating } from './kit/coat-flight';
+import { type Aloft, floating } from '../kit/coat-flight';
 import type { RobotModel } from './robot-model';
-import type { Motion, Robot } from './world';
+import type { Face } from '../kit/drawings';
+import type { Vec } from '../kit/physics';
+
+/**
+ * What a robot is doing with its body: working through its job, held by the visitor, flying after
+ * a throw or a knock, down where it landed, getting up, sinking down the bin's elevator shaft
+ * to main after the visitor dropped it in, or below, in the stop between the workshop and main,
+ * when the visitor followed it down; or, for the coated robot let go by the visitor, aloft under
+ * its own power, on the flight in `aloft`.
+ */
+export type Mode = 'active' | 'held' | 'flying' | 'down' | 'rising' | 'sinking' | 'below' | 'aloft';
+
+/**
+ * What a robot's arms, legs and head do, played by the scene: walking, carrying, each kind of
+ * work, the little reactions, the dance moves, being held, thrown, down and getting up, bowing,
+ * floating in the paddling pool, cowering under a raised hammer, and holding its hands up; and
+ * the coated robot's ways aloft: hovering, flying fist first, drifting down and settling on its
+ * feet.
+ */
+export type Motion =
+  | 'stand'
+  | 'walk'
+  | 'run'
+  | 'reach'
+  | 'hammer'
+  | 'wrench'
+  | 'scan'
+  | 'oil'
+  | 'weld'
+  | 'poke'
+  | 'read'
+  | 'type'
+  | 'hop'
+  | 'wave'
+  | 'highFive'
+  | 'shake'
+  | 'groove'
+  | 'bot'
+  | 'twirl'
+  | 'disco'
+  | 'flail'
+  | 'dangle'
+  | 'tumble'
+  | 'lie'
+  | 'rise'
+  | 'bow'
+  | 'sweep'
+  | 'float'
+  | 'cower'
+  | 'handsUp'
+  | 'hover'
+  | 'soar'
+  | 'drift'
+  | 'alight';
+
+/**
+ * A robot as its model moves: who it is, its body, which way it faces, how it's getting on and
+ * for how long, what its arms, legs and head do and for how long, whether it carries anything,
+ * and its face and for how long.
+ */
+export interface Mover {
+  readonly id: number;
+  readonly body: { readonly position: Vec; readonly velocity: Vec; readonly grounded: boolean };
+  readonly heading: number;
+  readonly mode: Mode;
+  readonly modeFor: number;
+  readonly motion: Motion;
+  readonly motionFor: number;
+  readonly carrying: object | null;
+  readonly face: Face;
+  readonly faceFor: number;
+}
 
 /** A robot's look between frames: its turn in the air or lying, its tumble, its antenna's swing, its blinking, and how far it has rolled, for a porter's wheels. */
 export interface Poise {
@@ -22,7 +93,7 @@ export interface Poise {
 }
 
 /** A new poise for a robot standing facing its heading. */
-export const poiseOf = (robot: Robot): Poise => ({
+export const poiseOf = (robot: Mover): Poise => ({
   orient: new Quaternion().setFromEuler(new Euler(0, robot.heading, 0)),
   spin: new Vector3(),
   lying: new Quaternion(),
@@ -156,7 +227,7 @@ const danceOf = (rest: Pose, motion: Motion, t: number, beats: number, id: numbe
 };
 
 /** Each motion's pose at a time into it, `t` seconds, the clock, `now`, and the music's `beats`. */
-const poseOf = (robot: Robot, t: number, now: number, carrying: boolean, beats: number): Pose => {
+const poseOf = (robot: Mover, t: number, now: number, carrying: boolean, beats: number): Pose => {
   const rest: Pose = {
     left: { x: carrying ? -1.15 : 0.05, z: 0.08 },
     right: { x: carrying ? -1.15 : 0.05, z: -0.08 },
@@ -466,7 +537,7 @@ const poseOf = (robot: Robot, t: number, now: number, carrying: boolean, beats: 
  * squashes it as a fall ends, given how high it stands now. A robot thrown and tumbling keeps its
  * shape until it lands.
  */
-const spring = (robot: Robot, poise: Poise, height: number, seconds: number) => {
+const spring = (robot: Mover, poise: Poise, height: number, seconds: number) => {
   const climb = seconds > 0 ? (height - poise.height) / seconds : 0;
   const fell = poise.climb;
   poise.height = height;
@@ -537,7 +608,7 @@ export interface Halt {
  */
 export const poseRobot = (
   model: RobotModel,
-  robot: Robot,
+  robot: Mover,
   poise: Poise,
   {
     now,
@@ -690,7 +761,7 @@ export const poseRobot = (
  * flickering; a porter's wheels turn with the ground it covers; and its beacon turns, fast while it
  * moves.
  */
-const dress = (model: RobotModel, robot: Robot, poise: Poise, now: number, seconds: number) => {
+const dress = (model: RobotModel, robot: Mover, poise: Poise, now: number, seconds: number) => {
   const welding = robot.motion === 'weld' && robot.mode === 'active';
   const { mask, torch, beacon } = model;
   if (mask !== null) mask.rotation.x = ease(mask.rotation.x, welding ? 0 : -1.3, 9, seconds);
@@ -742,7 +813,7 @@ const batteryLoop = 1.6;
  * Where a robot's battery face is in its loop, from 0 to 1, in twentieths so its visor redraws
  * only as the picture changes; 0 for any other face.
  */
-export const beatOf = (robot: Robot) =>
+export const beatOf = (robot: Mover) =>
   robot.face === 'lowBattery' || robot.face === 'charging'
     ? Math.floor(((robot.faceFor / batteryLoop) % 1) * 20) / 20
     : 0;
@@ -751,7 +822,7 @@ export const beatOf = (robot: Robot) =>
  * How bright a robot's antenna tip glows at `clock`: pulsing while it charges, all but out on a
  * flat battery, bright while it scans or types, and a steady glow otherwise.
  */
-export const tipOf = (robot: Robot, clock: number) => {
+export const tipOf = (robot: Mover, clock: number) => {
   if (robot.face === 'charging') return 0.35 + 0.35 * Math.sin(clock * 3);
 
   if (robot.face === 'lowBattery') return 0.08;

@@ -1,4 +1,4 @@
-import { type Block, inside } from './kit/physics';
+import { type Block, inside, type Spot, type Vec } from '../kit/physics';
 import {
   type CanvasTexture,
   DoubleSide,
@@ -10,12 +10,10 @@ import {
 } from 'three';
 
 import type { Flight } from './drones';
-import { textureOf } from './kit/drawings';
+import { textureOf } from '../kit/drawings';
 import { approach, eased } from './hatch-model';
-import type { Inks } from './kit/inks';
-import { bench, robotRadius } from './layout';
-import { noteCanvasOf, noteCount } from './kit/notes';
-import type { Robot } from './world';
+import type { Inks } from '../kit/inks';
+import { noteCanvasOf, noteCount } from '../kit/notes';
 
 /** A printed sheet's size, flat on the floor: its width across and its length. */
 const sheet = { wide: 0.16, long: 0.22 } as const;
@@ -77,11 +75,25 @@ const fine = 6;
 /** How a robot going past kicks a sheet: how near it must come past its own radius, how much of its speed it gives, and how high the sheet hops. */
 const kick = { near: 0.06, share: 0.7, hop: 0.35, rests: 0.5 } as const;
 
+/**
+ * Where the sheets lie and who kicks them: the bench, by its halves and its rim, and how wide a
+ * robot is, about its middle.
+ */
+export interface PaperGround {
+  readonly bench: { readonly halfWidth: number; readonly halfDepth: number; readonly rim: number };
+  readonly robotRadius: number;
+}
+
+/** A robot as it kicks a sheet: where its body is and how it moves. */
+export interface Kicker {
+  readonly body: { readonly position: Vec; readonly velocity: Vec };
+}
+
 /** How far in from the bench's edge a sheet stays, so none slides off over the rim. */
-const kept = {
+const keptOn = (bench: PaperGround['bench']) => ({
   x: bench.halfWidth - bench.rim - 0.12,
   z: bench.halfDepth - bench.rim - 0.12,
-} as const;
+});
 
 /**
  * A sheet on the floor: its mesh and its note's print, drawn small for the floor and, while it's
@@ -109,7 +121,7 @@ interface Sheet {
 /** What blows and kicks the sheets a frame: the drones in the air, the robots and the blocks on the bench. */
 export interface Stirs {
   readonly flights: ReadonlyArray<Flight>;
-  readonly robots: ReadonlyArray<Robot>;
+  readonly robots: ReadonlyArray<Kicker>;
   readonly blocks: ReadonlyArray<Block>;
 }
 
@@ -202,7 +214,7 @@ const blow = (paper: Sheet, flights: ReadonlyArray<Flight>, seconds: number) => 
 };
 
 /** Kicks a sheet a robot walks or tumbles over, along the robot's way and up a little, once a while. */
-const kickBy = (paper: Sheet, robots: ReadonlyArray<Robot>) => {
+const kickBy = (paper: Sheet, robots: ReadonlyArray<Kicker>, robotRadius: number) => {
   if (paper.kicked > 0 || paper.y > 0.2) return;
 
   robots.forEach((robot) => {
@@ -221,7 +233,12 @@ const kickBy = (paper: Sheet, robots: ReadonlyArray<Robot>) => {
 };
 
 /** Moves a sheet across the floor by `seconds`, turning back off the bench's edge and off any block it would slide into. */
-const slide = (paper: Sheet, blocks: ReadonlyArray<Block>, seconds: number) => {
+const slide = (
+  paper: Sheet,
+  blocks: ReadonlyArray<Block>,
+  seconds: number,
+  kept: Readonly<Spot>,
+) => {
   const next = { x: paper.x + paper.vx * seconds, z: paper.z + paper.vz * seconds };
   const into = blocks.some((block) => paper.y < block.top + 0.02 && inside(block, next, 0.03));
 
@@ -320,7 +337,12 @@ const place = (paper: Sheet, clock: number, glow: number) => {
  * flutter down; a robot walking over one kicks it along. One the visitor reads comes up off the
  * floor to face them, and flutters back down when they put it down.
  */
-export const papersOf = (inks: Inks, anisotropy: number): Papers => {
+export const papersOf = (
+  inks: Inks,
+  anisotropy: number,
+  { bench, robotRadius }: PaperGround,
+): Papers => {
+  const kept = keptOn(bench);
   const sheets = dropped.map((at, index) => sheetOf(at, index, inks, anisotropy));
   const group = new Group();
   group.add(...sheets.map((paper) => paper.mesh));
@@ -340,8 +362,8 @@ export const papersOf = (inks: Inks, anisotropy: number): Papers => {
         if (read) hold(paper, facing, seconds);
         else if (seconds > 0) {
           blow(paper, flights, seconds);
-          kickBy(paper, robots);
-          slide(paper, blocks, seconds);
+          kickBy(paper, robots, robotRadius);
+          slide(paper, blocks, seconds, kept);
           settle(paper, seconds);
         } else paper.y = paper.rest;
 

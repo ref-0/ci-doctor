@@ -1,4 +1,5 @@
-import type { Line, ToolKind } from './world';
+import type { ToolKind } from './models/things-model';
+import type { Line } from './world';
 
 /** Everything the workshop needs to know about one skill's upgrade. */
 interface UpgradeOf {

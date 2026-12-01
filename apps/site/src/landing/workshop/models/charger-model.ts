@@ -8,8 +8,8 @@ import {
   Vector3,
 } from 'three';
 
-import type { Inks } from './kit/inks';
-import { charger, pad } from './layout';
+import type { Inks } from '../kit/inks';
+import type { Spot } from '../kit/physics';
 import {
   bake,
   ball,
@@ -25,7 +25,7 @@ import {
   rounded,
   spring,
   ventOf,
-} from './kit/parts';
+} from '../kit/parts';
 
 /**
  * The charger behind the pad and what the scene moves on it: the post, which a pick names, and
@@ -145,8 +145,14 @@ const layTube = (geometry: BufferGeometry) => {
   normals.needsUpdate = true;
 };
 
+/** Where the charger stands and how tall it is, and the middle of the pad it charges robots on. */
+export interface ChargerPlaces {
+  readonly charger: Spot & { readonly top: number };
+  readonly pad: Spot;
+}
+
 /**
- * Builds the charger: a dark post on a round foot, turned to face the pad, with a band in the
+ * Builds the charger at `charger`: a dark post on a round foot, turned to face the pad, with a band in the
  * site's blue, a lamp on its cap, a clip on its front where the plug rests upright, and a cable
  * from high on its front to the plug, which hangs in a loop while it rests. `lay` reaches the plug
  * `out` of the way from its clip, in an arc, to the socket at `port` on the back of a robot's
@@ -155,7 +161,11 @@ const layTube = (geometry: BufferGeometry) => {
  * over; resting, the meter holds steady. A steel coil wraps the post's foot, an edge-lit ring
  * rims the foot and vents sit under the cap. The post and the plug are each baked on their own.
  */
-export const chargerModel = (materials: Materials, inks: Inks): ChargerModel => {
+export const chargerModel = (
+  materials: Materials,
+  inks: Inks,
+  { charger, pad }: ChargerPlaces,
+): ChargerModel => {
   const turn = Math.atan2(pad.x - charger.x, pad.z - charger.z);
   const lamp = lampOf();
   const levels = Array.from({ length: meter.bars }, () => lampOf());

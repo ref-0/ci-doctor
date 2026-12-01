@@ -1,15 +1,18 @@
-import { Vector3 } from 'three';
+import { Group, MeshBasicMaterial, MeshStandardMaterial, Vector3 } from 'three';
 import { describe, expect, it } from 'vite-plus/test';
 
 import {
   type Course,
+  courseOn,
   type Flight,
   flightAt,
   type Outing,
   outingCourse,
   outings,
   readingOf,
+  tumbleIn,
 } from './drones';
+import type { DroneModel } from './machines-model';
 
 /** Where outings reach in these tests: peeks either side over the page, and the screen's edge. */
 const reach = {
@@ -150,5 +153,84 @@ describe('a drone’s outing', () => {
     expect(last?.reading ?? 0).toBeGreaterThan(0.95);
     expect(read.every(({ y }) => Math.abs(y - reach.scan[0].y) < 0.3)).toBe(true);
     expect(ended).not.toBeNull();
+  });
+});
+
+describe('the drones’ places', () => {
+  /** A belt and a pile far from the workshop's own, so a course read from anywhere else would miss them. */
+  const beat = { belt: { from: 10, to: 20, z: -7, gate: 13 }, pile: { x: 40, z: 50 } } as const;
+  const courseOf = courseOn(beat);
+  const clocks = Array.from({ length: 120 }, (_, index) => index * 0.5);
+
+  it('sends the scanner over the belt it is given, and to its gate to read a build', () => {
+    const patrol = clocks.map(
+      (clock) => courseOf('scanner', clock, { reading: false, burning: false }).at,
+    );
+    const reading = clocks.map(
+      (clock) => courseOf('scanner', clock, { reading: true, burning: false }).at,
+    );
+
+    expect(
+      patrol.every(({ x, z }) => x >= 11.4 && x <= 18.6 && Math.abs(z - -6.6) <= 0.12 + 1e-9),
+    ).toBe(true);
+    expect(
+      reading.every(
+        ({ x, z }) => Math.abs(x - 13) <= 0.05 + 1e-9 && Math.abs(z - -6.92) <= 0.04 + 1e-9,
+      ),
+    ).toBe(true);
+  });
+
+  it('circles the camera round the pile it is given while it burns, facing it', () => {
+    clocks.forEach((clock) => {
+      const { at, face } = courseOf('camera', clock, { reading: false, burning: true });
+
+      expect(Math.abs(at.x - 40)).toBeLessThanOrEqual(1.5);
+      expect(Math.abs(at.z - 50)).toBeLessThanOrEqual(1.15);
+      expect(face).toBeCloseTo(Math.atan2(40 - at.x, 50 - at.z));
+    });
+  });
+
+  it('keeps a thrown drone in the room it is given: over its ground, inside its reach and walls', () => {
+    const room = {
+      groundAt: () => 2,
+      roam: { halfWidth: 3 },
+      wall: { z: -10 },
+      bench: { halfDepth: 4 },
+    };
+    const tumble = tumbleIn(room);
+    const model: DroneModel = {
+      group: new Group(),
+      rotors: [],
+      beam: new Group(),
+      light: new MeshBasicMaterial(),
+      lamp: new MeshStandardMaterial(),
+      glow: () => undefined,
+    };
+    const throws = [
+      new Vector3(20, 4, 0),
+      new Vector3(-20, 0, 0),
+      new Vector3(0, 2, 20),
+      new Vector3(0, 2, -20),
+    ];
+
+    throws.forEach((speed) => {
+      const flight = {
+        ...flightAt(new Vector3(0, 5, 0)),
+        mode: 'thrown' as const,
+        velocity: speed.clone(),
+      };
+      const seen: Array<Vector3> = [];
+
+      for (let frame = 0; frame < 8 * 60; frame++) {
+        tumble(model, flight, 1 / 60);
+        seen.push(flight.position.clone());
+      }
+
+      expect(seen.every(({ x }) => Math.abs(x) <= 3)).toBe(true);
+      expect(seen.every(({ z }) => z >= -9.75 && z <= 4)).toBe(true);
+      expect(seen.every(({ y }) => y >= 2.12 - 1e-9)).toBe(true);
+      expect(seen.at(-1)?.y).toBeCloseTo(2.12, 1);
+      expect(model.group.position.equals(flight.position)).toBe(true);
+    });
   });
 });

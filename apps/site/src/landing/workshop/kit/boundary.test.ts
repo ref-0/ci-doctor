@@ -1,4 +1,5 @@
-import { readdirSync, readFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
 import { dirname, join, relative, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -10,10 +11,12 @@ const workshop = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 
 /**
  * Each layer under the composition: its folder, and the folders it may import from besides
- * three.js. The kit draws, moves and sounds with no idea of the scene.
+ * three.js. The kit draws, moves and sounds with no idea of the scene; the models build what the
+ * scene shows from the kit, told where it stands.
  */
 const layers: ReadonlyArray<{ readonly folder: string; readonly reads: ReadonlyArray<string> }> = [
   { folder: 'kit', reads: ['kit'] },
+  { folder: 'models', reads: ['kit', 'models'] },
 ];
 
 /** What an import names when it isn't a plain string: a module worked out as the code runs. */
@@ -90,23 +93,51 @@ const crossingsIn = (
       .map((specifier) => `${path}: ${specifier}`),
   );
 
-/** Every TypeScript file in a folder and its subfolders, by its path from the workshop's folder, with its code. */
-const filesIn = (folder: string): ReadonlyArray<readonly [string, string]> =>
-  readdirSync(join(workshop, folder), { withFileTypes: true }).flatMap((entry) => {
+/** Every TypeScript file in a folder and its subfolders, by its path from `root`, the workshop's folder unless told, with its code. */
+const filesIn = (folder: string, root = workshop): ReadonlyArray<readonly [string, string]> =>
+  readdirSync(join(root, folder), { withFileTypes: true }).flatMap((entry) => {
     const path = `${folder}/${entry.name}`;
-    if (entry.isDirectory()) return filesIn(path);
+    if (entry.isDirectory()) return filesIn(path, root);
 
     return entry.name.endsWith('.ts')
-      ? [[path, readFileSync(join(workshop, path), 'utf8')] as const]
+      ? [[path, readFileSync(join(root, path), 'utf8')] as const]
       : [];
   });
 
 describe("the workshop's layers", () => {
   it.each(layers)('keeps $folder/ to three.js and what it may read', ({ folder, reads }) => {
-    const files = filesIn(folder);
+    expect(crossingsIn(reads, filesIn(folder))).toEqual([]);
+  });
 
-    expect(files.map(([path]) => path)).toContain(`${folder}/boundary.test.ts`);
-    expect(crossingsIn(reads, files)).toEqual([]);
+  it('reads every file of a layer, this test among the kit', () => {
+    expect(filesIn('kit').map(([path]) => path)).toContain('kit/boundary.test.ts');
+    expect(filesIn('models').map(([path]) => path)).toContain('models/robot-model.ts');
+  });
+
+  it("reads the TypeScript in a layer's subfolders, however deep, and nothing else", () => {
+    const root = mkdtempSync(join(tmpdir(), 'layers-'));
+
+    try {
+      mkdirSync(join(root, 'kit/deep/deeper'), { recursive: true });
+      writeFileSync(join(root, 'kit/top.ts'), "import '../layout';");
+      writeFileSync(join(root, 'kit/deep/mid.ts'), '');
+      writeFileSync(join(root, 'kit/deep/deeper/low.ts'), "import '../../../world';");
+      writeFileSync(join(root, 'kit/deep/notes.md'), "import '../layout';");
+
+      const files = filesIn('kit', root);
+
+      expect(files.map(([path]) => path).toSorted()).toEqual([
+        'kit/deep/deeper/low.ts',
+        'kit/deep/mid.ts',
+        'kit/top.ts',
+      ]);
+      expect(crossingsIn(['kit'], files).toSorted()).toEqual([
+        'kit/deep/deeper/low.ts: ../../../world',
+        'kit/top.ts: ../layout',
+      ]);
+    } finally {
+      rmSync(root, { recursive: true, force: true });
+    }
   });
 
   it('names each file and import that crosses, however it loads', () => {

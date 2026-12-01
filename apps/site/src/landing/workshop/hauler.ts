@@ -1,40 +1,15 @@
+import type { HaulPhase } from './models/hauler-model';
 import { type Block, inside, type Spot } from './kit/physics';
 import { floor, groundAt, hauler as size, heavy as box, roam, robotRadius } from './layout';
 import { clearBetween, gridOf, pathBetween, takenAt } from './kit/paths';
-import {
-  blocksOf,
-  haulerBlock,
-  type HaulPhase,
-  heavyBlock,
-  heavyEvery,
-  replan,
-  type World,
-} from './world';
+import { across, held, lifting } from './models/hauler-model';
+import { blocksOf, haulerBlock, heavyBlock, heavyEvery, replan, type World } from './world';
 
 /** How the hauler drives: its top speed, in units a second, how fast it turns, in radians a second, and how near a point on its way counts as reached. */
 const driving = { speed: 1.45, turn: 2.6, near: 0.12 } as const;
 
 /** How far the hauler keeps from blocks as it plans its way: about half its length, since it turns on the spot. */
 const clearance = 0.56;
-
-/**
- * How the hauler lifts a box, in seconds, and when each part of it runs, as shares of the whole:
- * its boom reaches out over the box, its beam comes on, the box rises off the floor, and the boom
- * draws it in to ride over the hauler's front.
- */
-export const lifting = {
-  seconds: 2.6,
-  out: [0, 0.3],
-  beam: [0.15, 0.4],
-  raise: [0.35, 0.65],
-  draw: [0.62, 1],
-} as const;
-
-/**
- * Where the box rides in the beam: how far ahead of the hauler's middle, out over its nose and
- * clear of its driver, how high its bottom floats, and how far it bobs.
- */
-export const held = { ahead: 0.54, high: 0.74, bob: 0.025 } as const;
 
 /** How far from the box's middle the hauler stops to lift it, its front clear of it. */
 const standOff = size.halfLength + box.half + 0.3;
@@ -50,10 +25,6 @@ const apart = (a: Spot, b: Spot) => Math.hypot(a.x - b.x, a.z - b.z);
 
 /** Which way a heading faces, as a step along the floor. */
 export const ahead = (heading: number): Spot => ({ x: Math.sin(heading), z: Math.cos(heading) });
-
-/** How far along a share of a whole runs between `from` and `to`, 0 before and 1 after. */
-export const across = (share: number, [from, to]: readonly [number, number]) =>
-  Math.min(1, Math.max(0, (share - from) / (to - from)));
 
 /** A share eased in and out. */
 const eased = (share: number) => share * share * (3 - 2 * share);
