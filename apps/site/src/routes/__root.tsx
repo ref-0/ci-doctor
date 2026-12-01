@@ -6,8 +6,6 @@ import { rootTitle } from '../head';
 import { themeScript } from '../theme';
 import styles from '../styles.css?url';
 
-// CLONE: each app's root is its own TanStack Start shell, as apps/web's and apps/overlord's are:
-// apps import no app, and @ref0/ui, which they share, doesn't depend on TanStack's router.
 export const Route = createRootRoute({
   head: ({ matches }) => ({
     meta: [
@@ -17,7 +15,7 @@ export const Route = createRootRoute({
     ],
     links: [
       { rel: 'stylesheet', href: styles },
-      // The favicon, from the brand kit: the zero in dark ink, in light ink for dark tabs, and an SVG
+      // The favicon, @ref0/brand's: the zero in dark ink, in light ink for dark tabs, and an SVG
       // that follows the browser's scheme where it reads SVG.
       { rel: 'icon', href: '/favicon.ico', sizes: '32x32' },
       {
@@ -34,7 +32,6 @@ export const Route = createRootRoute({
   notFoundComponent: NotFound,
 });
 
-// CLONE: overlord's document, for the reason above Route.
 function Document({ children }: { readonly children: ReactNode }) {
   // Layout as text for an agent working on a screen, `window.__layout`, in development only. An
   // effect runs only in the browser, never while the server renders.

@@ -1,2 +1,59 @@
+# The workspace: the site, `apps/site`. `scorer/` and `scripts/site/` keep their own npm locks,
+# outside it.
+packages:
+  - apps/*
+
+# One version of each dependency for the whole workspace, which a package names as `catalog:`.
+catalog:
+  # It pins its own wrangler and miniflare. wrangler and workers-types below move with them.
+  '@cloudflare/vite-plugin': 1.70.2
+  '@cloudflare/workers-types': 5.20261123.1
+  '@fontsource/host-grotesk': 5.3.0
+  '@fontsource/ibm-plex-mono': 5.3.0
+  # The brand's favicons, which the site serves at its root.
+  '@ref0/brand': 0.1.0
+  # The site's components, tokens and styles.
+  '@ref0/ui': 0.1.0
+  '@ref0/workspace': 0.9.0
+  '@tailwindcss/vite': 4.3.5
+  '@tanstack/react-router': 1.170.46
+  '@tanstack/react-start': 1.169.7
+  '@types/react': 19.3.3
+  '@types/react-dom': 19.3.0
+  '@types/three': 0.187.0
+  '@vitejs/plugin-react': 6.3.0
+  happy-dom: 21.0.4
+  react: 19.3.1
+  react-dom: 19.3.1
+  tailwindcss: 4.3.5
+  # The home page's workshop, in 3D. MIT.
+  three: 0.187.0
+  typescript: 7.0.2
+  vite: npm:@voidzero-dev/vite-plus-core@8.3.8001
+  vite-plus: 1.8.0
+  # The Vitest that Vite+ 1.8.0 bundles: `vp toolchain vitest`. Moves with `vite-plus`.
+  vitest: 5.1.1
+  wrangler: 4.168.0
+
+# Every package's Vite and Vitest are Vite+'s, so the tree has one of each.
+overrides:
+  vite@*: 'catalog:'
+  vitest@*: 'catalog:'
+
+allowBuilds:
+  esbuild: true
+  workerd: true
+
+# pnpm links an installed package's own agent skills into the agents' skill folders once approved.
+# None is: this repo's skills are its own, in `skills/`.
+permissions:
+  '@tanstack/react-router':
+    skills: false
+  '@tanstack/react-start':
+    skills: false
+
+# @ref0/ui 0.1.0 and @ref0/brand 0.1.0, published 2026-12-01T01:40Z and 01:35Z, are younger than
+# pnpm's minimum release age; drop this once they're a day old.
 minimumReleaseAgeExclude:
-  - '@ref0/workspace@0.8.0'
+  - '@ref0/brand@0.1.0'
+  - '@ref0/ui@0.1.0'

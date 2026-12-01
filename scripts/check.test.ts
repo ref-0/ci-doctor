@@ -20,6 +20,7 @@ import {
   GUIDE_URL,
   HUB,
   OLD_NAMES,
+  oldNames,
   site,
   skillsOnly,
   standalone,
@@ -110,6 +111,19 @@ describe('the old-name scan', () => {
     ]) {
       equal(flagged(line), false, line);
     }
+  });
+});
+
+describe('the old-name scan, over the tree', () => {
+  const root = mkdtempSync(join(tmpdir(), 'ci-doctor-old-names-'));
+  after(() => rmSync(root, { recursive: true, force: true }));
+
+  it("leaves the site's folder alone, and still reads every other file", () => {
+    write(root, 'apps/site/src/review.ts', "export const label = 'code-review';\n");
+    write(root, 'apps/sitemap.md', 'Run code-review.\n');
+    deepStrictEqual(oldNames(root, ['apps/site/src/review.ts', 'apps/sitemap.md']), [
+      'apps/sitemap.md:1: "code-review": use review-gate',
+    ]);
   });
 });
 

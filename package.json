@@ -5,11 +5,14 @@
     "prepare": "vp config --no-agent",
     "check": "node scripts/check.ts",
     "check:types": "npm --prefix scorer run check",
-    "test:scorer": "npm --prefix scorer test"
+    "check:site": "vp check apps/site && pnpm --filter @ref0/ci-doctor-site check:types && pnpm --filter @ref0/ci-doctor-site types:env --check",
+    "test:scorer": "npm --prefix scorer test",
+    "test:site": "vp test run",
+    "build:site": "pnpm --filter @ref0/ci-doctor-site build"
   },
   "devDependencies": {
-    "@ref0/workspace": "0.8.0",
-    "vite-plus": "1.7.0"
+    "@ref0/workspace": "catalog:",
+    "vite-plus": "catalog:"
   },
   "engines": {
     "node": ">=24"
@@ -33,10 +36,16 @@
       ],
       "packages": {
         "paths": [
-          "scorer/"
+          "scorer/",
+          "apps/site/",
+          "pnpm-lock.yaml",
+          "pnpm-workspace.yaml"
         ],
         "run": [
-          "test:scorer"
+          "test:scorer",
+          "check:site",
+          "test:site",
+          "build:site"
         ]
       }
     }

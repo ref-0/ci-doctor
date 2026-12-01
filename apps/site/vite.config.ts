@@ -2,27 +2,12 @@ import { cloudflare } from '@cloudflare/vite-plugin';
 import tailwindcss from '@tailwindcss/vite';
 import { tanstackStart } from '@tanstack/react-start/plugin/vite';
 import react from '@vitejs/plugin-react';
-import { relative } from 'node:path';
+import { dirname, join, relative } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import {
-  defaultClientConditions,
-  defaultServerConditions,
-  defineConfig,
-  type Plugin,
-  type PluginOption,
-  type Rolldown,
-} from 'vite-plus';
+import { defineConfig, type Plugin, type PluginOption, type Rolldown } from 'vite-plus';
 
-// The workspace's task tooling, which keys this package's cached build by its sources
-// (`lint/task-sources.ts`), loaded as the config runs: imported, it would join the package's
-// program, and its pack would write declarations for it into `lint/`.
-const tooling: unknown = await import(new URL('../../lint/task-sources.ts', import.meta.url).href);
-
-// SAFETY: the module imported is lint/task-sources.ts, which exports `builtFrom` with this type.
-const { builtFrom } = tooling as { builtFrom: (config: string, command: string) => string };
-
-// TanStack Start's load-env plugin loads every environment variable, as in apps/web, and Vite+
-// fingerprints each one a build loads, so a run ID that differs between runs missed the cache.
+// TanStack Start's load-env plugin loads every environment variable, and Vite+ fingerprints each
+// one a build loads, so a run ID that differs between runs misses the cache.
 const withoutLoadEnv = (plugins: ReadonlyArray<PluginOption>): Array<PluginOption> =>
   plugins.map((plugin) =>
     Array.isArray(plugin)
@@ -40,6 +25,12 @@ const [app, workshop, homeRoute] = [
   here('src/landing/workshop/'),
   here('src/routes/index.tsx'),
 ];
+
+/** @ref0/brand's favicon folder, as installed. */
+const favicons = join(
+  dirname(fileURLToPath(import.meta.resolve('@ref0/brand/package.json'))),
+  'favicon',
+);
 
 /** Whether a module is 3D code: the workshop's, or three.js. */
 const threeD = (id: string) => {
@@ -103,42 +94,9 @@ export default defineConfig({
     tailwindcss(),
     scenesStayLazy(),
   ],
-  // Read workspace packages from source, as TypeScript does, in the browser and in the Worker.
-  resolve: { conditions: ['@ref0/source', ...defaultClientConditions] },
-  environments: {
-    ssr: {
-      resolve: { conditions: ['@ref0/source', 'workerd', 'worker', ...defaultServerConditions] },
-    },
-  },
-  // @ref0/ui's tokens set each role once with light-dark(), as apps/web says, so the CSS targets
-  // browsers that have it. The favicons are the brand kit's, served at the root.
-  publicDir: '../../brand/kit/favicon',
+  // @ref0/ui's tokens set each role once with light-dark(), so the CSS targets browsers that have
+  // it. The favicons are @ref0/brand's, served at the root.
+  publicDir: favicons,
   build: { cssTarget: ['chrome123', 'edge123', 'firefox120', 'safari17.5'] },
   server: { port: 5194, strictPort: true },
-  run: {
-    tasks: {
-      'build:cached': {
-        command: builtFrom(import.meta.url, 'node node_modules/vite-plus/bin/vp build'),
-        cache: {
-          input: [
-            'src/**',
-            '!src/**/*.test.*',
-            'package.json',
-            'tsconfig.json',
-            'vite.config.ts',
-            'wrangler.jsonc',
-            { pattern: 'brand/kit/favicon/**', base: 'workspace' },
-            { pattern: 'packages/ui/src/**', base: 'workspace' },
-            { pattern: '!packages/ui/src/**/*.test.*', base: 'workspace' },
-            { pattern: 'packages/ui/package.json', base: 'workspace' },
-            { pattern: 'packages/ui/tsconfig.json', base: 'workspace' },
-            { pattern: 'pnpm-lock.yaml', base: 'workspace' },
-            { pattern: 'pnpm-workspace.yaml', base: 'workspace' },
-            { pattern: 'tsconfig.base.json', base: 'workspace' },
-          ],
-          output: ['dist/**'],
-        },
-      },
-    },
-  },
 });
