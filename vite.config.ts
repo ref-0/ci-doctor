@@ -16,8 +16,35 @@ export default defineConfig({
       '**/*.gen.d.ts',
     ],
   },
-  // The shared rules name each of these plugins' rules, so each repo registers them.
-  lint: merge(base.lint, { jsPlugins: [antiSlop, antiSlopEffect, t3code, generic] }),
+  // The shared rules name each of these plugins' rules, so each repo registers them. The site
+  // imports only these of @ref0/ui's entries: its pages, not the kit's blocks, charts or cast.
+  lint: merge(base.lint, {
+    jsPlugins: [antiSlop, antiSlopEffect, t3code, generic],
+    overrides: [
+      {
+        files: ['apps/site/**'],
+        rules: {
+          'no-restricted-imports': [
+            'error',
+            {
+              patterns: [
+                {
+                  group: [
+                    '@ref0/ui/*',
+                    ...['brand', 'code', 'hooks', 'icons', 'inspect', 'lib'].map(
+                      (entry) => `!@ref0/ui/${entry}`,
+                    ),
+                  ],
+                  message:
+                    "The site imports @ref0/ui's ., brand, code, hooks, icons, inspect and lib entries alone.",
+                },
+              ],
+            },
+          ],
+        },
+      },
+    ],
+  }),
   // `vp fmt` alone, not `base.staged`'s `vp check --fix`: the repo's lint errors that `--fix` can't
   // fix would refuse commits.
   staged: { '*': 'vp fmt' },
