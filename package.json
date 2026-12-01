@@ -19,6 +19,7 @@
     "commitScopes": [
       "skills",
       "scorer",
+      "site",
       "guide",
       "evals",
       "plugin",
