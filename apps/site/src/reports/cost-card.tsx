@@ -221,6 +221,94 @@ function Runners({
 }
 
 /**
+ * What the bill holds beside the work: rounding, the runs that were cancelled or failed, and an OS
+ * matrix's other legs, a line each. Nothing for a report that holds none of them.
+ */
+function Beside({ cost }: { readonly cost: Cost }) {
+  if (cost.beside.length === 0) return null;
+
+  return (
+    <Part
+      title="Beside the work"
+      about={
+        <>
+          <p>
+            What the bill holds that no check needed, estimated from the sampled runs. Rounding is
+            what a provider that bills whole minutes adds to each job. A cancelled run counts as
+            half a run, and a failed one as a whole one.
+          </p>
+          <p>
+            A failed run can be the check doing its work: it&rsquo;s here to be seen, not as a
+            fault.
+          </p>
+        </>
+      }
+    >
+      <ul className="flex flex-col gap-1 text-body-s">
+        {cost.beside.map((line) => (
+          <li key={line}>{line}.</li>
+        ))}
+      </ul>
+    </Part>
+  );
+}
+
+/**
+ * The sampled PR jobs' slowest steps, by their median: where a job's minutes go. A matrix's legs
+ * and a group's shards are one row.
+ */
+function Steps({ cost }: { readonly cost: Cost }) {
+  if (cost.steps.length === 0) return null;
+
+  return (
+    <Part
+      title="Slowest steps"
+      about={
+        <p>
+          Each step&rsquo;s time across the sampled PR runs, slowest median first, from 30 seconds.
+          A matrix&rsquo;s legs and a group&rsquo;s shards are one row: <code>*</code> stands for
+          the operating system and <code>#</code> for a number.
+        </p>
+      }
+    >
+      <Table>
+        <TableHeader>
+          <TableRow>
+            <TableHead>Step</TableHead>
+            <TableHead className="text-right max-sm:hidden">Runs</TableHead>
+            <TableHead className="text-right">p50</TableHead>
+            <TableHead className="text-right">p90</TableHead>
+          </TableRow>
+        </TableHeader>
+        <TableBody>
+          {cost.steps.map((each) => (
+            <TableRow key={`${each.workflow} ${each.job} ${each.step}`}>
+              <TableCell className="whitespace-normal">
+                <div className="flex min-w-0 flex-col gap-0.5">
+                  <span className="font-medium break-words">{each.step}</span>
+                  <span className="font-mono text-mono-s break-all text-muted-foreground">
+                    {each.workflow} / {each.job}
+                  </span>
+                </div>
+              </TableCell>
+              <TableCell className="text-right font-mono text-mono-s tabular-nums max-sm:hidden">
+                {each.runs}
+              </TableCell>
+              <TableCell className="text-right font-mono text-mono-s tabular-nums">
+                {secondsWords(each.p50Sec)}
+              </TableCell>
+              <TableCell className="text-right font-mono text-mono-s tabular-nums">
+                {secondsWords(each.p90Sec)}
+              </TableCell>
+            </TableRow>
+          ))}
+        </TableBody>
+      </Table>
+    </Part>
+  );
+}
+
+/**
  * The cost by date, a point a stored report with one. It starts at the first report that carried a
  * cost, and says so; with one point there's no line to draw yet.
  */
@@ -301,7 +389,7 @@ function Compared({
 /**
  * Cost: what a merged PR's CI costs at list prices and the day they were read; the runners it ran
  * on, with their jobs, shares, queue and setup, and each provider's queue across the scored repos;
- * the cost by date; and the cost beside similar repos'. An estimate, and no part of the score: what
+ * what the bill holds beside the work; the slowest steps; the cost by date; and the cost beside similar repos'. An estimate, and no part of the score: what
  * it counts and its prices' pages are behind its information button. A report from a scorer before
  * it wrote a cost draws nothing.
  */
@@ -329,6 +417,8 @@ export function CostCard({
         stands={cost.usd === null ? undefined : costStanding(cost.usd, read.peers, report.size)}
       />
       <Runners cost={cost} providers={read.providers} />
+      <Beside cost={cost} />
+      <Steps cost={cost} />
       {cost.usd !== null && <OverTime history={read.history} />}
       {cost.usd !== null && <Compared report={report} usd={cost.usd} peers={peers} />}
     </ReportCard>

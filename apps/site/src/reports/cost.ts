@@ -1,5 +1,5 @@
 import type { Scale } from '../history/history';
-import type { Peer, RunnerUse, StoredReport } from './report';
+import type { Peer, RunnerUse, SlowStep, StoredReport } from './report';
 import { dateWords } from './report-words';
 
 /** Fewer repos of a size with a cost than this, and a standing among them says too little to show. */
@@ -75,9 +75,41 @@ export interface Cost {
   readonly runners: ReadonlyArray<RunnerUse>;
   /** The share of the cost on GitHub's standard runners, where the repo is public and pays nothing for them. */
   readonly freeShare: number;
+  /** What the bill holds beside the work, a line each. */
+  readonly beside: ReadonlyArray<string>;
+  /** The sampled PR jobs' slowest steps, slowest first. */
+  readonly steps: ReadonlyArray<SlowStep>;
 }
 
 const DATE = /^\d{4}-\d{2}-\d{2}$/;
+
+/** A share under this is nothing to say. */
+const SLIVER = 0.005;
+
+/**
+ * What the bill holds beside the work, a line each: jobs rounded up to a whole minute, runs that
+ * were cancelled or failed, and an OS matrix's macOS and Windows legs. A share the report doesn't
+ * hold, or one under half a percent, has no line.
+ */
+export const besideTheWork = (efficiency: StoredReport['efficiency']): ReadonlyArray<string> => {
+  const line = (share: number | null | undefined, words: string) =>
+    share === null || share === undefined || share < SLIVER
+      ? []
+      : [`${shareWords(share)} ${words}`];
+  const legs = efficiency.osMatrix?.jobs?.[0];
+
+  return [
+    ...line(efficiency.roundingShare, 'of the cost is jobs rounded up to a whole minute'),
+    ...line(efficiency.cancelledShare, 'of job minutes ran in runs that were cancelled'),
+    ...line(efficiency.failedShare, 'of job minutes ran in runs that failed'),
+    ...(legs === undefined
+      ? []
+      : line(
+          efficiency.osMatrix?.minutesShare,
+          `of job minutes ran on the macOS and Windows legs of ${legs}`,
+        )),
+  ];
+};
 
 /**
  * A report's cost and the runners it ran on, or undefined for a report from a scorer before it
@@ -100,6 +132,8 @@ export const costOf = ({ efficiency }: StoredReport): Cost | undefined => {
     })),
     runners,
     freeShare: efficiency.standardRunnersFree === true ? Math.min(1, standard) : 0,
+    beside: besideTheWork(efficiency),
+    steps: efficiency.slowestSteps ?? [],
   };
 };
 
@@ -256,6 +290,12 @@ export const costLines = (report: StoredReport): ReadonlyArray<string> => {
       ]
         .flatMap((part) => (part === undefined ? [] : [part]))
         .join(', '),
+    ),
+    ...(cost.beside.length === 0 ? [] : ['', `Beside the work: ${cost.beside.join('; ')}.`]),
+    ...(cost.steps.length === 0 ? [] : ['', 'Slowest steps, by their median:', '']),
+    ...cost.steps.map(
+      (each) =>
+        `- ${each.step}, in ${each.job}: ${secondsWords(each.p50Sec)}, p90 ${secondsWords(each.p90Sec)}`,
     ),
   ];
 };

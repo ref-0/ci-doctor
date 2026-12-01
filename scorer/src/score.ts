@@ -5,10 +5,12 @@
 // read in memory and never kept, and nothing is written here: the CLI decides what, if anything, is saved.
 import { CliError } from './errors.ts';
 import { evidenceOf, outsideConfigs, outsideOn } from './evidence.ts';
+import type { Fix, Move } from './fix.ts';
 import { ApiCache, Gh } from './gh.ts';
 import { graphsFixes, graphsOf } from './graphs.ts';
 import { graphFixes, jobGraphOf, SETUP_STEP, type ApiJob } from './job-graph.ts';
 import { costOf, priceOf, PRICES, runnerOf, vcpusOf } from './runners.ts';
+import { LINK, UNSAFE } from './safe-text.ts';
 import { githubSource, localSource, remembered, type Source, type Tree } from './source.ts';
 import { historyOf, practices, workflowFiles, type Practices } from './practices.ts';
 import { ecosystemOf, stackOf } from './stack.ts';
@@ -79,10 +81,10 @@ export const WAIT_P90: [number, number][] = [
   [180, 0],
 ];
 
-// S+ for 97 and up, then letters at 90, 75, 60 and 50 with a + on each band's top: A+ 94–96, A 90–93; B+ 85–89, B 75–84;
+// S+ for 95 and up, then letters at 90, 75, 60 and 50 with a + on each band's top: A+ 94, A 90–93; B+ 85–89, B 75–84;
 // C+ 70–74, C 60–69; D+ 57–59, D 50–56. F, under 50, has no sign.
 const GRADES: [number, string][] = [
-  [97, 'S+'],
+  [95, 'S+'],
   [94, 'A+'],
   [90, 'A'],
   [85, 'B+'],
@@ -798,6 +800,54 @@ const runnersUsed = (used: Map<string, RunnerUse>) => {
 /** The most providers a report lists. */
 const MAX_RUNNERS = 8;
 
+/** The most steps a report lists as its slowest. */
+export const MAX_SLOW_STEPS = 8;
+/** A step under this many seconds at its median isn't listed: it's nothing to shorten. */
+export const SLOW_STEP_SEC = 30;
+const STEP_NAME_CHARS = 80;
+// A step with no name of its own is named for its command, which can hold a link or a control character: a report
+// holds neither, so such a step isn't listed.
+const unsafeStep = (name: string) => LINK.test(name) || UNSAFE.test(name);
+
+/** The operating system a job's runner has, from its labels: Linux where they name no other. */
+const osOf = (labels: string[]) => {
+  const names = labels.join(' ').toLowerCase();
+  return /macos|\bmac\b|darwin/.test(names) ? 'macos' : /windows/.test(names) ? 'windows' : 'linux';
+};
+const OS_WORD = /\b(ubuntu|macos|windows|linux|darwin|osx)(-[\w.]+)?\b/gi;
+/**
+ * A job's name with its operating system left open, so a matrix's legs on two systems share one: GitHub names a
+ * leg `name (a, b)`, and a job that names itself often puts the runner's label in, as `test: node-26, macos-latest`.
+ * The leg in brackets goes whole; a system named elsewhere reads `*`.
+ */
+const osLegName = (name: string) => name.replace(/\s*\([^()]*\)\s*$/, '').replace(OS_WORD, '*');
+/** That name with its numbers left open too, so a matrix's every leg and a group's every shard share one. */
+const anyLegName = (name: string) => osLegName(name).replace(/\d+(\.\d+)*/g, '#');
+
+/**
+ * The macOS and Windows jobs of one run whose name, its operating system left open, another job of the run shares
+ * on another system: the legs of an OS matrix past the Linux one.
+ */
+const otherOsLegs = (jobs: Job[]) =>
+  [...groupBy(jobs, (j) => osLegName(j.name)).values()]
+    .filter((legs) => new Set(legs.map((j) => osOf(j.labels))).size > 1)
+    .flatMap((legs) => legs.filter((j) => osOf(j.labels) !== 'linux'));
+
+/** The sampled jobs' steps, slowest median first: each with the runs it was timed in and its p50 and p90 seconds. */
+const slowestSteps = (
+  timed: Map<string, { workflow: string; job: string; step: string; sec: number[] }>,
+) =>
+  [...timed.values()]
+    .map(({ sec, ...step }) => ({
+      ...step,
+      runs: sec.length,
+      p50Sec: Math.round(pct(sec, 0.5)),
+      p90Sec: Math.round(pct(sec, 0.9)),
+    }))
+    .filter((step) => step.p50Sec >= SLOW_STEP_SEC)
+    .sort((a, b) => b.p50Sec - a.p50Sec || a.step.localeCompare(b.step))
+    .slice(0, MAX_SLOW_STEPS);
+
 /**
  * PR CI job minutes in the window, across every workflow file: 3 sampled runs each, scaled by run count.
  * A workflow whose sampled runs ran no job has no minutes to stand for it, and with none measured the
@@ -811,6 +861,7 @@ const ciMinutes = (gh: Gh, repo: string, prRuns: Run[], isPrivate: boolean) => {
   const billedPerRun: number[] = [];
   const vcpuPerRun: number[] = [];
   const usdPerRun: number[] = [];
+  const roundingPerRun: number[] = [];
   let minutes = 0;
   let billed = 0;
   let vcpu = 0;
@@ -819,6 +870,12 @@ const ciMinutes = (gh: Gh, repo: string, prRuns: Run[], isPrivate: boolean) => {
   let sizedMinutes = 0;
   let pricedMinutes = 0;
   let sampledRuns = 0;
+  let rounding = 0;
+  let cancelledMinutes = 0;
+  let failedMinutes = 0;
+  let otherOsMinutes = 0;
+  const otherOsJobs = new Map<string, number>();
+  const steps = new Map<string, { workflow: string; job: string; step: string; sec: number[] }>();
   const sum = (js: Job[]) =>
     js.reduce((acc, j) => acc + minutes_(j.started_at!, j.completed_at!), 0);
   const totals = new Map<string, number>();
@@ -854,6 +911,13 @@ const ciMinutes = (gh: Gh, repo: string, prRuns: Run[], isPrivate: boolean) => {
       return price ? costOf(dur(j), price) : 0;
     };
     const um = median(jobs.map((js) => js.reduce((acc, j) => acc + cost(j), 0)));
+    // What rounding each job up to a whole minute adds, where the runner's provider bills that way.
+    const rounded = (j: Job) => {
+      const price = priceOf(j.labels);
+      return price?.wholeMinutes ? costOf(dur(j), price) - dur(j) * price.usdPerMinute : 0;
+    };
+    const rm = median(jobs.map((js) => js.reduce((acc, j) => acc + rounded(j), 0)));
+    const om = median(jobs.map((js) => sum(otherOsLegs(js))));
     const priced = share(
       sum(jobs.flat().filter((j) => priceOf(j.labels) !== null)),
       sum(jobs.flat()),
@@ -877,6 +941,29 @@ const ciMinutes = (gh: Gh, repo: string, prRuns: Run[], isPrivate: boolean) => {
     vcpu += vm * weight;
     usd += um * weight;
     usdPerRun.push(um);
+    rounding += rm * weight;
+    roundingPerRun.push(rm);
+    // A cancelled run counts as half a run, as above, and a failed one as the whole of it.
+    cancelledMinutes += (m * rs.filter((r) => r.conclusion === 'cancelled').length) / 2;
+    failedMinutes += m * rs.filter((r) => failed(r.conclusion)).length;
+    otherOsMinutes += om * weight;
+    for (const j of jobs.flatMap(otherOsLegs))
+      otherOsJobs.set(osLegName(j.name), (otherOsJobs.get(osLegName(j.name)) ?? 0) + dur(j));
+    for (const j of jobs.flat())
+      for (const s of j.steps ?? []) {
+        if (!s.started_at || !s.completed_at || unsafeStep(s.name)) continue;
+        // A matrix's legs and a group's shards run the same step: one row for them all.
+        const job = anyLegName(j.name);
+        const key = JSON.stringify([workflowOf(rs[0]!), job, s.name]);
+        const step = steps.get(key) ?? {
+          workflow: rs[0]!.name,
+          job,
+          step: s.name.slice(0, STEP_NAME_CHARS),
+          sec: [],
+        };
+        step.sec.push(seconds(s.started_at, s.completed_at));
+        steps.set(key, step);
+      }
     // Each sampled job stands for its share of the workflow's runs, so the runners' shares are counted as the minutes are.
     for (const j of jobs.flat())
       useRunner(used, j, dur(j) * (weight / jobs.length), cost(j) * (weight / jobs.length));
@@ -890,6 +977,7 @@ const ciMinutes = (gh: Gh, repo: string, prRuns: Run[], isPrivate: boolean) => {
   billed += rest * (median(billedPerRun) || 0);
   vcpu += rest * (median(vcpuPerRun) || 0);
   usd += rest * (median(usdPerRun) || 0);
+  rounding += rest * (median(roundingPerRun) || 0);
   // The workflows that do the real work: the fewest that make up 80% of PR job-minutes.
   const heavy = new Set<string>();
   let covered = 0;
@@ -909,6 +997,18 @@ const ciMinutes = (gh: Gh, repo: string, prRuns: Run[], isPrivate: boolean) => {
     pricedShare: share(pricedMinutes, sampledMinutes),
     /** The share of the sampled workflows' job minutes, each counted by its runs, whose runner's size is known; the rest count as standard runners. */
     sizedShare: share(sizedMinutes, sampledMinutes),
+    /** The share of the cost that is each job rounded up to a whole minute, on the runners billed that way. */
+    roundingShare: share(rounding, usd),
+    /** The share of the sampled workflows' job minutes on runs that were cancelled, each counted as half a run. */
+    cancelledShare: share(cancelledMinutes, sampledMinutes),
+    /** The share of the sampled workflows' job minutes on runs that failed, each counted at its workflow's median. */
+    failedShare: share(failedMinutes, sampledMinutes),
+    /** The macOS and Windows legs of jobs that also ran on another operating system: their share of job minutes, and the jobs, most minutes first. */
+    osMatrix: {
+      minutesShare: share(otherOsMinutes, sampledMinutes),
+      jobs: [...otherOsJobs].sort((a, b) => b[1] - a[1]).map(([name]) => name),
+    },
+    slowestSteps: slowestSteps(steps),
     runners: runnersUsed(used),
     workflows: byWorkflow.length,
     heavy,
@@ -1100,24 +1200,37 @@ const stackNote = (language: string | undefined) =>
 /** Setup under this share of job time is no fix, however many minutes it is. */
 export const SETUP_SLIVER = 0.05;
 
+/** An OS matrix's macOS and Windows legs under this share of job minutes are no fix. */
+export const OS_MATRIX_SHARE = 0.25;
+
 // A fix for a missing practice shows only when the practice is known to be absent (false), never when unknown (null).
 export const fixesOf = (o: any, pr: Practices) => {
-  const fixes: { text: string; page: string; weight: number }[] = [];
+  const fixes: Fix[] = [];
   const slow = o.wait.p50 > 5;
-  const add = (when: unknown, weight: number, text: string | (() => string), page: string) =>
-    when && fixes.push({ text: typeof text === 'string' ? text : text(), page, weight });
+  const add = (
+    when: unknown,
+    weight: number,
+    text: string | (() => string),
+    page: string,
+    [wait, bill]: [Move, Move],
+  ) =>
+    when &&
+    fixes.push({ text: typeof text === 'string' ? text : text(), page, weight, wait, bill });
+  const legs = o.efficiency?.osMatrix;
 
   add(
     slow && pr.affected === false && pr.pathFilters === false,
     9,
     'Run only what a change can reach: no path filters or affected-only selection on PR workflows',
     '04-run-only-what-a-change-can-reach.md',
+    ['down', 'down'],
   );
   add(
     slow && pr.remoteCache === false && typeof pr.taskRunner === 'string',
     8,
     () => `Share a remote cache for ${pr.taskRunner}: it has none in CI`,
     '06-reuse-work-by-its-real-inputs.md',
+    ['down', 'down'],
   );
   // Over a minute a job, unless that's a sliver of a long job: a 4-hour job's minute of setup isn't its problem.
   add(
@@ -1126,6 +1239,7 @@ export const fixesOf = (o: any, pr: Practices) => {
     () =>
       `Each job spends ${o.jobs.setupMinPerJob.toFixed(1)} minutes on setup: cache dependencies and build once`,
     '06-reuse-work-by-its-real-inputs.md',
+    ['down', 'down'],
   );
   add(
     o.jobs?.shard && o.jobs.shard.maxOverMedian > 1.25,
@@ -1133,6 +1247,7 @@ export const fixesOf = (o: any, pr: Practices) => {
     () =>
       `"${o.jobs.shard.name}": the slowest shard takes ${o.jobs.shard.maxOverMedian.toFixed(2)}× the median, ${Math.round(o.jobs.shard.idleTail * 100)}% idle; balance shards by measured time`,
     '07-shards-runners-and-billing.md',
+    ['down', 'same'],
   );
   add(
     slow && !o.jobs?.shard && pr.shardsConfigured === false && o.jobs?.longest.minutes > 8,
@@ -1140,6 +1255,7 @@ export const fixesOf = (o: any, pr: Practices) => {
     () =>
       `"${o.jobs?.longest.name}" runs ${Math.round(o.jobs?.longest.minutes)} min in one job: shard it`,
     '07-shards-runners-and-billing.md',
+    ['down', 'up'],
   );
   add(
     o.tests?.over10s > 0,
@@ -1147,6 +1263,7 @@ export const fixesOf = (o: any, pr: Practices) => {
     () =>
       `${o.tests?.over10s} test file${o.tests?.over10s === 1 ? ' takes' : 's take'} over 10 s; the slowest, ${o.tests?.top[0]?.file}, takes ${Math.round(o.tests?.top[0]?.sec)} s`,
     '10-slow-tests-the-method.md',
+    ['down', 'down'],
   );
   add(
     o.wait.passedOnRerunRate > 0.03,
@@ -1154,12 +1271,14 @@ export const fixesOf = (o: any, pr: Practices) => {
     () =>
       `${Math.round(o.wait.passedOnRerunRate * 100)}% of PR heads went green only on a rerun: track and fix flakes`,
     '11-flakes.md',
+    ['down', 'down'],
   );
   add(
     o.wait.p90 > 2 * o.wait.p50 && o.wait.p90 > 10,
     5,
     () => `p90 is ${(o.wait.p90 / o.wait.p50).toFixed(1)}× p50: find what makes the slow runs slow`,
     '12-budgets-health-and-spend.md',
+    ['down', 'same'],
   );
   add(
     o.jobs?.queueP90Sec > 60,
@@ -1167,6 +1286,7 @@ export const fixesOf = (o: any, pr: Practices) => {
     () =>
       `Jobs wait ${Math.round(o.jobs.queueP90Sec)} s for a runner at p90${/^GitHub/.test(o.jobs.providers[0]?.[0] ?? '') ? ': GitHub-hosted runners are often slow to start, so price a faster provider' : ''}`,
     '02-runners-blacksmith-and-the-cost-of-getting-fast.md#when-jobs-wait-to-start',
+    ['down', 'same'],
   );
   add(
     o.jobs?.subMinuteJobs / o.jobs?.jobs > 0.4 &&
@@ -1176,33 +1296,66 @@ export const fixesOf = (o: any, pr: Practices) => {
     () =>
       `${o.jobs?.subMinuteJobs} of ${o.jobs?.jobs} jobs finish in under a minute but bill a whole one: merge them`,
     '07-shards-runners-and-billing.md',
+    ['same', 'down'],
   );
   add(
     pr.cancelInProgress === false,
     4,
     'Cancel superseded PR runs: no concurrency with cancel-in-progress',
     '04-run-only-what-a-change-can-reach.md',
+    ['same', 'down'],
   );
   add(
     slow && pr.scheduled === false,
     3,
     'Move broad checks to a scheduled sweep',
     '05-tiers-what-runs-where.md',
+    ['down', 'down'],
   );
   fixes.push(...graphFixes(o.jobGraph));
   fixes.push(...graphsFixes(o.graphs));
-  add(pr.timeouts === false, 2, 'Set timeout-minutes on jobs', '03-workflow-anatomy.md');
+  add(
+    slow && pr.dockerLayerCache === false,
+    5,
+    'Docker images build with no layer cache: give the build `cache-from` and `cache-to`',
+    '06-reuse-work-by-its-real-inputs.md',
+    ['down', 'down'],
+  );
+  add(
+    pr.stableCacheKeys === false,
+    4,
+    'A cache is keyed on the commit or the run with no `restore-keys`, so it never hits: key it on the lockfile',
+    '06-reuse-work-by-its-real-inputs.md',
+    ['down', 'down'],
+  );
+  // Only where the legs are paid for: a public repo's standard runners cost it nothing.
+  add(
+    legs?.minutesShare >= OS_MATRIX_SHARE && !o.efficiency.standardRunnersFree,
+    4,
+    () =>
+      `macOS and Windows legs of "${legs.jobs[0]}" take ${Math.round(legs.minutesShare * 100)}% of PR job minutes: run one leg on pull requests and the whole matrix on main or a schedule`,
+    '05-tiers-what-runs-where.md',
+    ['same', 'down'],
+  );
+  add(pr.timeouts === false, 2, 'Set timeout-minutes on jobs', '03-workflow-anatomy.md', [
+    'same',
+    'down',
+  ]);
   add(
     slow && pr.eslint === true && pr.fastLint === false,
     2,
     'Lint with Oxlint or Biome',
     '09-workspace-tooling.md',
+    ['down', 'down'],
   );
-  add(slow && pr.testRunner === 'jest', 2, 'Jest: consider Vitest', '09-workspace-tooling.md');
+  add(slow && pr.testRunner === 'jest', 2, 'Jest: consider Vitest', '09-workspace-tooling.md', [
+    'down',
+    'down',
+  ]);
 
   return fixes
     .sort((a, b) => b.weight - a.weight)
-    .map(({ text, page }) => ({ text, guide: GUIDE + page }));
+    .map(({ text, page, wait, bill }) => ({ text, guide: GUIDE + page, wait, bill }));
 };
 
 // ---------- one repo ----------
@@ -1490,6 +1643,7 @@ export const measure = (gh: Gh, repo: string, days: number) => {
   const graphs = graphsOf({ source, stack, jobGraph });
   graphs.read.calls = gh.calls - callsBefore;
   const mergedInWindow = (mergedPerWeek * Math.max(covered, 0.5)) / 7;
+  const rate = (x: number) => (Number.isFinite(x) ? Math.round(x * 100) / 100 : null);
   const efficiency = {
     prJobMinutesPerDay: r1(ci.jobMinutes / Math.max(covered, 0.5)),
     prBilledMinutesPerDay: r1(ci.billedMinutes / Math.max(covered, 0.5)),
@@ -1502,6 +1656,15 @@ export const measure = (gh: Gh, repo: string, days: number) => {
     usdPerMergedPr: ci.pricedShare > 0 ? r2(ci.usd / mergedInWindow) : null,
     pricedShare: Number.isFinite(ci.pricedShare) ? Math.round(ci.pricedShare * 100) / 100 : null,
     standardRunnersFree: meta.private !== true,
+    // What the bill holds beside the work: rounding, and the runs that were cancelled or failed. Estimates, and no part of the score.
+    roundingShare: ci.usd > 0 ? rate(ci.roundingShare) : null,
+    cancelledShare: rate(ci.cancelledShare),
+    failedShare: rate(ci.failedShare),
+    osMatrix:
+      ci.osMatrix.jobs.length > 0
+        ? { minutesShare: rate(ci.osMatrix.minutesShare), jobs: ci.osMatrix.jobs.slice(0, 3) }
+        : null,
+    slowestSteps: ci.slowestSteps,
     runners: ci.runners,
     // The pages the prices were read from are `PRICES.sources`: a report holds no link but its guides'.
     prices: { date: PRICES.date, providers: PRICES.sources.map(([name]) => name) },
@@ -1512,7 +1675,7 @@ export const measure = (gh: Gh, repo: string, days: number) => {
     workflowsOnPrs: ci.workflows,
   };
 
-  const outcomes = { wait, jobs, tests, jobGraph, graphs };
+  const outcomes = { wait, jobs, tests, jobGraph, graphs, efficiency };
   const language = profile.languages[0]?.[0] as string | undefined;
   const { score, parts, detail, measured, missing, empty } = scoreOf({
     p50: wait.p50,
@@ -1668,6 +1831,7 @@ export const rereadPractices = <R extends { repo: string | null }>(
     tests: r.tests,
     jobGraph: r.jobGraph,
     graphs: r.graphs,
+    efficiency: r.efficiency,
   };
 
   return {

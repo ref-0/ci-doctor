@@ -3,6 +3,7 @@
 // scores, and nothing more: they read no API, and they don't measure the repo again.
 import { MEASURED_LOW } from './evidence.ts';
 import { isRepoName } from './repo.ts';
+import { LINK, UNSAFE } from './safe-text.ts';
 import {
   band,
   flagCounts,
@@ -90,6 +91,11 @@ const FIELDS: [string, string][] = [
   ['efficiency.vcpuMinutesPerMergedPr', 'number|null'],
   ['efficiency.usdPerMergedPr', 'number|null|undefined'],
   ['efficiency.pricedShare', 'number|null|undefined'],
+  ['efficiency.roundingShare', 'number|null|undefined'],
+  ['efficiency.cancelledShare', 'number|null|undefined'],
+  ['efficiency.failedShare', 'number|null|undefined'],
+  ['efficiency.osMatrix', 'object|null|undefined'],
+  ['efficiency.slowestSteps', 'array|undefined'],
   ['efficiency.runners', 'array|undefined'],
   ['efficiency.prices', 'object|undefined'],
   ['jobs', 'object|undefined'],
@@ -128,11 +134,7 @@ const GUIDES: Step[][] = [
   ['fixes', EACH, 'guide'],
   ['notes', EACH, 'guide'],
 ];
-const LINK = /:\/\/|\bwww\./i;
 const GUIDE_PAGE = /^\d{2}-[a-z0-9-]+\.md(#[\w-]+)?$/;
-// Control characters (newline and tab too), bidi overrides and isolates, the report block's closing tag and a code fence:
-// each could change what a page or an agent's prompt shows around the text.
-const UNSAFE = /[\u0000-\u001f\u007f-\u009f\u202a-\u202e\u2066-\u2069]|<\/ci-report|```/i;
 
 // Shares, 0 to 1, and waits, minutes and counts, never negative. A field left out or null isn't checked.
 const RATES = [
@@ -145,6 +147,10 @@ const RATES = [
   'jobs.setupShare',
   'efficiency.sizedShare',
   'efficiency.pricedShare',
+  'efficiency.roundingShare',
+  'efficiency.cancelledShare',
+  'efficiency.failedShare',
+  'efficiency.osMatrix.minutesShare',
 ];
 const NOT_NEGATIVE = [
   'headsPerWeek',
@@ -172,6 +178,7 @@ const NOT_NEGATIVE = [
   'apiCalls',
 ];
 const PARTS = ['speed', 'reliability', 'efficiency'];
+const MOVES = new Set(['down', 'same', 'up']);
 
 const at = (r: any, path: string) =>
   path.split('.').reduce((x, k) => (x === null || typeof x !== 'object' ? undefined : x[k]), r);
@@ -281,6 +288,31 @@ export const smokeCheck = (
     )
   )
     problems.push("profile.languages holds an entry that isn't a language's name and its share.");
+  // Each slow step is its workflow, job and step, the runs it was timed in and its two times, as the site's table reads them.
+  const time = (x: unknown) => typeof x === 'number' && Number.isFinite(x) && x >= 0;
+  if (
+    !(r.efficiency.slowestSteps ?? []).every(
+      (s: any) =>
+        !!s &&
+        typeof s === 'object' &&
+        [s.workflow, s.job, s.step].every((name) => typeof name === 'string') &&
+        Number.isInteger(s.runs) &&
+        s.runs > 0 &&
+        time(s.p50Sec) &&
+        time(s.p90Sec) &&
+        s.p50Sec <= s.p90Sec,
+    )
+  )
+    problems.push(
+      "efficiency.slowestSteps holds an entry that isn't a step's workflow, job, name, runs and times.",
+    );
+  const legs = r.efficiency.osMatrix?.jobs;
+  if (r.efficiency.osMatrix && !(Array.isArray(legs) && legs.every((j) => typeof j === 'string')))
+    problems.push("efficiency.osMatrix.jobs isn't a list of job names.");
+  // A fix says which way it moves the wait and the bill, or says neither, as a report from before 0.5 does.
+  const move = (x: unknown) => x === undefined || MOVES.has(x as string);
+  if (!r.fixes.every((f: any) => !!f && typeof f === 'object' && move(f.wait) && move(f.bill)))
+    problems.push("fixes holds an entry whose wait or bill isn't down, same or up.");
 
   // 2. The repo and date match where it's filed, and the date is today's or yesterday's.
   if (!isRepoName(r.repo)) problems.push(`repo ${shown(r.repo)} isn't owner/name.`);

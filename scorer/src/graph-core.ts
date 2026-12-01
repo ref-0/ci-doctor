@@ -947,7 +947,7 @@ export const readTaskGraph = ({ paths, text, packages, owner, imports = [] }: Ta
     if (run === undefined) continue;
     runners.add('vite-plus');
     if (run === 'unreadable') {
-      unread.push(`${config}: \`run\` isn't a plain object literal`);
+      unread.push(`${config}: \`run\` holds more than plain values, such as a call or a spread, so its tasks can't be read`);
       continue;
     }
     for (const [name, raw] of Object.entries(record(run.tasks))) {

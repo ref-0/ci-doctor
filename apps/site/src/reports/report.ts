@@ -67,6 +67,19 @@ export interface StoredReport {
     readonly prices?: { readonly date?: string; readonly providers?: ReadonlyArray<string> };
     /** Each provider's runners the PR jobs ran on, the most job minutes first. */
     readonly runners?: ReadonlyArray<RunnerUse>;
+    /** The share of the cost that is each job rounded up to a whole minute, where its runner bills that way. */
+    readonly roundingShare?: number | null;
+    /** The share of job minutes on runs that were cancelled, each counted as half a run. */
+    readonly cancelledShare?: number | null;
+    /** The share of job minutes on runs that failed. */
+    readonly failedShare?: number | null;
+    /** The macOS and Windows legs of jobs that also ran on another operating system, or null with none. */
+    readonly osMatrix?: {
+      readonly minutesShare?: number | null;
+      readonly jobs?: ReadonlyArray<string>;
+    } | null;
+    /** The sampled PR jobs' slowest steps by their median, slowest first. */
+    readonly slowestSteps?: ReadonlyArray<SlowStep>;
   };
   readonly jobs?: {
     readonly jobs: number;
@@ -106,6 +119,16 @@ export interface StoredReport {
    * report the site's own loop measured has none. A stranger wrote it: `submittedOf` checks it.
    */
   readonly submitted?: { readonly by?: string; readonly at?: string } | null;
+}
+
+/** A step of the sampled PR jobs: its workflow and job, the runs it was timed in, and its p50 and p90 seconds. */
+export interface SlowStep {
+  readonly workflow: string;
+  readonly job: string;
+  readonly step: string;
+  readonly runs: number;
+  readonly p50Sec: number;
+  readonly p90Sec: number;
 }
 
 /** One provider's runners in a report: its most-used label, its jobs, its shares and how long a job waits and sets up. */
@@ -158,6 +181,9 @@ export interface Practices {
   readonly depCache?: boolean | null;
   readonly remoteCache?: boolean | null;
   readonly compilerCache?: boolean | null;
+  readonly stableCacheKeys?: boolean | null;
+  readonly dockerLayerCache?: boolean | null;
+  readonly artifactRetention?: boolean | null;
   readonly frozenInstall?: boolean | null;
   readonly shardsConfigured?: boolean | null;
   readonly timeouts?: boolean | null;
@@ -231,7 +257,18 @@ export interface Peers {
 export interface Advice {
   readonly text: string;
   readonly guide: string;
+  /** Which way a fix moves the wait from a push to its last check: a report from before the scorer said has none. */
+  readonly wait?: Move;
+  /** Which way a fix moves the bill, every job's minutes. */
+  readonly bill?: Move;
 }
+
+/** Which way a fix moves a number. */
+export type Move = 'down' | 'same' | 'up';
+
+/** Which way a fix moves the wait and the bill, "wait down, bill up", or nothing for a fix that doesn't say. */
+export const movesWords = ({ wait, bill }: Advice) =>
+  wait === undefined || bill === undefined ? '' : `wait ${wait}, bill ${bill}`;
 
 /** Where a repo stands on its PR wait among the scored repos of its size: how many wait longer. */
 export interface Standing {
@@ -339,6 +376,32 @@ const runnersLine = ({ efficiency }: StoredReport) => {
     .join(', ')}`;
 };
 
+/** What the bill holds beside the work, as the scorer's `billLine` has it, or nothing where it's all nothing. */
+const billLine = ({ efficiency }: StoredReport) => {
+  const part = (share: number | null | undefined, words: string) =>
+    share === null || share === undefined || share < 0.005 ? [] : [`${percent(share)} ${words}`];
+  const parts = [
+    ...part(efficiency.roundingShare, 'of the cost is jobs rounded up to a whole minute'),
+    ...part(efficiency.cancelledShare, 'of job minutes ran in cancelled runs'),
+    ...part(efficiency.failedShare, 'in failed runs'),
+  ];
+
+  return parts.length > 0 && `Of the bill: ${parts.join(', ')}`;
+};
+
+/** The slowest steps' line, as the scorer's `stepsLine` has it, or nothing without them. */
+const stepsLine = ({ efficiency }: StoredReport) => {
+  const steps = efficiency.slowestSteps ?? [];
+
+  return (
+    steps.length > 0 &&
+    `Slowest steps, p50: ${steps
+      .slice(0, 3)
+      .map((each) => `"${each.job}" ${each.step} ${minutes(each.p50Sec / 60)} min`)
+      .join(', ')}`
+  );
+};
+
 /**
  * The `<ci-report>` block the report's prompt hands the agent, ported from the scorer's
  * `promptBlock` in ci-doctor's `scorer/src/report.ts`, its one definition: change them together.
@@ -372,7 +435,10 @@ export const ciReport = (report: StoredReport) => {
       : `${minutes(jobs.setupMinPerJob)} min a job, ${percent(jobs.setupShare)} of job time`;
   const fixes = report.fixes
     .slice(0, 3)
-    .map((fix, i) => `${i + 1}. ${fix.text} (${fix.guide.split('/').at(-1)?.slice(0, 2)})`)
+    .map(
+      (fix, i) =>
+        `${i + 1}. ${fix.text} (${[fix.guide.split('/').at(-1)?.slice(0, 2), movesWords(fix)].filter(Boolean).join('; ')})`,
+    )
     .join('  ');
 
   return [
@@ -383,6 +449,8 @@ export const ciReport = (report: StoredReport) => {
     `${inQueue ? 'Merge-queue wait' : 'PR wait'} p50 / p75 / p90: ${minutes(wait.p50)} / ${minutes(wait.p75)} / ${minutes(wait.p90)} min${pushes} · queue p90 ${minutes(jobs?.queueP90Sec)} s · red heads ${percent(wait.redRate)}${redBy} · green only on rerun ${percent(wait.passedOnRerunRate)}`,
     `CI per merged PR: ${ciPerPr}; p50 wait expected for this size ~${efficiency.expectedWait} min; main red ${percent(report.main.redRate)}`,
     runnersLine(report),
+    billLine(report),
+    stepsLine(report),
     jobs &&
       `Last to finish: "${wait.lastToFinish[0]?.[0]}", ${jobs.jobs} jobs, ${minutes(jobs.jobMinutes)} job-min; run ${minutes(jobs.spanMin)} min; longest job "${jobs.longest.name}" ${minutes(jobs.longest.minutes)} min; setup ${setup}`,
     jobs?.shard &&

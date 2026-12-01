@@ -36,6 +36,7 @@ import {
   taskShape,
   THRESHOLDS,
 } from './graph-core.ts';
+import type { Fix } from './fix.ts';
 import { heavyBlocker, setupInPath, type JobGraph } from './job-graph.ts';
 import type { Source } from './source.ts';
 import type { Stack } from './stack.ts';
@@ -646,7 +647,8 @@ export const graphsBlock = (g: Graphs) => {
 export const graphsFixes = (g: Graphs | undefined) => {
   if (!g) return [];
   const page = (anchor: string) => `21-optimize-all-of-your-graphs.md#${anchor}`;
-  const fixes: { text: string; page: string; weight: number }[] = [];
+  // Each of these stops an edit reaching work it doesn't change, so less runs and less is waited on.
+  const fixes: Omit<Fix, 'wait' | 'bill'>[] = [];
   const over = g.exports.flags.find((f) => f.kind === 'overloaded-entry');
   if (over)
     fixes.push({
@@ -666,6 +668,6 @@ export const graphsFixes = (g: Graphs | undefined) => {
   if (cycle) fixes.push({ text: `Packages depend on each other in a cycle, ${cycle.subject}: break it, so an edit to one stops reaching the rest`, page: page('package-dependencies-declared-and-checked'), weight: 3 });
   const deep = g.tasks.flags.find((f) => f.kind === 'deep-chain');
   if (deep) fixes.push({ text: `A chain of ${deep.numbers.tasks} tasks runs one after another on a cache miss: cut the \`dependsOn\` edges a task doesn't need`, page: page('workspace-tasks'), weight: 2 });
-  return fixes;
+  return fixes.map((fix): Fix => ({ ...fix, wait: 'down', bill: 'down' }));
 };
 
