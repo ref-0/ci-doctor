@@ -1,8 +1,17 @@
 import { type Group, Mesh, MeshBasicMaterial, PlaneGeometry, RepeatWrapping } from 'three';
 
-import { canvasOf, drawLedSign, drawTicker, textureOf } from './drawings';
-import type { Inks } from './inks';
-import { box, cylinder, everyFrame, glowOf, groupOf, type Materials, part, rounded } from './parts';
+import { canvasOf, drawLedSign, drawTicker, textureOf } from './kit/drawings';
+import type { Inks } from './kit/inks';
+import {
+  box,
+  cylinder,
+  everyFrame,
+  glowOf,
+  groupOf,
+  type Materials,
+  part,
+  rounded,
+} from './kit/parts';
 
 /** An LED sign and its poke, which flashes the panel and races the ticker for a moment. */
 export interface LedSignModel {

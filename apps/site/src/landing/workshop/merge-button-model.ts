@@ -8,9 +8,19 @@ import {
   SphereGeometry,
 } from 'three';
 
-import { canvasOf, textureOf } from './drawings';
-import type { Inks } from './inks';
-import { bake, box, cylinder, glowOf, groupOf, type Materials, part, ring, rounded } from './parts';
+import { canvasOf, textureOf } from './kit/drawings';
+import type { Inks } from './kit/inks';
+import {
+  bake,
+  box,
+  cylinder,
+  glowOf,
+  groupOf,
+  type Materials,
+  part,
+  ring,
+  rounded,
+} from './kit/parts';
 
 /** The merge button and what the scene moves on it: `press` pushes its cap down and lights it, 0 up and dark to 1 down and lit. */
 export interface MergeButtonModel {

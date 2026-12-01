@@ -1,3 +1,5 @@
+import type { Face } from './kit/drawings';
+import { inside, type Spot } from './kit/physics';
 import { describe, expect, it } from 'vite-plus/test';
 
 import {
@@ -7,17 +9,15 @@ import {
   bookSpot,
   danceFloor,
   hauler,
-  inside,
   pool,
   press,
   roam,
   robotRadius,
   shelf,
-  type Spot,
   switchSpot,
   workSpot,
 } from './layout';
-import { standBy } from './paths';
+import { standBy } from './kit/paths';
 import {
   begin,
   bookHeldOf,
@@ -46,7 +46,6 @@ import {
   confiding,
   circuits,
   type Crate,
-  type Face,
   foamAt,
   foamed,
   foaming,

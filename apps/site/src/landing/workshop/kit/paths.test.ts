@@ -1,27 +1,15 @@
 import { describe, expect, it } from 'vite-plus/test';
 
-import {
-  alarm,
-  type Block,
-  bench,
-  bookSpot,
-  danceFloor,
-  extinguisher,
-  fixtures,
-  gateSpot,
-  inside,
-  lookouts,
-  pad,
-  roam,
-  robotRadius,
-  shelf,
-  slotSpot,
-  sprayFrom,
-  stations,
-  switchSpot,
-} from './layout';
-import { clearBetween, gridOf, pathBetween, takenAt } from './paths';
-import { homeOf, worldOf } from './world';
+import { clearBetween, gridOf as gridOn, pathBetween, takenAt } from './paths';
+import { type Block, type Floor, inside } from './physics';
+
+/** A floor 52 across and 9.6 deep, its rim 0.14 wide, for robots 0.68 wide. */
+const floor: Floor = { halfWidth: 26, halfDepth: 4.8, rim: 0.14, groundAt: () => 0 };
+
+const radius = 0.34;
+
+const gridOf = (blocks: ReadonlyArray<Block>, margin?: number) =>
+  gridOn(floor, radius, blocks, margin);
 
 const wall: Block = { x: 0, z: 0, halfWidth: 0.4, halfDepth: 2.5, turn: 0, top: 0.4 };
 
@@ -29,18 +17,23 @@ describe('paths on the bench', () => {
   it('takes exactly the squares a robot would touch a block from, turned blocks and ones past the rim too', () => {
     const turned: Block = { x: 3.1, z: -1.3, halfWidth: 1.2, halfDepth: 0.3, turn: 0.7, top: 1 };
     const past: Block = {
-      x: -roam.halfWidth,
+      x: -floor.halfWidth,
       z: 4.6,
       halfWidth: 0.9,
       halfDepth: 0.9,
       turn: 2,
       top: 1,
     };
-    const blocks = [...fixtures, turned, past];
-    const margin = robotRadius + 0.04;
+    const benches: ReadonlyArray<Block> = [
+      { x: -5, z: -2, halfWidth: 2, halfDepth: 0.8, turn: 0, top: 0.9 },
+      { x: 6, z: 1.5, halfWidth: 0.6, halfDepth: 1.4, turn: -0.4, top: 1.2 },
+      { x: 0, z: 4.2, halfWidth: 1.1, halfDepth: 0.5, turn: 0, top: 0.5 },
+    ];
+    const blocks = [...benches, turned, past];
+    const margin = radius + 0.04;
     const grid = gridOf(blocks, margin);
-    const edge = bench.rim + robotRadius;
-    const first = { x: -roam.halfWidth + edge, z: -bench.halfDepth + edge };
+    const edge = floor.rim + radius;
+    const first = { x: -floor.halfWidth + edge, z: -floor.halfDepth + edge };
     const wrong = Array.from(grid.taken.keys()).filter((index) => {
       const middle = {
         x: first.x + (index % grid.across) * grid.size,
@@ -93,47 +86,7 @@ describe('paths on the bench', () => {
     const grid = gridOf([]);
 
     expect(takenAt(grid, { x: 0, z: 0 })).toBe(false);
-    expect(takenAt(grid, { x: roam.halfWidth + 0.5, z: 0 })).toBe(true);
-    expect(takenAt(grid, { x: 0, z: -bench.halfDepth })).toBe(true);
-  });
-
-  it("reaches every spot a robot works at on the floor, from the floor's middle", () => {
-    const grid = gridOf([...fixtures, ...stations.map(({ station }) => station.block)]);
-    const from = { x: -2, z: 0.5 };
-    const world = worldOf([], { lively: false, random: () => 0.5, opening: 'fixed' });
-    const restSpots = world.tools.map((tool) => homeOf(world, tool).stand);
-    const spots = [
-      ...stations.map(({ station }) => station.spot),
-      ...Array.from({ length: 14 }, (_, book) => bookSpot(book)),
-      ...restSpots,
-      ...Array.from({ length: 13 }, (_, slot) => slotSpot(slot)),
-      ...[...lookouts.values()].map(({ stand }) => stand),
-      ...Array.from({ length: 6 }, (_, place) => ({
-        x: danceFloor.x + Math.sin((place / 6) * Math.PI * 2 + 0.4) * danceFloor.across,
-        z: danceFloor.z + Math.cos((place / 6) * Math.PI * 2 + 0.4) * danceFloor.deep,
-      })),
-      switchSpot,
-      extinguisher.spot,
-      gateSpot,
-      sprayFrom,
-      pad,
-    ];
-
-    expect(takenAt(grid, from)).toBe(false);
-
-    const missed = spots.filter((spot) => {
-      const end = pathBetween(grid, from, spot).at(-1);
-      const short = end === undefined ? Infinity : Math.hypot(end.x - spot.x, end.z - spot.z);
-
-      return takenAt(grid, spot) || short >= 0.2;
-    });
-
-    expect(missed).toEqual([]);
-  });
-
-  it("stands the skills' shelf flush against the floor's right edge, facing the middle, well clear of the alarm", () => {
-    expect(shelf.x + shelf.halfDepth).toBeGreaterThan(bench.halfWidth - 0.3);
-    expect(Math.sin(shelf.turn)).toBeCloseTo(-1);
-    expect(shelf.z - shelf.halfWidth - alarm.z).toBeGreaterThan(2);
+    expect(takenAt(grid, { x: floor.halfWidth + 0.5, z: 0 })).toBe(true);
+    expect(takenAt(grid, { x: 0, z: -floor.halfDepth })).toBe(true);
   });
 });

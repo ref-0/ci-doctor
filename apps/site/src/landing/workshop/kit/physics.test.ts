@@ -1,7 +1,9 @@
 import { describe, expect, it } from 'vite-plus/test';
 
-import type { Block } from './layout';
-import { type Body, resting, stepBodies } from './physics';
+import { type Block, type Body, resting, stepBodiesOn } from './physics';
+
+/** A flat floor 52 across and 9.6 deep, its rim 0.14 wide. */
+const stepBodies = stepBodiesOn({ halfWidth: 26, halfDepth: 4.8, rim: 0.14, groundAt: () => 0 });
 
 const ballAt = (x: number, y: number, z: number): Body => ({
   position: { x, y, z },

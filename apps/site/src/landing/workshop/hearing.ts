@@ -1,45 +1,7 @@
+import type { Cue, Heard } from './kit/audio';
+import type { Say } from './kit/drawings';
 import { bin, kicker, pile, shelf, switchBox } from './layout';
-import type { Book, Circuit, Crate, Robot, Say, Upgrade, World } from './world';
-
-/**
- * A sound the workshop makes, by what made it: an arm lifting a build or setting it down, the gate
- * starting a check and how it ends, the cache press's stamp, the kicker, a build landing in the
- * bin, the bin's elevator starting down, a switch thrown and the lights coming on or going off, a
- * robot's voice, a skill's book taken to read, the money catching fire and the fire put out, an upgrade seated or broken by
- * new code, and ci-doctor's cheer when the line is fixed.
- */
-export type Cue =
-  | 'lift'
-  | 'set'
-  | 'scan'
-  | 'pass'
-  | 'fail'
-  | 'flake'
-  | 'stamp'
-  | 'kick'
-  | 'merge'
-  | 'lower'
-  | 'book'
-  | 'ignite'
-  | 'douse'
-  | 'lever'
-  | 'lightsOn'
-  | 'lightsOff'
-  | 'voice'
-  | 'fit'
-  | 'break'
-  | 'cheer';
-
-/**
- * One sound, as the workshop heard it: its cue, where across the bench it came from, and, for a
- * robot's voice, what it said and which robot, so each robot keeps its own pitch.
- */
-export interface Heard {
-  readonly cue: Cue;
-  readonly x: number;
-  readonly say?: Exclude<Say, null>;
-  readonly robot?: number;
-}
+import type { Book, Circuit, Crate, Robot, Upgrade, World } from './world';
 
 /** A crate's state as the ear compares it frame to frame. */
 const crateState = (crate: Crate) => `${crate.place}:${crate.check}:${crate.cached}`;

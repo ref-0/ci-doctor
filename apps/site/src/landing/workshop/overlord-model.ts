@@ -24,9 +24,9 @@ import {
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 
-import { canvasOf, codeSheet, textureOf } from './drawings';
-import type { Inks } from './inks';
-import { onePass } from './parts';
+import { canvasOf, codeSheet, textureOf } from './kit/drawings';
+import type { Inks } from './kit/inks';
+import { onePass } from './kit/parts';
 
 /**
  * What the overlord does: its own idle routine, talking with its hands, raising its zapping hand,

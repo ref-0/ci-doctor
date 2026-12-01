@@ -1,7 +1,6 @@
 import { CanvasTexture, Mesh, MeshBasicMaterial, PlaneGeometry, type Scene } from 'three';
 
 import { canvasOf } from './drawings';
-import { bench, groundAt, platform } from './layout';
 
 /**
  * A shadow on the page: how far it spreads, in body widths; how dark it is under something
@@ -10,11 +9,21 @@ import { bench, groundAt, platform } from './layout';
 const shade = { spread: 1.3, dark: 0.42, fades: 1.6 } as const;
 
 /**
+ * The bench the shadows fall off the ends of: half its width, how far out its edge ramps down to
+ * the page, and how high the ground stands at a point across.
+ */
+export interface BenchEnds {
+  readonly halfWidth: number;
+  readonly run: number;
+  readonly groundAt: (x: number) => number;
+}
+
+/**
  * How far something is off the bench, from 0 on its top or the upper half of its ramp to 1 on the
  * page, where no lamp's shadow falls.
  */
-const offBench = (x: number) => {
-  const share = (Math.abs(x) - bench.halfWidth - platform.run * 0.3) / (platform.run * 0.7);
+const offBench = (bench: BenchEnds, x: number) => {
+  const share = (Math.abs(x) - bench.halfWidth - bench.run * 0.3) / (bench.run * 0.7);
 
   return Math.min(1, Math.max(0, share));
 };
@@ -26,7 +35,7 @@ const offBench = (x: number) => {
  * rises, and shows only off the bench; `end` hides the ones not cast. One is made, hidden, from the
  * start, so its shader compiles with the rest before the workshop opens.
  */
-export const pageShadowsOf = (scene: Scene) => {
+export const pageShadowsOf = (scene: Scene, bench: BenchEnds) => {
   const { canvas, context } = canvasOf(64, 64);
   const soft = context.createRadialGradient(32, 32, 0, 32, 32, 32);
   soft.addColorStop(0, 'rgba(0,0,0,1)');
@@ -69,10 +78,10 @@ export const pageShadowsOf = (scene: Scene) => {
       used = 0;
     },
     cast: (at: { readonly x: number; readonly y: number; readonly z: number }, radius: number) => {
-      const off = offBench(at.x);
+      const off = offBench(bench, at.x);
       if (off === 0) return;
 
-      const ground = groundAt(at.x);
+      const ground = bench.groundAt(at.x);
       const above = Math.max(0, at.y - ground - radius);
       const mesh = next();
       mesh.visible = true;

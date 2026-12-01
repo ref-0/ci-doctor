@@ -1,3 +1,4 @@
+import { type Block, inside, type Spot } from './kit/physics';
 import {
   AdditiveBlending,
   type Blending,
@@ -29,10 +30,10 @@ import {
   Vector3,
 } from 'three';
 
-import { soundsOf } from './audio';
-import { stagedLayer } from './batches';
+import { soundsOf } from './kit/audio';
+import { stagedLayer } from './kit/batches';
 import { dealHarnesses, dealRest, nextHarness } from './badge-model';
-import { aloftAt, type Aloft } from './coat-flight';
+import { aloftAt, type Aloft } from './kit/coat-flight';
 import { blowCoat, dress, spreadFingers, wearCoat } from './costumes';
 import {
   alarmPostModel,
@@ -63,21 +64,21 @@ import {
   tumble,
 } from './drones';
 import { earOf } from './hearing';
-import { pageOf, rush, tiltEye, tilting } from './hero';
-import { pointAt } from './ledges';
-import { tracks } from './music';
-import { plumeModel } from './plume';
+import { pageOf, rush, tiltEye, tilting } from './kit/hero';
+import { pointAt } from './kit/ledges';
+import { tracks } from './kit/music';
+import { plumeModel } from './kit/plume';
 import { radioModel } from './radio-model';
-import { pageShadowsOf } from './page-shadows';
+import { pageShadowsOf } from './kit/page-shadows';
 import { type ShaftModel, shaftModel } from './shaft-model';
 import { shelfModel } from './shelf-model';
-import { cracksOf } from './cracks';
+import { cracksOf } from './kit/cracks';
 import { darkAt, giveUp, type Heard, speech as keeperSpeech, catchUp, stop } from './limbo';
 import type { LimboModel } from './limbo-model';
-import type { LimboView } from './limbo-view';
+import type { LimboView } from './kit/limbo-view';
 import { mergeButtonModel } from './merge-button-model';
-import { composerOf, lightsOf, rendererOf } from './render';
-import { codeBurstOf } from './code-burst';
+import { composerOf, lightsOf, rendererOf } from './kit/render';
+import { codeBurstOf } from './kit/code-burst';
 import {
   canvasOf,
   codeSheet,
@@ -89,15 +90,14 @@ import {
   drawStar,
   markOf,
   textureOf,
-} from './drawings';
+} from './kit/drawings';
 import { chevronsEach, type Fixtures, fixturesModel } from './fixtures-model';
 import { chargerModel } from './charger-model';
-import { type Inks, inksOf, nightOf } from './inks';
+import { type Inks, inksOf, nightOf } from './kit/inks';
 import { floodShut, type Lamps, lampsModel, lightLamps, overhead, throwOf } from './lamps-model';
 import {
   arms,
   bench,
-  type Block,
   alarm,
   belt,
   bin,
@@ -107,7 +107,6 @@ import {
   floodlights,
   groundAt,
   hopper,
-  inside,
   kicker,
   loop,
   mergeButton,
@@ -121,11 +120,12 @@ import {
   shelfFacing,
   slotAt,
   socket,
-  type Spot,
   type StationKind,
   steamVent,
   switchSpot,
   workSpot,
+  radio,
+  switchBox,
 } from './layout';
 import {
   type ArmModel,
@@ -147,7 +147,7 @@ import {
   pickable,
   rounded,
   shine,
-} from './parts';
+} from './kit/parts';
 import { headlampLightOf, type RobotModel, robotModel, showFace, showFoam } from './robot-model';
 import { poolModel } from './pool-model';
 import { lightRoom, roomModel } from './room-model';
@@ -1240,7 +1240,7 @@ export const openWorkshop = async ({
   const renderer = rendererOf();
   const scene = new Scene();
   const camera = new PerspectiveCamera(view.fov, 1, 0.1, 80);
-  const lights = lightsOf(renderer, scene);
+  const lights = lightsOf(renderer, scene, switchBox);
   let shedding = false;
   const composer = composerOf(
     renderer,
@@ -1323,7 +1323,7 @@ export const openWorkshop = async ({
   const radioParts = radioModel(materials);
   pickable(pickOf, radioParts.group, { kind: 'radio' } satisfies Pick);
   scene.add(radioParts.group);
-  const sounds = soundsOf();
+  const sounds = soundsOf(radio.x);
   const listen = earOf(world);
   const sound = (on: boolean) => {
     sounds.turn(on);
@@ -1389,7 +1389,11 @@ export const openWorkshop = async ({
 
     if (index === playful) flight.position.copy(preludeCourse(0).at);
   });
-  const pageShadows = pageShadowsOf(scene);
+  const pageShadows = pageShadowsOf(scene, {
+    halfWidth: bench.halfWidth,
+    run: platform.run,
+    groundAt,
+  });
   let readAt = -10;
   const kickerParts = kickerModel(materials, {
     x: kicker.x,
@@ -6122,7 +6126,7 @@ export const openWorkshop = async ({
     try {
       const [model, seen] = await Promise.all([
         import('./limbo-model'),
-        import('./limbo-view'),
+        import('./kit/limbo-view'),
         composer.join(shaft.group),
       ]);
       limboLoad.share = 0.4;
@@ -6138,7 +6142,7 @@ export const openWorkshop = async ({
       limboLoad.share = 0.75;
       await Promise.all([composer.join(built.group), composer.join(built.yard)]);
       limboParts = built;
-      limboView = seen.limboViewOf(host);
+      limboView = seen.limboViewOf(host, stop.at);
       limboLoad.share = 1;
       world.limbo.ready = true;
     } catch {

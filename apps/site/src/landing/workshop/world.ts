@@ -3,9 +3,9 @@ import {
   belt,
   bench,
   bin,
-  type Block,
   extinguisher,
   fixtures,
+  floor,
   groundAt,
   hatch,
   hauler as haulerLayout,
@@ -19,17 +19,17 @@ import {
   shelf,
   slotAt,
   socket,
-  type Spot,
   type Station,
   type StationKind,
   stations as layoutStations,
 } from './layout';
-import type { CoatFlight } from './coat-flight';
-import { type Grid, gridOf } from './paths';
+import type { CoatFlight } from './kit/coat-flight';
+import type { Face, Say } from './kit/drawings';
+import { type Grid, gridOf } from './kit/paths';
 import { isUpgradeSkill, slotOrder, type UpgradeSkill } from './upgrades';
-import { type Sill, sillOf } from './ledges';
+import { type Sill, sillOf } from './kit/ledges';
 import { type Limbo, limboOf, note } from './limbo';
-import type { Body, Ledges, Vec } from './physics';
+import type { Body, Ledges, Vec, Block, Spot } from './kit/physics';
 
 /** The tools that rest on the benches, one of each. */
 export const toolKinds = ['wrench', 'hammer', 'magnifier', 'screwdriver', 'oilcan'] as const;
@@ -81,22 +81,6 @@ export type Motion =
   | 'soar'
   | 'drift'
   | 'alight';
-
-/** What a robot's face shows on its visor. */
-export type Face =
-  | 'calm'
-  | 'happy'
-  | 'focus'
-  | 'surprised'
-  | 'dizzy'
-  | 'annoyed'
-  | 'curious'
-  | 'proud'
-  | 'lowBattery'
-  | 'charging';
-
-/** The mark that pops up over a robot's head for a moment, a light bulb among them, or none. */
-export type Say = '!' | '?' | '♪' | '…' | '✓' | 'bulb' | null;
 
 /**
  * Where a crate is: parked out of sight until a new build needs it, stacked in the hopper waiting
@@ -1060,7 +1044,7 @@ export const worldOf = (
       catchesAt: chaos && !waits ? catching.from + random() * catching.spread : Infinity,
     },
     chaos,
-    grid: gridOf([
+    grid: gridOf(floor, robotRadius, [
       ...blocksOf(stations),
       haulerBlock(hauler),
       ...(heavy.state === 'waiting' ? [heavyBlock(heavy)] : []),
@@ -1320,7 +1304,7 @@ export const blocksOf = (stations: ReadonlyArray<StationState>): ReadonlyArray<B
 
 /** Plans the grid again after a station moved, or the hauler or a heavy box, so robots walk round it where it now stands. */
 export const replan = (world: World) => {
-  world.grid = gridOf([...blocksOf(world.stations), ...haulBlocks(world)]);
+  world.grid = gridOf(floor, robotRadius, [...blocksOf(world.stations), ...haulBlocks(world)]);
   world.gridVersion++;
 };
 

@@ -7,8 +7,8 @@ import {
   Vector3,
 } from 'three';
 
-import { cylinder, groupOf, type Materials, part, ring } from './parts';
-import { plant, type Pool, poolOf, puffOf } from './sprites';
+import { cylinder, groupOf, type Materials, part, ring } from './kit/parts';
+import { plant, type Pool, poolOf, puffOf } from './kit/sprites';
 
 /** A prop on a station's top: its parts, how it moves each frame, and, for a toy, what happens when it's poked. */
 export interface Prop {

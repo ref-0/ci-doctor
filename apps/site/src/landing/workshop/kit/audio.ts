@@ -1,7 +1,45 @@
-import type { Heard } from './hearing';
-import { radio } from './layout';
 import { type Music, musicOf, tracks } from './music';
-import type { Say } from './world';
+import type { Say } from './drawings';
+
+/**
+ * A sound the workshop makes, by what made it: an arm lifting a build or setting it down, the gate
+ * starting a check and how it ends, the cache press's stamp, the kicker, a build landing in the
+ * bin, the bin's elevator starting down, a switch thrown and the lights coming on or going off, a
+ * robot's voice, a skill's book taken to read, the money catching fire and the fire put out, an upgrade seated or broken by
+ * new code, and ci-doctor's cheer when the line is fixed.
+ */
+export type Cue =
+  | 'lift'
+  | 'set'
+  | 'scan'
+  | 'pass'
+  | 'fail'
+  | 'flake'
+  | 'stamp'
+  | 'kick'
+  | 'merge'
+  | 'lower'
+  | 'book'
+  | 'ignite'
+  | 'douse'
+  | 'lever'
+  | 'lightsOn'
+  | 'lightsOff'
+  | 'voice'
+  | 'fit'
+  | 'break'
+  | 'cheer';
+
+/**
+ * One sound, as the workshop heard it: its cue, where across the bench it came from, and, for a
+ * robot's voice, what it said and which robot, so each robot keeps its own pitch.
+ */
+export interface Heard {
+  readonly cue: Cue;
+  readonly x: number;
+  readonly say?: Exclude<Say, null>;
+  readonly robot?: number;
+}
 
 /**
  * What hums on under the workshop's sounds, each from 0, silent, to 1: the belt and the retry
@@ -132,8 +170,11 @@ const varied = () => 1 + (Math.random() - 0.5) * 0.17;
 /** A note's frequency, from its number of semitones above A4. */
 const note = (semitones: number) => 440 * 2 ** (semitones / 12);
 
-/** The workshop's sounds, not yet made: they start the first time the visitor turns them on. */
-export const soundsOf = (): Sounds => {
+/**
+ * The workshop's sounds, not yet made: they start the first time the visitor turns them on.
+ * `radioAt` is how far across the bench the radio stands, its music panned from there.
+ */
+export const soundsOf = (radioAt: number): Sounds => {
   let context: AudioContext | null = null;
   let master: GainNode | null = null;
   /** What the workshop's sounds pass through, which muffles and hushes them as the camera goes below, and whether the next sound skips it, as one made down there. */
@@ -238,7 +279,7 @@ export const soundsOf = (): Sounds => {
     wail.start();
 
     const fromRadio = made.createStereoPanner();
-    fromRadio.pan.value = Math.max(-1, Math.min(1, radio.x / spread));
+    fromRadio.pan.value = Math.max(-1, Math.min(1, radioAt / spread));
     fromRadio.connect(muffle);
     const radioLevel = made.createGain();
     radioLevel.gain.value = musicOn ? 1 : 0;

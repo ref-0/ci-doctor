@@ -21,8 +21,8 @@ import {
   Vector3,
 } from 'three';
 
-import { canvasOf, textureOf } from './drawings';
-import type { Inks } from './inks';
+import { canvasOf, textureOf } from './kit/drawings';
+import type { Inks } from './kit/inks';
 import {
   bake,
   ball,
@@ -39,8 +39,8 @@ import {
   shine,
   spring,
   twinOf,
-} from './parts';
-import { emit, owedOf, plant, poolOf, puffOf, stepPool } from './sprites';
+} from './kit/parts';
+import { emit, owedOf, plant, poolOf, puffOf, stepPool } from './kit/sprites';
 
 /** A flame's tongue: a teardrop, white-hot at its foot and orange to its tip, gone at its edges. */
 const tongueOf = (anisotropy: number) => {

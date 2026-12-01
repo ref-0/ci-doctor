@@ -1,14 +1,6 @@
-import {
-  type Block,
-  groundAt,
-  hauler as size,
-  heavy as box,
-  inside,
-  roam,
-  robotRadius,
-  type Spot,
-} from './layout';
-import { clearBetween, gridOf, pathBetween, takenAt } from './paths';
+import { type Block, inside, type Spot } from './kit/physics';
+import { floor, groundAt, hauler as size, heavy as box, roam, robotRadius } from './layout';
+import { clearBetween, gridOf, pathBetween, takenAt } from './kit/paths';
 import {
   blocksOf,
   haulerBlock,
@@ -155,6 +147,8 @@ export const park = (world: World) => {
 /** The grid the hauler plans its way on: the blocks, the box waiting on the floor among them, each grown by the hauler's clearance. */
 const haulGrid = (world: World) =>
   gridOf(
+    floor,
+    robotRadius,
     [
       ...blocksOf(world.stations),
       ...(world.heavy.state === 'waiting' ? [heavyBlock(world.heavy)] : []),

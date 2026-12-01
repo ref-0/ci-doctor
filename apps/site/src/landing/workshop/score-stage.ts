@@ -12,9 +12,9 @@ import {
 
 import { dealHarnesses } from './badge-model';
 import { dress } from './costumes';
-import { canvasOf, drawCacheStamp, textureOf } from './drawings';
-import { type Inks, inksOf, nightOf } from './inks';
-import { robotRadius } from './layout';
+import { canvasOf, drawCacheStamp, textureOf, type Face } from './kit/drawings';
+import { type Inks, inksOf, nightOf } from './kit/inks';
+import { robotRadius, switchBox } from './layout';
 import { blinkOf, beatOf, type Poise, poiseOf, poseRobot, tipOf } from './motion';
 import {
   bake,
@@ -27,11 +27,11 @@ import {
   part,
   rounded,
   shine,
-} from './parts';
-import { composerOf, lightsOf, rendererOf } from './render';
+} from './kit/parts';
+import { composerOf, lightsOf, rendererOf } from './kit/render';
 import { type RobotModel, robotModel, showFace, showFoam } from './robot-model';
 import { type CrateModel, crateYardOf } from './things-model';
-import { crateSize, type Face, type Motion, type Robot, worldOf } from './world';
+import { crateSize, type Motion, type Robot, worldOf } from './world';
 
 /** One side of the change the stage shows: a score out of 100, the PR checks' wait in minutes, the score's colour, and its sticker's picture. */
 export interface StageSide {
@@ -472,7 +472,7 @@ export const openScoreStage = async ({
   const renderer = rendererOf();
   const scene = new Scene();
   const camera = new PerspectiveCamera(view.fov, 1, 0.1, 60);
-  const lights = lightsOf(renderer, scene);
+  const lights = lightsOf(renderer, scene, switchBox);
   const composer = composerOf(renderer, scene, camera, () => lights.ease(), inks.primary);
   await document.fonts.load(`700 40px ${inks.sans}`).catch(() => undefined);
   await document.fonts.load(`700 40px ${inks.mono}`).catch(() => undefined);

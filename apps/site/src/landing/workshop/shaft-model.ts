@@ -1,9 +1,9 @@
 import { CylinderGeometry, Color, type Group, MeshBasicMaterial, PlaneGeometry } from 'three';
 
-import { canvasOf, textureOf } from './drawings';
-import type { Inks } from './inks';
+import { canvasOf, textureOf } from './kit/drawings';
+import type { Inks } from './kit/inks';
 import { type Limbo, stop } from './limbo';
-import { bake, groupOf, type Materials, part, ring, rounded } from './parts';
+import { bake, groupOf, type Materials, part, ring, rounded } from './kit/parts';
 
 /**
  * The chute from the bin's shaft down to the stop below, and what the scene moves on it: `show`

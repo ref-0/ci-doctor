@@ -1,3 +1,4 @@
+import { type Block, inside } from './kit/physics';
 import {
   type CanvasTexture,
   DoubleSide,
@@ -9,11 +10,11 @@ import {
 } from 'three';
 
 import type { Flight } from './drones';
-import { textureOf } from './drawings';
+import { textureOf } from './kit/drawings';
 import { approach, eased } from './hatch-model';
-import type { Inks } from './inks';
-import { type Block, bench, inside, robotRadius } from './layout';
-import { noteCanvasOf, noteCount } from './notes';
+import type { Inks } from './kit/inks';
+import { bench, robotRadius } from './layout';
+import { noteCanvasOf, noteCount } from './kit/notes';
 import type { Robot } from './world';
 
 /** A printed sheet's size, flat on the floor: its width across and its length. */

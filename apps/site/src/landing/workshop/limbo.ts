@@ -1,5 +1,6 @@
-import { bin, robotRadius, type Spot } from './layout';
-import type { Vec } from './physics';
+import type { Steer } from './kit/limbo-view';
+import type { Spot, Vec } from './kit/physics';
+import { bin, robotRadius } from './layout';
 
 /**
  * The stop under the workshop, between it and main, where a robot the visitor merged without a
@@ -132,13 +133,6 @@ export interface Rider {
   for: number;
   prone: number;
   goal: Spot | null;
-}
-
-/** How the visitor steers the rider: ahead or back, aside to the right or left, and turning left or right, each from -1 to 1. */
-export interface Steer {
-  ahead: number;
-  aside: number;
-  turn: number;
 }
 
 /**

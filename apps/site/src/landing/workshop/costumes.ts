@@ -22,7 +22,7 @@ import {
   part,
   ring,
   rounded,
-} from './parts';
+} from './kit/parts';
 import type { RobotModel } from './robot-model';
 import type { Robot } from './world';
 

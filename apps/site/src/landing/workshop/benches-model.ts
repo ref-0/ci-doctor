@@ -16,8 +16,8 @@ import {
   Vector3,
 } from 'three';
 
-import { canvasOf, textureOf } from './drawings';
-import type { Inks } from './inks';
+import { canvasOf, textureOf } from './kit/drawings';
+import type { Inks } from './kit/inks';
 import {
   apart,
   ball,
@@ -33,7 +33,7 @@ import {
   ring,
   rounded,
   spring,
-} from './parts';
+} from './kit/parts';
 import { blow, type Prop, wispsOf } from './props-model';
 
 /** The workbenches the robots build upgrades at, each fitted out for its own trade. */

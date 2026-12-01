@@ -2,7 +2,10 @@ import { Matrix4, PerspectiveCamera, Vector3 } from 'three';
 import { describe, expect, it } from 'vite-plus/test';
 
 import { arcAt, type Box, type Frame, hop, hopAt, ledgeUnder, pointAt } from './ledges';
-import { type Body, ledge, stepBodies } from './physics';
+import { type Body, ledge, stepBodiesOn } from './physics';
+
+/** A flat floor 52 across and 9.6 deep, its rim 0.14 wide. */
+const stepBodies = stepBodiesOn({ halfWidth: 26, halfDepth: 4.8, rim: 0.14, groundAt: () => 0 });
 
 /** The stage in these tests: 1600 by 600 pixels, the canvas reaching 400 up over the page above it. */
 const frame: Frame = { width: 1600, height: 600, above: 400, below: 0 };

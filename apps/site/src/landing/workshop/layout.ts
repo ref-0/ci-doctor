@@ -1,19 +1,4 @@
-/** A point on the bench, across (`x`, left to right) and back to front (`z`), in the scene's units. */
-export interface Spot {
-  readonly x: number;
-  readonly z: number;
-}
-
-/**
- * A box standing on the bench: its middle, half its width and depth, how far it's turned about the
- * vertical, in radians, and how tall it stands.
- */
-export interface Block extends Spot {
-  readonly halfWidth: number;
-  readonly halfDepth: number;
-  readonly turn: number;
-  readonly top: number;
-}
+import type { Block, Floor, Spot } from './kit/physics';
 
 /** The bench's top: how far it reaches each way from its middle, and the strip along its front and back that robots keep off. */
 export const bench = { halfWidth: 8, halfDepth: 4.8, rim: 0.14 } as const;
@@ -40,6 +25,14 @@ export const groundAt = (x: number) => {
   const share = Math.min(1, Math.max(0, (Math.abs(x) - bench.halfWidth) / platform.run));
 
   return -platform.drop * (1 - Math.cos(Math.PI * share)) * 0.5;
+};
+
+/** The floor things land on and robots walk: as far either way as they roam, as deep as the bench, inside its rim. */
+export const floor: Floor = {
+  halfWidth: roam.halfWidth,
+  halfDepth: bench.halfDepth,
+  rim: bench.rim,
+  groundAt,
 };
 
 /** How wide a robot is, as a circle on the bench, and how far it keeps from a block's sides. */
@@ -470,13 +463,3 @@ export const lookouts: ReadonlyMap<Reading, { readonly stand: Spot; readonly fac
     ],
     ['merges', { stand: { x: bin.x - 0.15, z: aisle + 0.15 }, face: bin }],
   ]);
-
-/** Whether a point lies inside a block grown by `margin` on every side. */
-export const inside = (block: Block, point: Spot, margin = 0) => {
-  const [dx, dz] = [point.x - block.x, point.z - block.z];
-  const [cos, sin] = [Math.cos(block.turn), Math.sin(block.turn)];
-  const across = dx * cos - dz * sin;
-  const deep = dx * sin + dz * cos;
-
-  return Math.abs(across) <= block.halfWidth + margin && Math.abs(deep) <= block.halfDepth + margin;
-};
