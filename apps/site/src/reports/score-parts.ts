@@ -561,6 +561,11 @@ export interface Practice {
   /** The report's field it's read from. */
   readonly key: keyof Practices;
   readonly found: (practices: Practices) => boolean | null | undefined;
+  /**
+   * True for a practice only some repos have a use for, such as a Docker layer cache: the scorer
+   * gives null where the repo has nothing for it, which isn't one it couldn't tell.
+   */
+  readonly whereUsed?: true;
 }
 
 /** A guide page on GitHub, by its file's name without `.md`, and an anchor where it has one. */
@@ -642,6 +647,33 @@ export const practiceList: ReadonlyArray<Practice> = [
     part: 'efficiency',
     key: 'compilerCache',
     found: (p) => p.compilerCache,
+  },
+  {
+    name: 'Cache keys that can hit',
+    about:
+      'No cache is keyed on the commit or the run with nothing to fall back on, which misses every time.',
+    guide: page('06-reuse-work-by-its-real-inputs'),
+    part: 'efficiency',
+    key: 'stableCacheKeys',
+    found: (p) => p.stableCacheKeys,
+    whereUsed: true,
+  },
+  {
+    name: 'Caches Docker layers',
+    about: 'An image build reuses the layers an earlier build made.',
+    guide: page('06-reuse-work-by-its-real-inputs'),
+    part: 'efficiency',
+    key: 'dockerLayerCache',
+    found: (p) => p.dockerLayerCache,
+    whereUsed: true,
+  },
+  {
+    name: 'Sets artifact retention',
+    about: 'Every uploaded artifact names its days, where the default keeps it for 90.',
+    part: 'efficiency',
+    key: 'artifactRetention',
+    found: (p) => p.artifactRetention,
+    whereUsed: true,
   },
   {
     name: 'Installs from the lockfile',
@@ -748,6 +780,9 @@ export const practicesOf = (practices: Practices | undefined) => {
           ]
         : [],
     ),
-    unknown: read.filter(({ found }) => found === null || found === undefined).length,
+    unknown: read.filter(
+      ({ practice, found }) =>
+        practice.whereUsed !== true && (found === null || found === undefined),
+    ).length,
   };
 };

@@ -3,6 +3,11 @@ import { expect, it } from 'vite-plus/test';
 import { ciReport, gradeOf, type StoredReport } from './report';
 import { report } from './report.fixture';
 
+const fix = {
+  text: 'Shard the slow suite',
+  guide: 'https://github.com/ref-0/ci-doctor/blob/main/docs/pages/10-slow-tests-the-method.md',
+};
+
 it("writes the <ci-report> block as the scorer's promptBlock does", () => {
   expect(ciReport(report)).toBe(
     [
@@ -48,6 +53,28 @@ it("says a report's cost and its runners as the scorer's promptBlock does", () =
     "71.6 vCPU-min, about $1.88 at list prices (read 2026-11-30, 90% of job minutes priced; GitHub's standard runners are free on a public repo), across 5 PR workflows",
   );
   expect(block).toContain('Runners by PR job minutes: GitHub-hosted 90% (queue p90 6.0 s)');
+});
+
+it("says what the bill holds, the slowest steps and each fix's moves as the scorer's promptBlock does", () => {
+  const block = ciReport({
+    ...report,
+    efficiency: {
+      ...report.efficiency,
+      roundingShare: 0.13,
+      cancelledShare: 0.01,
+      failedShare: 0.004,
+      slowestSteps: [
+        { workflow: 'CI', job: 'test (*)', step: 'Run tests', runs: 6, p50Sec: 66, p90Sec: 75 },
+      ],
+    },
+    fixes: [{ ...fix, wait: 'down', bill: 'up' }],
+  });
+
+  expect(block).toContain(
+    '\nOf the bill: 13% of the cost is jobs rounded up to a whole minute, 1% of job minutes ran in cancelled runs\n',
+  );
+  expect(block).toContain('\nSlowest steps, p50: "test (*)" Run tests 1.1 min\n');
+  expect(block).toContain(`\nFix first: 1. ${fix.text} (10; wait down, bill up)\n`);
 });
 
 it("grades a score on the scorer's scale, whatever grade an older report carried", () => {

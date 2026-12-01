@@ -1,7 +1,7 @@
 import { Link } from '@ref0/ui';
 import { DownIcon, RemoveIcon, UpIcon, WarnIcon } from '@ref0/ui/icons';
 
-import type { Advice, StoredReport } from './report';
+import { type Advice, movesWords, type StoredReport } from './report';
 import { ReportCard } from './report-card';
 import {
   bandOf,
@@ -91,6 +91,22 @@ function MeasureRow({ measure }: { readonly measure: Measure }) {
 const guideNumber = (guide: string) =>
   /\/(\d\d)-[^/]*$/.exec(guide.replace(/\.md(#.*)?$/, ''))?.[1];
 
+const arrow = { down: '↓', same: '=', up: '↑' } as const;
+
+/** Which way a fix moves the wait and the bill, as two small marks; nothing for a fix that doesn't say. */
+function Moves({ fix }: { readonly fix: Advice }) {
+  if (fix.wait === undefined || fix.bill === undefined) return null;
+
+  return (
+    <span className="font-mono text-mono-s text-muted-foreground">
+      <span aria-hidden="true">
+        wait {arrow[fix.wait]} · bill {arrow[fix.bill]}
+      </span>
+      <span className="sr-only">{movesWords(fix)}</span>
+    </span>
+  );
+}
+
 /** A fix: its rank among all the report's fixes, what to do, and the guide page that says how. */
 function FixItem({ fix, rank }: { readonly fix: Advice; readonly rank: number }) {
   const number = guideNumber(fix.guide);
@@ -103,7 +119,10 @@ function FixItem({ fix, rank }: { readonly fix: Advice; readonly rank: number })
       >
         {rank}
       </span>
-      <span className="min-w-0 flex-1 text-body-m">{fix.text}.</span>
+      <span className="flex min-w-0 flex-1 flex-col gap-0.5 text-body-m">
+        <span>{fix.text}.</span>
+        <Moves fix={fix} />
+      </span>
       <Link href={fix.guide} className="shrink-0 text-body-s">
         {number === undefined ? 'How' : `Guide ${number}`}
       </Link>

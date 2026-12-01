@@ -1,6 +1,7 @@
 import { expect, it } from 'vite-plus/test';
 
 import {
+  besideTheWork,
   costLines,
   costOf,
   costPoints,
@@ -173,6 +174,47 @@ it("says a runner's slowest tenth only where enough jobs ran to have one", () =>
   expect(queueTailSec(runner({ jobs: FEWEST_JOBS_FOR_A_TAIL }))).toBe(8);
   expect(queueTailSec(runner({ jobs: FEWEST_JOBS_FOR_A_TAIL - 1 }))).toBeNull();
   expect(queueTailSec(runner({ queueP90Sec: null }))).toBeNull();
+});
+
+it('says what the bill holds beside the work, a line each, and nothing of a sliver or a share it lacks', () => {
+  expect(
+    besideTheWork({
+      ...priced.efficiency,
+      roundingShare: 0.13,
+      cancelledShare: 0.004,
+      failedShare: 0.59,
+      osMatrix: { minutesShare: 0.36, jobs: ['Build: node-26, *', 'e2e'] },
+    }),
+  ).toEqual([
+    '13% of the cost is jobs rounded up to a whole minute',
+    '59% of job minutes ran in runs that failed',
+    '36% of job minutes ran on the macOS and Windows legs of Build: node-26, *',
+  ]);
+  expect(besideTheWork({ ...priced.efficiency, roundingShare: null, osMatrix: null })).toEqual([]);
+  expect(costOf(priced)).toMatchObject({ beside: [], steps: [] });
+});
+
+it("writes what the bill holds and the slowest steps under the runners in the report's Markdown", () => {
+  const lines = costLines({
+    ...priced,
+    efficiency: {
+      ...priced.efficiency,
+      roundingShare: 0.13,
+      failedShare: 0.2,
+      slowestSteps: [
+        { workflow: 'CI', job: 'test (*)', step: 'Run tests', runs: 6, p50Sec: 300, p90Sec: 340 },
+      ],
+    },
+  });
+
+  expect(lines.slice(-6)).toEqual([
+    '',
+    'Beside the work: 13% of the cost is jobs rounded up to a whole minute; 20% of job minutes ran in runs that failed.',
+    '',
+    'Slowest steps, by their median:',
+    '',
+    '- Run tests, in test (*): 5.0 min, p90 5.7 min',
+  ]);
 });
 
 it('sets this repo among the similar repos with a cost, cheapest first', () => {

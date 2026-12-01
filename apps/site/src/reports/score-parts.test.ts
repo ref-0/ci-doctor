@@ -246,6 +246,8 @@ it("sorts a repo's practices into in place and missing, each under its part, cou
     expect.objectContaining({ name: 'Merge queue', part: 'reliability' }),
   );
   expect(found?.unknown).toBe(1);
+  // A repo that builds no image has no layer cache to find: null there isn't one it couldn't tell.
+  expect(practicesOf({ ...report.practices, dockerLayerCache: null })?.unknown).toBe(1);
   expect(practicesOf(undefined)).toBeUndefined();
 });
 

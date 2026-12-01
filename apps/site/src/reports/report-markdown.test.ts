@@ -32,3 +32,19 @@ it('has a breakdown row for the job graph and the package and task graphs where 
   ]);
   expect(rows(report).map((row) => row.split(' | ')[1])).not.toContain('Job graph');
 });
+
+it('says which way a fix moves the wait and the bill after its link, and lists a practice the newer scorer reads', () => {
+  const [first = { text: '', guide: '' }] = report.fixes;
+  const lines = reportMarkdown(
+    {
+      ...report,
+      fixes: [{ ...first, wait: 'same', bill: 'down' }],
+      practices: { ...report.practices, dockerLayerCache: false, stableCacheKeys: true },
+    },
+    { slower: 0, of: 0 },
+  ).split('\n');
+
+  expect(lines).toContain(`1. ${first.text}. [How](${first.guide}) (wait same, bill down)`);
+  expect(lines.find((line) => line.startsWith('Missing: '))).toContain('[Caches Docker layers](');
+  expect(lines.find((line) => line.startsWith('In place: '))).toContain('Cache keys that can hit');
+});

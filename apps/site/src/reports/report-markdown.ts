@@ -1,6 +1,6 @@
 import { origin } from '../site';
 import { costLines } from './cost';
-import { ciReport, gradeOf, type Standing, type StoredReport } from './report';
+import { ciReport, gradeOf, movesWords, type Standing, type StoredReport } from './report';
 import { measuredLine, minutesWords, repoLine, standingWords } from './report-words';
 import { submittedLine, submittedOf } from './submitted';
 import { repoFacts, stackFacts } from './repo-facts';
@@ -68,7 +68,10 @@ const fixLines = (report: StoredReport) => [
   '',
   ...(report.fixes.length === 0
     ? ['Nothing in the run data points at a fix.']
-    : report.fixes.map((fix, i) => `${i + 1}. ${fix.text}. [How](${fix.guide})`)),
+    : report.fixes.map(
+        (fix, i) =>
+          `${i + 1}. ${fix.text}. [How](${fix.guide})${movesWords(fix) === '' ? '' : ` (${movesWords(fix)})`}`,
+      )),
   ...(report.notes ?? []).flatMap((note) => ['', `Note: ${note.text}. [How](${note.guide})`]),
 ];
 
