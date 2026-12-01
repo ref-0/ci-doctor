@@ -1,6 +1,6 @@
 import { Vector3 } from 'three';
 
-import { type Limbo, type Rider, stop } from './limbo';
+import { type Limbo, type Rider, stop } from '../limbo';
 
 /**
  * How the visitor sees and steers the robot down in the stop, through its own eyes: `key` takes a

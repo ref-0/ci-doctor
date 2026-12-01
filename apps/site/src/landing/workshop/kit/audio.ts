@@ -1,7 +1,7 @@
-import type { Heard } from './hearing';
-import { radio } from './layout';
+import type { Heard } from '../hearing';
+import { radio } from '../layout';
 import { type Music, musicOf, tracks } from './music';
-import type { Say } from './world';
+import type { Say } from '../world';
 
 /**
  * What hums on under the workshop's sounds, each from 0, silent, to 1: the belt and the retry

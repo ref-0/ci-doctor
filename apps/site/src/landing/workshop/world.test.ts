@@ -17,7 +17,7 @@ import {
   switchSpot,
   workSpot,
 } from './layout';
-import { standBy } from './paths';
+import { standBy } from './kit/paths';
 import {
   begin,
   bookHeldOf,

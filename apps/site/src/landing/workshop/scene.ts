@@ -29,10 +29,10 @@ import {
   Vector3,
 } from 'three';
 
-import { soundsOf } from './audio';
-import { stagedLayer } from './batches';
+import { soundsOf } from './kit/audio';
+import { stagedLayer } from './kit/batches';
 import { dealHarnesses, dealRest, nextHarness } from './badge-model';
-import { aloftAt, type Aloft } from './coat-flight';
+import { aloftAt, type Aloft } from './kit/coat-flight';
 import { blowCoat, dress, spreadFingers, wearCoat } from './costumes';
 import {
   alarmPostModel,
@@ -63,21 +63,21 @@ import {
   tumble,
 } from './drones';
 import { earOf } from './hearing';
-import { pageOf, rush, tiltEye, tilting } from './hero';
-import { pointAt } from './ledges';
-import { tracks } from './music';
-import { plumeModel } from './plume';
+import { pageOf, rush, tiltEye, tilting } from './kit/hero';
+import { pointAt } from './kit/ledges';
+import { tracks } from './kit/music';
+import { plumeModel } from './kit/plume';
 import { radioModel } from './radio-model';
-import { pageShadowsOf } from './page-shadows';
+import { pageShadowsOf } from './kit/page-shadows';
 import { type ShaftModel, shaftModel } from './shaft-model';
 import { shelfModel } from './shelf-model';
-import { cracksOf } from './cracks';
+import { cracksOf } from './kit/cracks';
 import { darkAt, giveUp, type Heard, speech as keeperSpeech, catchUp, stop } from './limbo';
 import type { LimboModel } from './limbo-model';
-import type { LimboView } from './limbo-view';
+import type { LimboView } from './kit/limbo-view';
 import { mergeButtonModel } from './merge-button-model';
-import { composerOf, lightsOf, rendererOf } from './render';
-import { codeBurstOf } from './code-burst';
+import { composerOf, lightsOf, rendererOf } from './kit/render';
+import { codeBurstOf } from './kit/code-burst';
 import {
   canvasOf,
   codeSheet,
@@ -89,10 +89,10 @@ import {
   drawStar,
   markOf,
   textureOf,
-} from './drawings';
+} from './kit/drawings';
 import { chevronsEach, type Fixtures, fixturesModel } from './fixtures-model';
 import { chargerModel } from './charger-model';
-import { type Inks, inksOf, nightOf } from './inks';
+import { type Inks, inksOf, nightOf } from './kit/inks';
 import { floodShut, type Lamps, lampsModel, lightLamps, overhead, throwOf } from './lamps-model';
 import {
   arms,
@@ -147,7 +147,7 @@ import {
   pickable,
   rounded,
   shine,
-} from './parts';
+} from './kit/parts';
 import { headlampLightOf, type RobotModel, robotModel, showFace, showFoam } from './robot-model';
 import { poolModel } from './pool-model';
 import { lightRoom, roomModel } from './room-model';
@@ -6122,7 +6122,7 @@ export const openWorkshop = async ({
     try {
       const [model, seen] = await Promise.all([
         import('./limbo-model'),
-        import('./limbo-view'),
+        import('./kit/limbo-view'),
         composer.join(shaft.group),
       ]);
       limboLoad.share = 0.4;

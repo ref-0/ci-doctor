@@ -1,6 +1,6 @@
 import { Color, RepeatWrapping, ShaderMaterial, type Texture } from 'three';
 
-import { canvasOf, textureOf } from './drawings';
+import { canvasOf, textureOf } from './kit/drawings';
 
 /**
  * How far out the view through the windows lies behind the back wall, in the workshop's units:

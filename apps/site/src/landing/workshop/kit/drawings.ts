@@ -1,7 +1,7 @@
 import { CanvasTexture, SRGBColorSpace } from 'three';
 
 import type { Inks } from './inks';
-import type { Face, Say } from './world';
+import type { Face, Say } from '../world';
 
 /** A canvas of the given size, with its 2D context. */
 export const canvasOf = (width: number, height: number) => {

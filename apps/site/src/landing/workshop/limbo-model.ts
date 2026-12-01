@@ -10,8 +10,8 @@ import {
   type WebGLRenderer,
 } from 'three';
 
-import { canvasOf, textureOf } from './drawings';
-import type { Inks } from './inks';
+import { canvasOf, textureOf } from './kit/drawings';
+import type { Inks } from './kit/inks';
 import { type BoardLine, boardOf, type Limbo, rail, shove, stop } from './limbo';
 import {
   apart,
@@ -24,7 +24,7 @@ import {
   part,
   ring,
   rounded,
-} from './parts';
+} from './kit/parts';
 import { type CrateModel, crateYardOf } from './things-model';
 
 /**

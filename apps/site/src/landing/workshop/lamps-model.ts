@@ -11,9 +11,9 @@ import {
   Vector3,
 } from 'three';
 
-import { canvasOf, textureOf } from './drawings';
+import { canvasOf, textureOf } from './kit/drawings';
 import { between, eased, hatchOf } from './hatch-model';
-import type { Inks } from './inks';
+import type { Inks } from './kit/inks';
 import { belt, floodlights, switchBox, wall } from './layout';
 import {
   aimDown,
@@ -33,7 +33,7 @@ import {
   shine,
   spring,
   ventOf,
-} from './parts';
+} from './kit/parts';
 import type { Circuit } from './world';
 
 /**

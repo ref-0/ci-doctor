@@ -24,12 +24,12 @@ import {
   type StationKind,
   stations as layoutStations,
 } from './layout';
-import type { CoatFlight } from './coat-flight';
-import { type Grid, gridOf } from './paths';
+import type { CoatFlight } from './kit/coat-flight';
+import { type Grid, gridOf } from './kit/paths';
 import { isUpgradeSkill, slotOrder, type UpgradeSkill } from './upgrades';
-import { type Sill, sillOf } from './ledges';
+import { type Sill, sillOf } from './kit/ledges';
 import { type Limbo, limboOf, note } from './limbo';
-import type { Body, Ledges, Vec } from './physics';
+import type { Body, Ledges, Vec } from './kit/physics';
 
 /** The tools that rest on the benches, one of each. */
 export const toolKinds = ['wrench', 'hammer', 'magnifier', 'screwdriver', 'oilcan'] as const;

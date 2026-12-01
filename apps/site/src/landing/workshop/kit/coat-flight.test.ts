@@ -9,10 +9,10 @@ import {
   flying,
   type Phase,
 } from './coat-flight';
-import { bench, robotRadius, type Spot } from './layout';
+import { bench, robotRadius, type Spot } from '../layout';
 import type { Vec } from './physics';
-import { bringDown, grab, letGoOf, stepWorkshop } from './robots';
-import { type Robot, type World, worldOf } from './world';
+import { bringDown, grab, letGoOf, stepWorkshop } from '../robots';
+import { type Robot, type World, worldOf } from '../world';
 
 /** A frame of the workshop's time, in seconds. */
 const tick = 1 / 60;

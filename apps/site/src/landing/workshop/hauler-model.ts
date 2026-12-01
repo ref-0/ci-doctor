@@ -22,9 +22,9 @@ import {
 import * as three from 'three';
 import { mergeGeometries, toCreasedNormals } from 'three/addons/utils/BufferGeometryUtils.js';
 
-import { canvasOf, drawHazardBand, textureOf } from './drawings';
+import { canvasOf, drawHazardBand, textureOf } from './kit/drawings';
 import { across, held, lifting } from './hauler';
-import type { Inks } from './inks';
+import type { Inks } from './kit/inks';
 import { groundAt, hauler as size, heavy as load } from './layout';
 import {
   apart,
@@ -42,8 +42,8 @@ import {
   ring,
   rounded,
   shine,
-} from './parts';
-import { emit, owedOf, poolOf, puffOf, stepPool } from './sprites';
+} from './kit/parts';
+import { emit, owedOf, poolOf, puffOf, stepPool } from './kit/sprites';
 import type { Hauler, Heavy } from './world';
 
 /**

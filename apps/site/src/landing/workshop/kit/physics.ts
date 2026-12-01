@@ -1,4 +1,4 @@
-import { type Block, bench, groundAt, roam } from './layout';
+import { type Block, bench, groundAt, roam } from '../layout';
 
 /** A point or a velocity in the scene: across, up and back to front. */
 export interface Vec {

@@ -17,9 +17,9 @@ import {
 } from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 
-import { stagedLayer, swapped } from './batches';
-import { canvasOf, drawHash, drawUpgrade, textureOf } from './drawings';
-import type { Inks } from './inks';
+import { stagedLayer, swapped } from './kit/batches';
+import { canvasOf, drawHash, drawUpgrade, textureOf } from './kit/drawings';
+import type { Inks } from './kit/inks';
 import {
   bake,
   ball,
@@ -35,7 +35,7 @@ import {
   ring,
   rounded,
   shows,
-} from './parts';
+} from './kit/parts';
 import { extinguisherModel } from './hazards-model';
 import { crateSize, type BenchTool, type ToolKind } from './world';
 

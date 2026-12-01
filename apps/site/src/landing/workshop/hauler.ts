@@ -8,7 +8,7 @@ import {
   robotRadius,
   type Spot,
 } from './layout';
-import { clearBetween, gridOf, pathBetween, takenAt } from './paths';
+import { clearBetween, gridOf, pathBetween, takenAt } from './kit/paths';
 import {
   blocksOf,
   haulerBlock,

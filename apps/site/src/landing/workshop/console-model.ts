@@ -15,8 +15,8 @@ import {
   PointsMaterial,
 } from 'three';
 
-import { canvasOf, textureOf } from './drawings';
-import type { Inks } from './inks';
+import { canvasOf, textureOf } from './kit/drawings';
+import type { Inks } from './kit/inks';
 import { type Overlord, overlordOf } from './overlord-model';
 import {
   apart,
@@ -31,7 +31,7 @@ import {
   onePass,
   part,
   rounded,
-} from './parts';
+} from './kit/parts';
 import type { Caption, Tone } from './story';
 
 /**

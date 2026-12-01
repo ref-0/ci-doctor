@@ -1,5 +1,5 @@
 import { bin, robotRadius, type Spot } from './layout';
-import type { Vec } from './physics';
+import type { Vec } from './kit/physics';
 
 /**
  * The stop under the workshop, between it and main, where a robot the visitor merged without a

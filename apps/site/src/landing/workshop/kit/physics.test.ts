@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vite-plus/test';
 
-import type { Block } from './layout';
+import type { Block } from '../layout';
 import { type Body, resting, stepBodies } from './physics';
 
 const ballAt = (x: number, y: number, z: number): Body => ({

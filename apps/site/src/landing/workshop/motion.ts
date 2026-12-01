@@ -1,6 +1,6 @@
 import { Euler, Quaternion, Vector3 } from 'three';
 
-import { type Aloft, floating } from './coat-flight';
+import { type Aloft, floating } from './kit/coat-flight';
 import type { RobotModel } from './robot-model';
 import type { Motion, Robot } from './world';
 

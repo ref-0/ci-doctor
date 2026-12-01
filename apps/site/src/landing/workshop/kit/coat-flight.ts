@@ -1,6 +1,6 @@
-import { bench, groundAt, robotRadius, type Spot } from './layout';
+import { bench, groundAt, robotRadius, type Spot } from '../layout';
 import type { Vec } from './physics';
-import type { Motion } from './world';
+import type { Motion } from '../world';
 
 /**
  * What the coated robot does once the visitor lets go of it: it never falls. Let go of gently, it

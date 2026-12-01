@@ -25,8 +25,8 @@ import {
   drawRetryBelt,
   type FloorPlan,
   textureOf,
-} from './drawings';
-import type { Inks } from './inks';
+} from './kit/drawings';
+import type { Inks } from './kit/inks';
 import {
   belt,
   bench,
@@ -56,7 +56,7 @@ import {
   rounded,
   spring,
   ventOf,
-} from './parts';
+} from './kit/parts';
 import { crateSize, stackAt } from './world';
 
 /**

@@ -46,9 +46,9 @@ import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js'
 import { CopyShader } from 'three/addons/shaders/CopyShader.js';
 
 import { type Batches, batchesOf, stagedLayer } from './batches';
-import { switchBox } from './layout';
+import { switchBox } from '../layout';
 import { beforeFrame, meshIn, shadeLayer } from './parts';
-import { sun, sunLayer } from './room-model';
+import { sun, sunLayer } from '../room-model';
 import { type Puffs, puffsOf } from './sprites';
 
 /**

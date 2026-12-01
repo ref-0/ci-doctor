@@ -1,7 +1,7 @@
 import { CanvasTexture, Mesh, MeshBasicMaterial, PlaneGeometry, type Scene } from 'three';
 
 import { canvasOf } from './drawings';
-import { bench, groundAt, platform } from './layout';
+import { bench, groundAt, platform } from '../layout';
 
 /**
  * A shadow on the page: how far it spreads, in body widths; how dark it is under something

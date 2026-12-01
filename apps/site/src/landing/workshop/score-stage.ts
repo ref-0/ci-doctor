@@ -12,8 +12,8 @@ import {
 
 import { dealHarnesses } from './badge-model';
 import { dress } from './costumes';
-import { canvasOf, drawCacheStamp, textureOf } from './drawings';
-import { type Inks, inksOf, nightOf } from './inks';
+import { canvasOf, drawCacheStamp, textureOf } from './kit/drawings';
+import { type Inks, inksOf, nightOf } from './kit/inks';
 import { robotRadius } from './layout';
 import { blinkOf, beatOf, type Poise, poiseOf, poseRobot, tipOf } from './motion';
 import {
@@ -27,8 +27,8 @@ import {
   part,
   rounded,
   shine,
-} from './parts';
-import { composerOf, lightsOf, rendererOf } from './render';
+} from './kit/parts';
+import { composerOf, lightsOf, rendererOf } from './kit/render';
 import { type RobotModel, robotModel, showFace, showFoam } from './robot-model';
 import { type CrateModel, crateYardOf } from './things-model';
 import { crateSize, type Face, type Motion, type Robot, worldOf } from './world';

@@ -9,10 +9,20 @@ import {
   Vector3,
 } from 'three';
 
-import { canvasOf, textureOf } from './drawings';
+import { canvasOf, textureOf } from './kit/drawings';
 import { steamVent, wall } from './layout';
-import { bake, ball, box, cylinder, groupOf, type Materials, part, ring, rounded } from './parts';
-import { emit, poolOf, type Puff, puffOf, stepPool } from './sprites';
+import {
+  bake,
+  ball,
+  box,
+  cylinder,
+  groupOf,
+  type Materials,
+  part,
+  ring,
+  rounded,
+} from './kit/parts';
+import { emit, poolOf, type Puff, puffOf, stepPool } from './kit/sprites';
 
 /** The wall clock: where its middle hangs on the back wall, above the bin and clear below the blue pipe, and its face's radius. */
 const clockAt = { x: 6.25, y: 1.28, radius: 0.235 } as const;

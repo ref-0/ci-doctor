@@ -1,6 +1,6 @@
 import { CanvasTexture, Mesh, MeshStandardMaterial, PlaneGeometry } from 'three';
 
-import { canvasOf, textureOf } from './drawings';
+import { canvasOf, textureOf } from './kit/drawings';
 import { bench } from './layout';
 import type { Robot, Stain } from './world';
 

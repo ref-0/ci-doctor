@@ -22,7 +22,7 @@ import {
 } from 'three';
 
 import { type Badge, type BadgeMount, badgeOf, wear, type WornHarness } from './badge-model';
-import { canvasOf, drawFace, textureOf } from './drawings';
+import { canvasOf, drawFace, textureOf } from './kit/drawings';
 import { robotRadius } from './layout';
 import {
   bake,
@@ -36,7 +36,7 @@ import {
   part,
   ring,
   rounded,
-} from './parts';
+} from './kit/parts';
 import type { Face, Trade } from './world';
 
 /**

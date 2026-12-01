@@ -1,4 +1,4 @@
-import { type Block, bench, inside, roam, robotRadius, type Spot } from './layout';
+import { type Block, bench, inside, roam, robotRadius, type Spot } from '../layout';
 
 /** The floor robots roam, as squares a robot can stand in or not: how many across and deep, each one's size, and which are taken. */
 export interface Grid {

@@ -2,7 +2,7 @@ import { Quaternion, Vector3 } from 'three';
 
 import { belt, bench, groundAt, pile, roam, wall } from './layout';
 import type { DroneKind, DroneModel } from './machines-model';
-import { ledge, type Ledges } from './physics';
+import { ledge, type Ledges } from './kit/physics';
 
 /**
  * How a drone is getting on: flying its course; held in the visitor's hand; thrown, tumbling

@@ -19,9 +19,9 @@ import {
   sprayFrom,
   stations,
   switchSpot,
-} from './layout';
+} from '../layout';
 import { clearBetween, gridOf, pathBetween, takenAt } from './paths';
-import { homeOf, worldOf } from './world';
+import { homeOf, worldOf } from '../world';
 
 const wall: Block = { x: 0, z: 0, halfWidth: 0.4, halfDepth: 2.5, turn: 0, top: 0.4 };
 

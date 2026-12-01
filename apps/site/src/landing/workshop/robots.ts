@@ -38,11 +38,11 @@ import {
   strand,
   takeOn,
 } from './hauler';
-import { aloftAt, flightOf, landedAt } from './coat-flight';
-import { arcAt, hop, hopAt } from './ledges';
+import { aloftAt, flightOf, landedAt } from './kit/coat-flight';
+import { arcAt, hop, hopAt } from './kit/ledges';
 import { descend, leave, note, type Rider, stepLimbo, stop } from './limbo';
-import { clearBetween, pathBetween, standBy, takenAt } from './paths';
-import { type Hit, resting, stepBodies, type Vec } from './physics';
+import { clearBetween, pathBetween, standBy, takenAt } from './kit/paths';
+import { type Hit, resting, stepBodies, type Vec } from './kit/physics';
 import { lineOf, markStory, stepStory } from './story';
 import { planOrder, type UpgradeSkill, upgrades } from './upgrades';
 import {
