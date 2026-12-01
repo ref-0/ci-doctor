@@ -1,0 +1,37 @@
+import { Button, Popover, PopoverContent, PopoverTrigger } from '@ref0/ui';
+import { InfoIcon } from '@ref0/ui/icons';
+import type { ReactNode } from 'react';
+
+/**
+ * More about what it sits beside, a press away: a small information button that opens a popover
+ * with the words. `label` names the button for a screen reader, such as "About Cost".
+ */
+export function Info({
+  label,
+  className,
+  children,
+}: {
+  readonly label: string;
+  readonly className?: string;
+  readonly children: ReactNode;
+}) {
+  return (
+    <Popover>
+      <PopoverTrigger
+        render={
+          <Button
+            variant="ghost"
+            size="icon-xs"
+            aria-label={label}
+            className={`shrink-0 text-muted-foreground hover:text-foreground ${className ?? ''}`}
+          />
+        }
+      >
+        <InfoIcon />
+      </PopoverTrigger>
+      <PopoverContent aria-label={label} className="w-72 gap-2 p-3 text-body-s">
+        {children}
+      </PopoverContent>
+    </Popover>
+  );
+}

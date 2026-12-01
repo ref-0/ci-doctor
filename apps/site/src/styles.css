@@ -1,0 +1,52 @@
+/* ref0's tokens, theme and Tailwind from @ref0/ui, its fonts (700 for the score cards' numbers), its base styles and type, the landing page's headline and score cards, and this app's files to scan for classes. */
+@import '@fontsource/host-grotesk/400.css';
+@import '@fontsource/host-grotesk/500.css';
+@import '@fontsource/host-grotesk/700.css';
+@import '@fontsource/ibm-plex-mono/400.css';
+@import '@fontsource/ibm-plex-mono/500.css';
+@import '@ref0/ui/styles.css';
+@import '@ref0/ui/base.css';
+@import './landing/landing.css';
+@source './';
+
+/*
+ * ci-doctor's own tokens over ref0's, on this site only; ref0's product keeps its own.
+ *
+ * Primary: a blue, the hue of the checks card's marks and the job graph's work bars, apart from the score's
+ * red to green. It fills the default button, the tab under the open page and the header's current page.
+ * White on the light blue is 6.1:1 and ink on the dark one 7.5:1, worked out from the OKLCH values.
+ *
+ * Card shadow: cards stand a little further off the page than ref0's puts them, a closer, darker edge and a
+ * wider, softer fall, darker still on dark, where black on a near-black page shows little, under a brighter
+ * top edge.
+ *
+ * Forced colors keep the system's.
+ */
+:root,
+[data-theme],
+[data-contrast],
+svg {
+  --primary: light-dark(oklch(50% 0.2 263), oklch(72% 0.14 263));
+  --primary-foreground: light-dark(oklch(99% 0 0), oklch(18% 0.03 263));
+  --shadow-card:
+    0 1px 2px -1px
+      light-dark(color-mix(in oklch, var(--shadow-tint) 22%, transparent), oklch(0% 0 0 / 0.7)),
+    0 8px 20px -10px
+      light-dark(color-mix(in oklch, var(--shadow-tint) 28%, transparent), oklch(0% 0 0 / 0.85)),
+    inset 0 1px 0 light-dark(transparent, oklch(100% 0 0 / 0.07));
+}
+
+@media (forced-colors: active) {
+  :root,
+  [data-theme],
+  [data-contrast],
+  svg {
+    --primary: ButtonText;
+    --primary-foreground: ButtonFace;
+  }
+}
+
+/* The open tab's bar takes the primary, as the default button does. */
+[data-slot='tabs-indicator'] {
+  background-color: var(--primary);
+}

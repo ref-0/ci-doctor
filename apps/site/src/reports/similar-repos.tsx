@@ -1,0 +1,196 @@
+import { Link, Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@ref0/ui';
+import { GitHubIcon } from '@ref0/ui/icons';
+
+import { PeerBars } from './peer-bars';
+import { toneOf } from './peer-tone';
+import { linesWords, type Peer, type Peers, type StoredReport } from './report';
+import { minutesWords } from './report-words';
+import { LanguageIcon } from './language-marks';
+import { ReportCard } from './report-card';
+import { SIMILAR } from './similar';
+import { ToolChip } from './tool-marks';
+
+/** How many stack items a row's chips show before the rest are counted. */
+const CHIPS = 4;
+
+/** A row of the table: a similar repo, or this one. */
+interface Row extends Peer {
+  readonly own: boolean;
+}
+
+const whole = new Intl.NumberFormat('en', { maximumFractionDigits: 0 });
+
+/** What a row's stack shares with this repo's, as small chips, the rest counted after them. */
+function Shared({ shared }: { readonly shared: ReadonlyArray<string> }) {
+  if (shared.length === 0) return null;
+
+  const more = shared.length - CHIPS;
+
+  return (
+    <span className="flex flex-wrap items-center gap-1" aria-label={`Shares ${shared.join(', ')}`}>
+      {shared.slice(0, CHIPS).map((name) => (
+        <ToolChip key={name} name={name} />
+      ))}
+      {more > 0 && <span className="font-mono text-mono-s text-muted-foreground">+{more}</span>}
+    </span>
+  );
+}
+
+/** A minutes figure for the table, or a dash for none. */
+const tableMinutes = (minutes: number | null) => (minutes === null ? '–' : minutesWords(minutes));
+
+/** A count of CI minutes for the table, whole, or a dash for none. */
+const tableCount = (count: number | null) => (count === null ? '–' : whole.format(count));
+
+/** A repo's full name, free to break after its owner on a narrow table. */
+export function RepoName({ repo }: { readonly repo: string }) {
+  const slash = repo.indexOf('/') + 1;
+
+  return (
+    <>
+      {repo.slice(0, slash)}
+      <wbr />
+      {repo.slice(slash)}
+    </>
+  );
+}
+
+/**
+ * One repo's row: its name, linked to its report unless it's this one, and to GitHub; its language,
+ * with its mark, and a link comparing it with this one; its shared stack under it.
+ */
+function RepoRow({ row, of }: { readonly row: Row; readonly of: string }) {
+  return (
+    <TableRow aria-selected={row.own || undefined}>
+      <TableCell className="whitespace-normal">
+        <div className="flex min-w-0 flex-col gap-1">
+          <span className="flex min-w-0 items-center gap-1.5">
+            {row.own ? (
+              <span className="font-medium break-words">
+                <RepoName repo={row.repo} />
+              </span>
+            ) : (
+              <a
+                href={`/${row.repo}`}
+                className="break-words underline-offset-[0.15em] hover:underline"
+              >
+                <RepoName repo={row.repo} />
+              </a>
+            )}
+            <a
+              href={`https://github.com/${row.repo}`}
+              aria-label={`${row.repo} on GitHub`}
+              className="shrink-0 rounded-sm p-0.5 text-muted-foreground hover:text-foreground"
+            >
+              <GitHubIcon className="size-3.5" />
+            </a>
+          </span>
+          <span className="flex items-center gap-1.5 text-muted-foreground">
+            {row.language !== null && (
+              <>
+                <LanguageIcon language={row.language} />
+                {row.language}
+              </>
+            )}
+            {row.language !== null && ' · '}
+            {row.own ? (
+              'this repo'
+            ) : (
+              <Link
+                href={`/compare/${of}/${row.repo}`}
+                variant="current"
+                className="hover:text-foreground"
+              >
+                Compare
+              </Link>
+            )}
+          </span>
+          <Shared shared={row.shared} />
+        </div>
+      </TableCell>
+      <TableCell className="text-right font-mono text-mono-s tabular-nums max-sm:hidden">
+        {row.lines === null ? '–' : linesWords(row.lines)}
+      </TableCell>
+      <TableCell className="text-right font-mono text-mono-s tabular-nums">
+        {tableMinutes(row.waitP50)}
+      </TableCell>
+      <TableCell className="text-right font-mono text-mono-s tabular-nums max-sm:hidden">
+        {tableCount(row.minutesPerMergedPr)}
+      </TableCell>
+      <TableCell className="text-right">
+        <span
+          className="font-mono text-mono-m font-medium text-(--tone) tabular-nums"
+          style={toneOf(row.score)}
+        >
+          {row.score}
+        </span>
+      </TableCell>
+    </TableRow>
+  );
+}
+
+/**
+ * Similar repos: the scored repos of this size nearest in lines of code and PR traffic, with a main
+ * language in common and the most stack shared, as bars of their PR wait beside this one's, fastest
+ * first, then the nearest ten and this one as a table by score, each linking to its report.
+ * With no similar repo it draws nothing.
+ */
+export function SimilarRepos({
+  report,
+  peers,
+}: {
+  readonly report: StoredReport;
+  readonly peers: Peers;
+}) {
+  const { score } = report;
+  const similar = peers.similar.slice(0, SIMILAR);
+  if (score === null || similar.length === 0) return null;
+
+  const rows: ReadonlyArray<Row> = [
+    ...similar.map((peer) => ({ ...peer, own: false })),
+    {
+      repo: report.repo,
+      lines: report.profile.linesOfCode,
+      language: report.profile.languages[0]?.[0] ?? null,
+      waitP50: report.wait.p50,
+      minutesPerMergedPr: report.efficiency.jobMinutesPerMergedPr,
+      usdPerMergedPr: report.efficiency.usdPerMergedPr ?? null,
+      score,
+      shared: [],
+      own: true,
+    },
+  ].toSorted((a, b) => b.score - a.score || a.repo.localeCompare(b.repo));
+
+  return (
+    <ReportCard
+      id="similar-repos"
+      title="Similar repos"
+      description={`The ${similar.length} ${report.size} repos nearest in lines of code and PR traffic, sharing a main language and stack where they can.`}
+    >
+      <PeerBars
+        caption="PR wait p50, fastest first"
+        rows={rows.flatMap((row) =>
+          row.waitP50 === null ? [] : [{ repo: row.repo, value: row.waitP50, own: row.own }],
+        )}
+        words={minutesWords}
+        score={score}
+      />
+      <Table>
+        <TableHeader>
+          <TableRow>
+            <TableHead>Repo</TableHead>
+            <TableHead className="text-right max-sm:hidden">Lines</TableHead>
+            <TableHead className="text-right">PR wait p50</TableHead>
+            <TableHead className="text-right max-sm:hidden">CI min / merged PR</TableHead>
+            <TableHead className="text-right">Score</TableHead>
+          </TableRow>
+        </TableHeader>
+        <TableBody>
+          {rows.map((row) => (
+            <RepoRow key={row.repo} row={row} of={report.repo} />
+          ))}
+        </TableBody>
+      </Table>
+    </ReportCard>
+  );
+}
