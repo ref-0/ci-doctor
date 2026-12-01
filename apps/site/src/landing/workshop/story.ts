@@ -1,3 +1,4 @@
+import type { Caption, Tone } from './models/console-model';
 import type { Reading } from './layout';
 import { upgrades } from './upgrades';
 import { brokenLine, type Line, type Mark, stackOf, type Upgrade, type World } from './world';
@@ -113,23 +114,6 @@ const drift = (world: World) => {
   story.cheered = false;
   story.drifts++;
 };
-
-/** A signal a caption or a number shows in: a problem, a warning, work going on, or all's well. */
-export type Tone = 'conflict' | 'attention' | 'active' | 'done';
-
-/** One of the line's numbers as the caption shows it: its value, or a dash until ci-doctor measured it, its label and its tone. */
-export interface Metric {
-  readonly value: string;
-  readonly label: string;
-  readonly tone: Tone;
-}
-
-/** What the caption over the workshop says: a line on where the story is, in its tone, and the line's numbers. */
-export interface Caption {
-  readonly tone: Tone;
-  readonly title: string;
-  readonly metrics: ReadonlyArray<Metric>;
-}
 
 /** A number's tone: done at or under `good`, a warning at or under `poor`, a problem past it. */
 const toneOf = (value: number, good: number, poor: number): Tone => {

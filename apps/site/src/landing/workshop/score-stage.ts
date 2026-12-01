@@ -1,3 +1,4 @@
+import { harnesses, harnessGlyphs } from '@ref0/ui/icons';
 import {
   Color,
   Mesh,
@@ -15,7 +16,15 @@ import { dress } from './models/costumes';
 import { canvasOf, drawCacheStamp, textureOf, type Face } from './kit/drawings';
 import { type Inks, inksOf, nightOf } from './kit/inks';
 import { robotRadius, switchBox } from './layout';
-import { blinkOf, beatOf, type Poise, poiseOf, poseRobot, tipOf } from './models/motion';
+import {
+  blinkOf,
+  beatOf,
+  type Poise,
+  poiseOf,
+  poseRobot,
+  tipOf,
+  type Motion,
+} from './models/motion';
 import {
   bake,
   cylinder,
@@ -30,8 +39,8 @@ import {
 } from './kit/parts';
 import { composerOf, lightsOf, rendererOf } from './kit/render';
 import { type RobotModel, robotModel, showFace, showFoam } from './models/robot-model';
-import { type CrateModel, crateYardOf } from './models/things-model';
-import { crateSize, type Motion, type Robot, worldOf } from './world';
+import { type CrateModel, crateYardOf, crateSize } from './models/things-model';
+import { type Robot, worldOf } from './world';
 
 /** One side of the change the stage shows: a score out of 100, the PR checks' wait in minutes, the score's colour, and its sticker's picture. */
 export interface StageSide {
@@ -558,6 +567,8 @@ export const openScoreStage = async ({
         trade: robot.trade,
         doctor: inks.primary,
         safety: inks.attention,
+        feet: robotRadius,
+        marks: { colors: harnesses, glyphs: harnessGlyphs },
       });
       dress(model, materials, robot);
       Object.assign(robot.body.position, { x, y: y + robotRadius, z });

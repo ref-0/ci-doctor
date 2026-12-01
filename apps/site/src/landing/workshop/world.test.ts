@@ -1,3 +1,4 @@
+import type { Circuit } from './models/lamps-model';
 import type { Face } from './kit/drawings';
 import { inside, type Spot } from './kit/physics';
 import { describe, expect, it } from 'vite-plus/test';
@@ -42,7 +43,6 @@ import {
   catching,
   emergingAt,
   possessing,
-  type Circuit,
   confiding,
   circuits,
   type Crate,

@@ -1,4 +1,4 @@
-import type { ToolKind } from './world';
+import type { ToolKind } from './models/things-model';
 
 /**
  * What the visitor does with what they hold, pressing F: knocks with the hammer, tightens with the

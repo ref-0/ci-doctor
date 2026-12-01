@@ -1,7 +1,7 @@
+import { type ToolKind, toolKinds } from './models/things-model';
 import { describe, expect, it } from 'vite-plus/test';
 
 import { plays, poseOf, toolUses, type Use } from './uses';
-import { type ToolKind, toolKinds } from './world';
 
 const used = Object.keys(plays).filter((use): use is Use => use in plays);
 

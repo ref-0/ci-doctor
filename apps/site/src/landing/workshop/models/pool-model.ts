@@ -9,7 +9,6 @@ import {
   TorusGeometry,
 } from 'three';
 
-import { pool } from '../layout';
 import { bake, cylinder, groupOf, part } from '../kit/parts';
 
 /**
@@ -21,6 +20,15 @@ export interface PoolModel {
   readonly group: Group;
   readonly step: (now: number, floater: Spot | null) => void;
   readonly splash: (at: Spot, now: number) => void;
+}
+
+/** Where the pool stands on the floor and its sizes: its rings' radius and thickness, and its water's height. */
+export interface Pool {
+  readonly x: number;
+  readonly z: number;
+  readonly radius: number;
+  readonly tube: number;
+  readonly water: number;
 }
 
 /** The colours of the pool's three rings, the lowest first: blue, cream and coral. */
@@ -44,11 +52,11 @@ interface Ripple {
 }
 
 /**
- * Builds the paddling pool where the layout puts it: three blown-up rings stacked into a wall, a
+ * Builds the paddling pool at `pool`: three blown-up rings stacked into a wall, a
  * valve on the top one, a pale floor, and water that bobs a little and carries ripples. The wall
  * and floor are baked into one unit.
  */
-export const poolModel = (): PoolModel => {
+export const poolModel = (pool: Pool): PoolModel => {
   const inner = pool.radius - pool.tube;
   const [top, valveAt] = [pool.tube * (1 + stacked * 2), -0.9];
   const white = vinylOf('#f6f3ea');

@@ -1,3 +1,7 @@
+import type { HaulPhase } from './models/hauler-model';
+import type { ToolKind } from './models/things-model';
+import type { Motion } from './models/motion';
+import type { Circuit } from './models/lamps-model';
 import type { Face, Say } from './kit/drawings';
 import {
   belt,
@@ -58,7 +62,6 @@ import {
   byShelf,
   catching,
   type Bringing,
-  type Circuit,
   circuits,
   type Crate,
   foamAt,
@@ -71,13 +74,11 @@ import {
   confiding,
   emergingAt,
   haulerMoving,
-  type HaulPhase,
   heavyEvery,
   hoist,
   homage,
   homeOf,
   inBin,
-  type Motion,
   onBelt,
   overShaft,
   possessing,
@@ -103,7 +104,6 @@ import {
   type Target,
   type Thing,
   type Tool,
-  type ToolKind,
   sunk,
   type Upgrade,
   upFront,

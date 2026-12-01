@@ -37,7 +37,17 @@ import {
   shows,
 } from '../kit/parts';
 import { extinguisherModel } from './hazards-model';
-import { crateSize, type BenchTool, type ToolKind } from '../world';
+
+/** The tools that rest on the benches, one of each. */
+export const toolKinds = ['wrench', 'hammer', 'magnifier', 'screwdriver', 'oilcan'] as const;
+
+/** A tool that rests on a bench, and any tool: one of the benches', or the fire extinguisher on its fire point. */
+export type BenchTool = (typeof toolKinds)[number];
+
+export type ToolKind = BenchTool | 'extinguisher';
+
+/** A crate's size. */
+export const crateSize = 0.4;
 
 /**
  * Each tool, built about its grip, its head toward +y, as it hangs, as a robot's tool: a sleek

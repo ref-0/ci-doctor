@@ -32,7 +32,23 @@ import {
   part,
   rounded,
 } from '../kit/parts';
-import type { Caption, Tone } from '../story';
+
+/** A signal a caption or a number shows in: a problem, a warning, work going on, or all's well. */
+export type Tone = 'conflict' | 'attention' | 'active' | 'done';
+
+/** One of the line's numbers as the caption shows it: its value, or a dash until ci-doctor measured it, its label and its tone. */
+export interface Metric {
+  readonly value: string;
+  readonly label: string;
+  readonly tone: Tone;
+}
+
+/** What the caption over the workshop says: a line on where the story is, in its tone, and the line's numbers. */
+export interface Caption {
+  readonly tone: Tone;
+  readonly title: string;
+  readonly metrics: ReadonlyArray<Metric>;
+}
 
 /**
  * What ci-doctor's hologram shows: where the story is and the line's numbers; ci-doctor's score,

@@ -15,7 +15,6 @@ import {
 
 import { canvasOf, drawNameplate, textureOf } from '../kit/drawings';
 import type { Inks } from '../kit/inks';
-import { belt, press, wall } from '../layout';
 import {
   bake,
   ball,
@@ -523,6 +522,16 @@ export interface PressModel {
 }
 
 /**
+ * Where the press hangs: across, where its head rests, over the belt's middle, from the back
+ * wall's face.
+ */
+export interface PressPlaces {
+  readonly press: { readonly x: number; readonly rest: number };
+  readonly belt: { readonly z: number };
+  readonly wall: { readonly z: number };
+}
+
+/**
  * Builds the cache press, hung on the back wall between two windows: a dark plate bolted to the
  * wall, an arm in safety paint reaching out over the belt on a brace, a dark cylinder at its end,
  * and the head that slides out of it, a steel ram in a return spring, an edge-lit aluminium platen
@@ -530,7 +539,12 @@ export interface PressModel {
  * looks down at the belt before the head, its lamp sits on the arm, and its name plate faces the
  * floor. Its body and its head are each baked on their own.
  */
-export const pressModel = (materials: Materials, inks: Inks, anisotropy: number): PressModel => {
+export const pressModel = (
+  materials: Materials,
+  inks: Inks,
+  anisotropy: number,
+  { press, belt, wall }: PressPlaces,
+): PressModel => {
   const paint = new MeshPhysicalMaterial({
     color: inks.attention,
     roughness: 0.42,

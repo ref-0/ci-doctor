@@ -1,7 +1,8 @@
+import type { Circuit } from './models/lamps-model';
 import type { Cue, Heard } from './kit/audio';
 import type { Say } from './kit/drawings';
 import { bin, kicker, pile, shelf, switchBox } from './layout';
-import type { Book, Circuit, Crate, Robot, Upgrade, World } from './world';
+import type { Book, Crate, Robot, Upgrade, World } from './world';
 
 /** A crate's state as the ear compares it frame to frame. */
 const crateState = (crate: Crate) => `${crate.place}:${crate.check}:${crate.cached}`;

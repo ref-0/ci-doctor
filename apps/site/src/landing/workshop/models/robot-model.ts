@@ -21,9 +21,15 @@ import {
   Vector3,
 } from 'three';
 
-import { type Badge, type BadgeMount, badgeOf, wear, type WornHarness } from './badge-model';
+import {
+  type Badge,
+  type BadgeMount,
+  badgeOf,
+  type StickerMarks,
+  wear,
+  type WornHarness,
+} from './badge-model';
 import { canvasOf, drawFace, textureOf, type Face } from '../kit/drawings';
-import { robotRadius } from '../layout';
 import {
   bake,
   ball,
@@ -37,7 +43,13 @@ import {
   ring,
   rounded,
 } from '../kit/parts';
-import type { Trade } from '../world';
+
+/**
+ * What a robot wears and how it builds: a welder welds its upgrades behind a mask, with no tool; a
+ * mechanic in a hard hat, a porter on tracks and a foreman in a vest work with the station's tool;
+ * ci-doctor wears its head mirror and stethoscope.
+ */
+export type Trade = 'welder' | 'mechanic' | 'porter' | 'foreman' | 'doctor';
 
 /**
  * A lump of the foam a robot wears: its mesh, its size when full, and how covered the robot must
@@ -166,9 +178,6 @@ const headlampOf = (mount: LampMount, lens: MeshStandardMaterial): Headlamp => {
   };
 };
 
-/** How high a standing robot's feet sit below its body's middle, which rests at its radius off the bench. */
-export const feet = robotRadius;
-
 /** The enamel a robot's shell is painted in, glossy under a clear coat, like a toy: the workers' off-white, or ci-doctor's colour. */
 const enamelOf = (color: string) =>
   new MeshPhysicalMaterial({
@@ -183,7 +192,7 @@ const enamelOf = (color: string) =>
 const workerEnamel = '#f2efe8';
 
 /** One leg, hung from its hip: a short dark strut and a big rounded boot, toes forward. */
-const legOf = (materials: Materials, enamel: Material, side: number) =>
+const legOf = (materials: Materials, enamel: Material, side: number, feet: number) =>
   groupOf(
     [
       part(cylinder(0.042, 0.042, 0.1, 14), materials.graphite, [0, -0.05, 0]),
@@ -472,7 +481,13 @@ const mechanicKit = (materials: Materials, safety: string, lens: Material): Kit 
  * a cargo frame on its back, a safety beacon on its head that turns while it moves, and two
  * headlights on its chassis.
  */
-const porterKit = (materials: Materials, enamel: Material, safety: string, lens: Material): Kit => {
+const porterKit = (
+  materials: Materials,
+  enamel: Material,
+  safety: string,
+  lens: Material,
+  feet: number,
+): Kit => {
   const wheels: Array<Group> = [];
   const track = (side: number) => {
     const spokes = [-0.12, 0, 0.12].map((z) => {
@@ -598,11 +613,13 @@ const kitOf = (
     safety,
     enamel,
     lens,
+    feet,
   }: {
     readonly anisotropy: number;
     readonly safety: string;
     readonly enamel: Material;
     readonly lens: Material;
+    readonly feet: number;
   },
 ): Kit => {
   switch (trade) {
@@ -611,7 +628,7 @@ const kitOf = (
     case 'mechanic':
       return mechanicKit(materials, safety, lens);
     case 'porter':
-      return porterKit(materials, enamel, safety, lens);
+      return porterKit(materials, enamel, safety, lens, feet);
     case 'foreman':
       return foremanKit(materials, safety, lens);
     case 'doctor':
@@ -639,12 +656,18 @@ export const robotModel = (
     trade,
     doctor,
     safety,
+    feet,
+    marks,
   }: {
     readonly serial: string;
     readonly mono: string;
     readonly trade: Trade;
     readonly doctor: string;
     readonly safety: string;
+    /** How high a standing robot's feet sit below its body's middle, which rests at its radius off the floor. */
+    readonly feet: number;
+    /** The marks its sticker may show, by harness. */
+    readonly marks: StickerMarks;
   },
 ): RobotModel => {
   const { canvas, context } = canvasOf(256, 160);
@@ -671,14 +694,15 @@ export const robotModel = (
     metalness: 0.3,
     roughness: 0.15,
   });
-  const kit = kitOf(trade, materials, { anisotropy, safety, enamel: trim, lens });
+  const kit = kitOf(trade, materials, { anisotropy, safety, enamel: trim, lens, feet });
   const headlamp = kit.lamp === null ? null : headlampOf(kit.lamp, lens);
 
   const [left, right] = [armOf(materials, trim, -1), armOf(materials, trim, 1)];
   if (kit.hand.length > 0) right.hand.add(...kit.hand);
 
   if (headlamp !== null && kit.lamp?.on === 'hand') left.hand.add(headlamp.group);
-  const legs = kit.tracks ?? ([legOf(materials, trim, -1), legOf(materials, trim, 1)] as const);
+  const legs =
+    kit.tracks ?? ([legOf(materials, trim, -1, feet), legOf(materials, trim, 1, feet)] as const);
   const antenna = groupOf(
     [
       part(cylinder(0.022, 0.03, 0.03, 12), materials.graphite, [0, 0.015, 0]),
@@ -766,7 +790,13 @@ export const robotModel = (
   const badge =
     kit.badge === null
       ? null
-      : badgeOf(materials, anisotropy, kit.badge.on === 'head' ? shell : kit.badge.on, kit.badge);
+      : badgeOf(
+          materials,
+          anisotropy,
+          kit.badge.on === 'head' ? shell : kit.badge.on,
+          kit.badge,
+          marks,
+        );
   drawFace(context, 'calm', 0, { x: 0, y: 0 });
   texture.needsUpdate = true;
 

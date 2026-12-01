@@ -30,57 +30,12 @@ import { isUpgradeSkill, slotOrder, type UpgradeSkill } from './upgrades';
 import { type Sill, sillOf } from './kit/ledges';
 import { type Limbo, limboOf, note } from './limbo';
 import type { Body, Ledges, Vec, Block, Spot } from './kit/physics';
-
-/** The tools that rest on the benches, one of each. */
-export const toolKinds = ['wrench', 'hammer', 'magnifier', 'screwdriver', 'oilcan'] as const;
-
-/** A tool that rests on a bench, and any tool: one of the benches', or the fire extinguisher on its fire point. */
-export type BenchTool = (typeof toolKinds)[number];
-
-export type ToolKind = BenchTool | 'extinguisher';
-
-/**
- * What a robot's arms, legs and head do, played by the scene: walking, carrying, each kind of
- * work, the little reactions, the dance moves, being held, thrown, down and getting up, bowing,
- * floating in the paddling pool, cowering under a raised hammer, and holding its hands up; and
- * the coated robot's ways aloft: hovering, flying fist first, drifting down and settling on its
- * feet.
- */
-export type Motion =
-  | 'stand'
-  | 'walk'
-  | 'run'
-  | 'reach'
-  | 'hammer'
-  | 'wrench'
-  | 'scan'
-  | 'oil'
-  | 'weld'
-  | 'poke'
-  | 'read'
-  | 'type'
-  | 'hop'
-  | 'wave'
-  | 'highFive'
-  | 'shake'
-  | 'groove'
-  | 'bot'
-  | 'twirl'
-  | 'disco'
-  | 'flail'
-  | 'dangle'
-  | 'tumble'
-  | 'lie'
-  | 'rise'
-  | 'bow'
-  | 'sweep'
-  | 'float'
-  | 'cower'
-  | 'handsUp'
-  | 'hover'
-  | 'soar'
-  | 'drift'
-  | 'alight';
+import type { Circuit } from './models/lamps-model';
+import type { HaulPhase, HeavyState } from './models/hauler-model';
+import type { Mode, Motion } from './models/motion';
+import type { Trade } from './models/robot-model';
+import type { StainKind } from './models/stains-model';
+import { type BenchTool, crateSize, type ToolKind, toolKinds } from './models/things-model';
 
 /**
  * Where a crate is: parked out of sight until a new build needs it, stacked in the hopper waiting
@@ -188,12 +143,6 @@ export interface Upgrade extends ThingOf<'upgrade'> {
 }
 
 export type Thing = Tool | Crate | Upgrade;
-
-/**
- * The workshop's lights, each on its own switch in the switch box: the lamps hung over the line,
- * the floodlights on their stands, and the lamps on the walls.
- */
-export type Circuit = 'ceiling' | 'floor' | 'wall';
 
 export const circuits: ReadonlyArray<Circuit> = ['ceiling', 'floor', 'wall'];
 
@@ -313,24 +262,8 @@ export type Work =
   | { readonly on: 'spot'; readonly spot: Spot }
   | { readonly on: 'stain'; readonly stain: Stain };
 
-/**
- * What a robot is doing with its body: working through its job, held by the visitor, flying after
- * a throw or a knock, down where it landed, getting up, sinking down the bin's elevator shaft
- * to main after the visitor dropped it in, or below, in the stop between the workshop and main,
- * when the visitor followed it down; or, for the coated robot let go by the visitor, aloft under
- * its own power, on the flight in `aloft`.
- */
-export type Mode = 'active' | 'held' | 'flying' | 'down' | 'rising' | 'sinking' | 'below' | 'aloft';
-
 /** Who a robot is: one of the workers, or ci-doctor, who measures the line, plans and checks the work. */
 export type Role = 'worker' | 'doctor';
-
-/**
- * What a robot wears and how it builds: a welder welds its upgrades behind a mask, with no tool; a
- * mechanic in a hard hat, a porter on tracks and a foreman in a vest work with the station's tool;
- * ci-doctor wears its head mirror and stethoscope.
- */
-export type Trade = 'welder' | 'mechanic' | 'porter' | 'foreman' | 'doctor';
 
 /** Each robot's trade, in the robots' order: ci-doctor last. */
 const trades: ReadonlyArray<Trade> = [
@@ -606,21 +539,6 @@ export interface World {
 }
 
 /**
- * What the hauler is doing: parked in its bay; taking its driver on; driving to the heavy box;
- * lifting it in its beam; taking it away past the screen's edge; driving back to its bay; letting
- * its driver off; or standing where a driver left it, the box still in its beam if it had it.
- */
-export type HaulPhase =
-  | 'parked'
-  | 'boarding'
-  | 'fetching'
-  | 'lifting'
-  | 'away'
-  | 'back'
-  | 'alighting'
-  | 'stranded';
-
-/**
  * The hauler: where it stands and which way it faces, what it's doing and for how long, who drives
  * it and who's coming to, the way it's driving and where to; how far its wheels have rolled and
  * how fast it goes; how far through lifting a box it is, 0 to 1, its boom stowed to its beam
@@ -641,12 +559,6 @@ export interface Hauler {
   lift: number;
   honkedAt: number;
 }
-
-/**
- * Whether a heavy box is about: none, one falling in from above, one on the floor waiting for the
- * hauler, or one held in the hauler's beam.
- */
-export type HeavyState = 'none' | 'falling' | 'waiting' | 'held';
 
 /**
  * The heavy box: whether it's about, where its middle is and its bottom's height, how fast it
@@ -770,9 +682,6 @@ const bodyAt = (
   grounded: true,
   perched: 0,
 });
-
-/** A crate's size. */
-export const crateSize = 0.4;
 
 /**
  * Where each tool rests, scattered on the benches where it's used, near their fronts: the hammer
@@ -2187,9 +2096,6 @@ export const inBin = (crate: Crate) => {
     position.y > bin.top - 0.1
   );
 };
-
-/** What a stain on the floor is: soot where something burned or blew up, oil the oil can dripped, or a scuff where something landed hard. */
-export type StainKind = 'scorch' | 'oil' | 'scuff';
 
 /**
  * A stain left on the floor: what it is, where its middle lies, how far across it spreads, which

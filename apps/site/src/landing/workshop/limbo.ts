@@ -1,6 +1,13 @@
 import type { Steer } from './kit/limbo-view';
 import type { Spot, Vec } from './kit/physics';
 import { bin, robotRadius } from './layout';
+import type {
+  BoardLine,
+  FreightState,
+  KeeperAct,
+  RiderAct,
+  TrainPhase,
+} from './models/limbo-model';
 
 /**
  * The stop under the workshop, between it and main, where a robot the visitor merged without a
@@ -129,7 +136,7 @@ export interface Rider {
   readonly position: Vec;
   readonly velocity: Vec;
   heading: number;
-  act: 'falling' | 'down' | 'led' | 'charging' | 'flung' | 'floored' | 'free' | 'still' | 'rising';
+  act: RiderAct;
   for: number;
   prone: number;
   goal: Spot | null;
@@ -142,7 +149,7 @@ export interface Rider {
  * rider has gone round the tunnel since the last one left, one way less the other.
  */
 export interface Train {
-  phase: 'away' | 'arriving' | 'boarding' | 'shut' | 'leaving';
+  phase: TrainPhase;
   for: number;
   x: number;
   doors: number;
@@ -161,15 +168,7 @@ export interface Train {
 export interface Keeper {
   readonly position: Vec;
   heading: number;
-  act:
-    | 'aboard'
-    | 'alighting'
-    | 'telling'
-    | 'bracing'
-    | 'warning'
-    | 'coming'
-    | 'stamping'
-    | 'boarding';
+  act: KeeperAct;
   for: number;
   door: number;
   met: number;
@@ -190,7 +189,7 @@ export interface Freight {
   readonly merge: Merge;
   readonly at: Vec;
   readonly from: Vec;
-  state: 'waiting' | 'boarding' | 'aboard';
+  state: FreightState;
   for: number;
 }
 
@@ -974,13 +973,6 @@ export const stepLimbo = (limbo: Limbo, seconds: number) => {
   stepTrain(limbo, seconds);
   stepKeeper(limbo, seconds);
 };
-
-/** A line on the stop's board: what merged, a remark on it, and what became of it. */
-export interface BoardLine {
-  readonly name: string;
-  readonly words: string;
-  readonly state: 'boarding' | 'departed' | 'held' | 'reverted';
-}
 
 /** What became of a merge, for the board: a red build and a robot are held, a robot sent back is reverted, and a build boards until its train has gone. */
 const stateOf = (limbo: Limbo, merge: Merge): BoardLine['state'] => {

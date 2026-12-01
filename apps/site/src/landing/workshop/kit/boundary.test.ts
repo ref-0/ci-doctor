@@ -10,10 +10,12 @@ const workshop = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 
 /**
  * Each layer under the composition: its folder, and the folders it may import from besides
- * three.js. The kit draws, moves and sounds with no idea of the scene.
+ * three.js. The kit draws, moves and sounds with no idea of the scene; the models build what the
+ * scene shows from the kit, told where it stands.
  */
 const layers: ReadonlyArray<{ readonly folder: string; readonly reads: ReadonlyArray<string> }> = [
   { folder: 'kit', reads: ['kit'] },
+  { folder: 'models', reads: ['kit', 'models'] },
 ];
 
 /** What an import names when it isn't a plain string: a module worked out as the code runs. */
@@ -103,10 +105,12 @@ const filesIn = (folder: string): ReadonlyArray<readonly [string, string]> =>
 
 describe("the workshop's layers", () => {
   it.each(layers)('keeps $folder/ to three.js and what it may read', ({ folder, reads }) => {
-    const files = filesIn(folder);
+    expect(crossingsIn(reads, filesIn(folder))).toEqual([]);
+  });
 
-    expect(files.map(([path]) => path)).toContain(`${folder}/boundary.test.ts`);
-    expect(crossingsIn(reads, files)).toEqual([]);
+  it('reads every file of a layer, this test among the kit', () => {
+    expect(filesIn('kit').map(([path]) => path)).toContain('kit/boundary.test.ts');
+    expect(filesIn('models').map(([path]) => path)).toContain('models/robot-model.ts');
   });
 
   it('names each file and import that crosses, however it loads', () => {
