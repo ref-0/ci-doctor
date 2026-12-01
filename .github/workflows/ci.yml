@@ -1,0 +1,92 @@
+# Checks the site, apps/site, on a pull request into main and on a push to main that changes it: its format and
+# lint, its types, its Worker's env types, its tests and its build, whose scenesStayLazy fails a build that loads
+# the 3D workshop with the home page. Workers Builds deploys main's build, as .agents/repo/ci.md says; this
+# workflow deploys nothing. `result` is the one job to require.
+#
+# Its paths are the site's and every root file its install, config or build reads. A change elsewhere runs no
+# job here: release.yml checks the scorer and the skills.
+name: CI
+
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - apps/site/**
+      - .github/workflows/ci.yml
+      - package.json
+      - pnpm-lock.yaml
+      - pnpm-workspace.yaml
+      - tsconfig.base.json
+      - vite.config.ts
+  push:
+    branches: [main]
+    paths:
+      - apps/site/**
+      - .github/workflows/ci.yml
+      - package.json
+      - pnpm-lock.yaml
+      - pnpm-workspace.yaml
+      - tsconfig.base.json
+      - vite.config.ts
+
+permissions:
+  contents: read
+
+# A pull request's newer push cancels its older run; each push to main runs.
+concurrency:
+  group: ci-${{ github.event_name == 'pull_request' && github.ref || github.sha }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  site:
+    name: The site
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 24
+          package-manager-cache: false
+      # pnpm at the root package.json's version, then the workspace as its lockfile pins it. No Git hooks: nothing
+      # commits here.
+      - name: Install
+        id: install
+        env:
+          VP_GIT_HOOKS: '0'
+        run: |
+          npm install --global --no-audit --no-fund "$(jq -r .packageManager package.json)"
+          pnpm install --frozen-lockfile
+      # Each check runs once the install has, even when the one before it failed, so one run reports every failure.
+      - name: Format and lint
+        if: ${{ !cancelled() && steps.install.outcome == 'success' }}
+        run: pnpm exec vp check apps/site
+      - name: Types
+        if: ${{ !cancelled() && steps.install.outcome == 'success' }}
+        run: pnpm --filter @ref0/ci-doctor-site check:types
+      - name: The Worker's env types match wrangler.jsonc
+        if: ${{ !cancelled() && steps.install.outcome == 'success' }}
+        run: pnpm --filter @ref0/ci-doctor-site types:env --check
+      - name: Tests
+        if: ${{ !cancelled() && steps.install.outcome == 'success' }}
+        run: pnpm exec vp test run
+      - name: Build
+        if: ${{ !cancelled() && steps.install.outcome == 'success' }}
+        run: pnpm --filter @ref0/ci-doctor-site build
+
+  # The one job to require: it fails unless the site's job passed.
+  result:
+    name: CI result
+    if: ${{ always() }}
+    needs: [site]
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    steps:
+      - name: Every job passed
+        env:
+          SITE: ${{ needs.site.result }}
+        run: |
+          echo "site: $SITE"
+          [ "$SITE" = success ]
