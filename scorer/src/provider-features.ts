@@ -532,11 +532,6 @@ export const FEATURES: Readonly<Record<string, Features>> = {
       how: 'A cutoff rejects new runner requests; checks run every five minutes and active resources keep accruing costs.',
       source: 'https://ubicloud.com/docs/about/pricing.md',
     },
-    cli: {
-      value: true,
-      how: 'ubi provides thin-client resource and VM management; per-job CI metrics support was not established.',
-      source: 'https://ubicloud.com/docs/quick-start/cli.md',
-    },
     api: {
       value: true,
       how: 'Beta REST resource APIs; index lists GitHub installations, repositories and cache listing/deletion endpoints.',
@@ -655,19 +650,19 @@ export const FEATURES: Readonly<Record<string, Features>> = {
       source: 'https://luxor.ai/docs/runners/limits-and-concurrency.md',
     },
     mcp: {
-      value: true,
+      value: false,
       how: 'Documentation/blog search and full Markdown retrieval only: search_docs, get_page, search_blog, get_post; no CI job telemetry tools in the metadata.',
       url: 'https://luxor.ai/mcp',
       source: 'https://luxor.ai/.well-known/mcp',
     },
     cli: {
-      value: true,
+      value: false,
       how: 'luxor CLI documented for sandbox authentication, session lifecycle, commands, files, SSH, volumes and snapshots; CI-job read commands not found.',
       url: 'https://luxor.ai/docs/sandbox/cli.md',
       source: 'https://luxor.ai/llms.txt',
     },
     api: {
-      value: true,
+      value: false,
       how: 'Public documentation search GET /api/search; SDK/API keys are also documented for Sandbox, not verified as a CI-job management API.',
       url: 'https://luxor.ai/api/search',
       source: 'https://luxor.ai/llms.txt',
@@ -775,7 +770,7 @@ export const FEATURES: Readonly<Record<string, Features>> = {
       source: 'https://celesto.ai/docs/ci/runner-sizes.md',
     },
     mcp: {
-      value: true,
+      value: false,
       how: 'Hosted cloud_computer_* tools for sandbox creation, commands, files and published apps; CI job tools not found.',
       url: 'https://mcp.celesto.ai/mcp',
       source: 'https://celesto.ai/llms.txt',
@@ -786,7 +781,7 @@ export const FEATURES: Readonly<Record<string, Features>> = {
       source: 'https://celesto.ai/docs/ci/cli.md',
     },
     api: {
-      value: true,
+      value: false,
       how: 'Cloud sandbox SDK/API documented; public CI job API reference not found.',
       url: 'https://celesto.ai/docs/cloud/overview.md',
       source: 'https://celesto.ai/docs/llms.txt',
@@ -834,7 +829,7 @@ export const FEATURES: Readonly<Record<string, Features>> = {
       source: 'https://docs.boat.dev/organizations/seats-and-limits.md',
     },
     mcp: {
-      value: true,
+      value: false,
       how: 'Documentation search and page reads only; operational CI data is exposed through CLI/API.',
       url: 'https://docs.boat.dev/mcp',
       source: 'https://docs.boat.dev/ai-tools.md',
@@ -872,18 +867,18 @@ export const FEATURES: Readonly<Record<string, Features>> = {
       source: 'https://docs.homemade.dev/ci-runners.md',
     },
     mcp: {
-      value: true,
+      value: false,
       how: 'One tool per public API operation: projects, VM/sandbox state, command output and files; no CI-specific analytics tools documented.',
       url: 'https://api.homemade.dev/mcp',
       source: 'https://docs.homemade.dev/remote-mcp.md',
     },
     cli: {
-      value: true,
+      value: false,
       how: 'VM lifecycle, terminals, SSH, sandbox commands and files; JSON output is available.',
       source: 'https://docs.homemade.dev/cli.md',
     },
     api: {
-      value: true,
+      value: false,
       how: 'Projects, VMs, throwaway sandboxes, commands and files; no CI-specific metrics API documented.',
       url: 'https://api.homemade.dev/openapi.json',
       source: 'https://docs.homemade.dev/sandboxes.md',
@@ -960,18 +955,18 @@ export const FEATURES: Readonly<Record<string, Features>> = {
       source: 'https://docs.run.cloud/limits.md',
     },
     mcp: {
-      value: true,
+      value: false,
       how: 'Mobile simulator sessions, screenshots, device logs, app assets and Xcode build logs; documentation does not promise CI-job analytics or Linux-runner metrics through MCP.',
       url: 'https://mcp.run.cloud/mcp',
       source: 'https://docs.run.cloud/integrations/mcp.md',
     },
     cli: {
-      value: true,
+      value: false,
       how: 'runcloud manages sandbox/mobile lifecycle, commands, SSH, snapshots, account state and credits; no CI-specific CPU/memory analytics documented.',
       source: 'https://docs.run.cloud/cli/latest.md',
     },
     api: {
-      value: true,
+      value: false,
       how: 'REST API and @run-cloud/sdk cover microVM sandboxes, snapshots, account state, assets and mobile sessions. A CI-job observability API was not established.',
       source: 'https://docs.run.cloud/cli/typescript-sdk.md',
     },
@@ -990,7 +985,7 @@ export const FEATURES: Readonly<Record<string, Features>> = {
       source: 'https://docs.archil.com/reference/byoc.md',
     },
     cli: {
-      value: true,
+      value: false,
       how: 'archil npm CLI reads/manages sandboxes and disks, runs commands, SSH and port forwards; no CI-specific resource analytics documented.',
       source: 'https://docs.archil.com/reference/archil-npm-cli.md',
     },
@@ -1355,7 +1350,7 @@ export const FEATURES: Readonly<Record<string, Features>> = {
       source: 'https://runjob.eu/docs/github-actions/github-actions-cache-and-persistent-storage',
     },
     api: {
-      value: true,
+      value: false,
       how: 'Declarative Kubernetes API for integrations, runner claims, desired configuration, persistent mount points and status; Terraform modules are also offered. No job-telemetry endpoint was established.',
       url: 'https://runjob.eu/docs/api',
       source: 'https://runjob.eu/docs/api/github-actions/github-runner-claim',

@@ -65,7 +65,7 @@ describe('usdAt4', () => {
     assert.equal(usdAt4(base, 'linux'), null);
   });
 
-  it("is 4 of Namespace's units for Linux, more for Windows, and none for macOS or arm64", () => {
+  it("is 4 of Namespace's units for Linux, more for Windows, its shape of 4 on macOS, and none for arm64", () => {
     const namespace = named('Namespace');
     assert.ok(namespace.units);
 
@@ -74,7 +74,8 @@ describe('usdAt4', () => {
       usdAt4(namespace, 'windows'),
       Math.round(4 * namespace.units.usd * namespace.units.windows * 1e6) / 1e6,
     );
-    assert.equal(usdAt4(namespace, 'macos'), null);
+    assert.equal(usdAt4(namespace, 'macos'), 0.04);
+    assert.equal(usdAt4({ ...namespace, units: { ...namespace.units, macos: { '6x14': 60 } } }, 'macos'), null);
     assert.equal(usdAt4(namespace, 'linuxArm'), null);
   });
 

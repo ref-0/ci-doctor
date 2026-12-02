@@ -110,9 +110,9 @@ export const priceLines = (provider: Provider): PriceLine[] =>
 
 /**
  * What 4 vCPUs of `system` cost a minute at a provider: 4 of its rate, or its table's price for 4; else its
- * named size of 4, the cheapest where it has two; else 4 of its units; or null where it prices none. The rate
- * comes first because a named size beside one is a runner for one purpose, as StarSling's review runner is,
- * and not what a job would pay.
+ * named size of 4, the cheapest where it has two; else 4 of its units, or on macOS its cheapest shape of 4;
+ * or null where it prices none. The rate comes first because a named size beside one is a runner for one
+ * purpose, as StarSling's review runner is, and not what a job would pay.
  */
 export const usdAt4 = (provider: Provider, system: System): number | null => {
   const rate = provider.rates?.[system];
@@ -128,9 +128,18 @@ export const usdAt4 = (provider: Provider, system: System): number | null => {
   );
   if (named.length > 0) return Math.min(...named);
 
-  if (provider.units === undefined || system === 'macos' || system === 'linuxArm') return null;
+  const { units } = provider;
+  if (units === undefined || system === 'linuxArm') return null;
 
-  return exact(COMPARED_VCPUS * provider.units.usd * (system === 'windows' ? provider.units.windows : 1));
+  if (system === 'macos') {
+    const shapes = Object.entries(units.macos).flatMap(([shape, count]) =>
+      shape.startsWith(`${COMPARED_VCPUS}x`) ? [exact(count * units.usd)] : [],
+    );
+
+    return shapes.length > 0 ? Math.min(...shapes) : null;
+  }
+
+  return exact(COMPARED_VCPUS * units.usd * (system === 'windows' ? units.windows : 1));
 };
 
 /** GitHub's own runners, as a provider's entry would name them: where its prices are, and when they were read. */
