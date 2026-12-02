@@ -26,6 +26,15 @@ import {
   reportMarkdownRepo,
   reportPageRepo,
 } from './reports/report-file';
+import {
+  isRunnersPath,
+  type RunnerRead,
+  runnerById,
+  runnerPathId,
+  type RunnersRead,
+} from './runners/runners';
+import { runnersFilePath, runnersJson, runnersMarkdown } from './runners/runners-file';
+import { readRunner, readRunners } from './runners/runners-store';
 import { origin } from './site';
 
 /** What a page reads of the request: a repo's stored report, on its report page's, and the rest below. */
@@ -43,6 +52,10 @@ export interface SiteContext {
   readonly findings?: FindingsRead | undefined;
   /** How the stored reports were measured, read on `/scores/how-it-works`. */
   readonly howItWorks?: HowItWorksRead | undefined;
+  /** How many scored repos are on each runner provider, read on `/runners`. */
+  readonly runners?: RunnersRead | undefined;
+  /** The scored repos on the provider a `/runners/<id>` path names. */
+  readonly runner?: RunnerRead | undefined;
 }
 
 declare module '@tanstack/react-start' {
@@ -98,7 +111,9 @@ const text = (body: string, type: string) =>
  * there too. `/<owner>/<name>.json` is that repo's
  * newest stored report, `/<owner>/<name>.md` the same as Markdown, `/badge/<owner>/<name>.svg` its
  * README badge, `/<owner>/<name>` its page and `/<owner>/<name>/history` every stored report of it.
- * `/compare/…` sets 2 or 3 repos side by side. Every other path is a page here.
+ * `/compare/…` sets 2 or 3 repos side by side. `/runners` is the runner providers' table,
+ * `/runners/<id>` one provider's page, and `/runners.json` and `/runners.md` the table for an agent.
+ * Every other path is a page here.
  */
 export default createServerEntry({
   fetch: async (request) => {
@@ -114,6 +129,25 @@ export default createServerEntry({
 
     const onGitHub = docsOnGitHub(url.pathname);
     if (onGitHub !== undefined) return Response.redirect(onGitHub, 308);
+
+    const runnersFile = runnersFilePath(url.pathname);
+    if (runnersFile === 'json') return text(runnersJson(), 'application/json');
+
+    if (runnersFile === 'markdown') return text(runnersMarkdown(), 'text/markdown');
+
+    if (isRunnersPath(url.pathname)) return await render(request, { runners: await readRunners() });
+
+    // A provider's page, ahead of the repo pages, whose `/<owner>/<name>` its path would match.
+    const runnerId = runnerPathId(url.pathname);
+
+    if (runnerId !== undefined) {
+      const runner = runnerById(runnerId);
+
+      return await render(
+        request,
+        runner === undefined ? {} : { runner: await readRunner(runner.name) },
+      );
+    }
 
     const reportOf = reportJsonRepo(url.pathname);
     if (reportOf !== undefined) return await reportJson(request, reportOf);

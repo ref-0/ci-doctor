@@ -13,7 +13,7 @@ const files = new Map([
 ]);
 
 const { render, guide } = vi.hoisted(() => ({
-  render: vi.fn<(request: Request) => Promise<Response>>(
+  render: vi.fn<(request: Request, options?: { readonly context?: unknown }) => Promise<Response>>(
     async () => new Response('page', { headers: { 'content-type': 'text/html; charset=utf-8' } }),
   ),
   guide: vi.fn<(request: Request) => Promise<Response>>(),
@@ -36,6 +36,8 @@ vi.mock('cloudflare:workers', () => ({
 }));
 
 const { default: entry } = await import('./server');
+
+const { runners } = await import('./runners/runners');
 
 /** The Worker as the runtime calls it, with no context: `server.ts` makes each page's. */
 const worker = { fetch: async (request: Request) => await entry.fetch(request, { context: {} }) };
@@ -128,7 +130,7 @@ describe('the rest', () => {
     expect(response.headers.get('location')).toBe(`${site}/scores?a=1`);
   });
 
-  it('lists the home and Scores pages in the sitemap', async () => {
+  it('lists the home, the Scores pages, Runners and each provider’s page in the sitemap', async () => {
     const response = await get('/sitemap.xml');
 
     expect(response.headers.get('content-type')).toBe('application/xml; charset=utf-8');
@@ -139,6 +141,8 @@ describe('the rest', () => {
       `${site}/scores`,
       `${site}/scores/how-it-works`,
       `${site}/scores/findings`,
+      `${site}/runners`,
+      ...runners.map(({ id }) => `${site}/runners/${id}`),
     ]);
   });
 
@@ -164,5 +168,36 @@ describe('the rest', () => {
     expect(render).toHaveBeenCalledOnce();
     expect(guide).not.toHaveBeenCalled();
     expect(await response.text()).toBe('page');
+  });
+});
+
+describe('the runners', () => {
+  it('draws /runners with how many repos are on each provider', async () => {
+    await get('/runners?need=macos');
+
+    expect(render.mock.lastCall?.[1]).toEqual({ context: { runners: { counts: {} } } });
+  });
+
+  it('draws a provider’s page with the repos on it, ahead of the repo pages its path would match', async () => {
+    await get('/runners/checklane');
+
+    expect(render.mock.lastCall?.[1]).toEqual({ context: { runner: { count: 0, repos: [] } } });
+  });
+
+  it('reads nothing for an id that names no provider, which the router answers as not found', async () => {
+    await get('/runners/nope');
+
+    expect(render.mock.lastCall?.[1]).toEqual({ context: {} });
+  });
+
+  it.each([
+    ['/runners.json', 'application/json; charset=utf-8', '"id": "checklane"'],
+    ['/runners.md', 'text/markdown; charset=utf-8', '| [Checklane]('],
+  ])('serves %s itself, for an agent', async (path, type, holds) => {
+    const response = await get(path);
+
+    expect(render).not.toHaveBeenCalled();
+    expect(response.headers.get('content-type')).toBe(type);
+    expect(await response.text()).toContain(holds);
   });
 });

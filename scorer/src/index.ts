@@ -77,4 +77,16 @@ export { costOf, priceOf, PRICES, providerOf } from './runners.ts';
 export type { Price } from './runners.ts';
 export { PROVIDERS } from './providers.ts';
 export type { Provider, Rate } from './providers.ts';
+export { FEATURES, FEATURES_READ, FEATURE_MEANINGS } from './provider-features.ts';
+export type { Fact, FeatureKey, Features, Stated } from './provider-features.ts';
+export {
+  COMPARED_VCPUS,
+  GITHUB,
+  SYSTEMS,
+  githubLines,
+  githubUsdAt4,
+  priceLines,
+  usdAt4,
+} from './provider-prices.ts';
+export type { PriceLine, System } from './provider-prices.ts';
 export { VERSION } from './version.ts';
