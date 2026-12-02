@@ -793,6 +793,19 @@ const runnersUsed = (used: Map<string, RunnerUse>) => {
     }));
 };
 
+/**
+ * The providers whose list prices priced a sampled job, most job minutes first, GitHub's runners under its
+ * one name: every one of them, though a report lists only the largest `MAX_RUNNERS`.
+ */
+const pricedProviders = (used: Map<string, RunnerUse>) => [
+  ...new Set(
+    [...used]
+      .filter(([, use]) => use.pricedMinutes > 0)
+      .sort((a, b) => b[1].minutes - a[1].minutes)
+      .map(([name]) => (/^GitHub[- ]/.test(name) ? 'GitHub' : name)),
+  ),
+];
+
 /** The most providers a report lists. */
 const MAX_RUNNERS = 8;
 
@@ -994,7 +1007,7 @@ const ciMinutes = (gh: Gh, repo: string, prRuns: Run[], isPrivate: boolean) => {
     /** The share of the sampled workflows' job minutes, each counted by its runs, whose runner's size is known; the rest count as standard runners. */
     sizedShare: share(sizedMinutes, sampledMinutes),
     /** The share of the cost that is each job rounded up to a whole minute, on the runners billed that way. */
-    roundingShare: share(rounding, usd),
+    roundingShare: share(Math.max(0, rounding), usd),
     /** The share of the sampled workflows' job minutes on runs that were cancelled, each counted as half a run. */
     cancelledShare: share(cancelledMinutes, sampledMinutes),
     /** The share of the sampled workflows' job minutes on runs that failed, each counted at its workflow's median. */
@@ -1006,6 +1019,7 @@ const ciMinutes = (gh: Gh, repo: string, prRuns: Run[], isPrivate: boolean) => {
     },
     slowestSteps: slowestSteps(steps),
     runners: runnersUsed(used),
+    pricedProviders: pricedProviders(used),
     workflows: byWorkflow.length,
     heavy,
     heavyNames: [...new Set([...heavy].map((workflow) => names.get(workflow) ?? workflow))],
@@ -1664,16 +1678,7 @@ export const measure = (gh: Gh, repo: string, days: number) => {
     runners: ci.runners,
     // The providers whose list prices the cost holds, GitHub's runners under its one name. Their pages are
     // `PRICES.sources`: a report holds no link but its guides'.
-    prices: {
-      date: PRICES.date,
-      providers: [
-        ...new Set(
-          ci.runners
-            .filter((r) => (r.pricedShare ?? 0) > 0)
-            .map((r) => (/^GitHub[- ]/.test(r.name) ? 'GitHub' : r.name)),
-        ),
-      ],
-    },
+    prices: { date: PRICES.date, providers: ci.pricedProviders },
     expectedMinutesPerMergedPr: r1(expectedMinutesPerMergedPr(profile.linesOfCode)),
     expectedWait: r1(
       expectedWait(profile.linesOfCode, profile.languages[0]?.[0] as string | undefined),

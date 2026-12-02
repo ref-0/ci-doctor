@@ -34,6 +34,8 @@ export interface Provider {
    * billed as run, and null where the provider's pages name no rounding, which counts as run.
    */
   readonly incrementSeconds: 1 | 60 | null;
+  /** Where a job is billed by the whole minute, the seconds past one it may run before the next is billed. */
+  readonly graceSeconds?: number;
   /** What a vCPU-minute, a size or any runner costs, by system. A system left out has no list price here. */
   readonly rates?: {
     readonly linux?: Rate;
@@ -45,10 +47,23 @@ export interface Provider {
   readonly sizes?: Readonly<Record<string, readonly [number, number | null]>>;
   /** A pattern whose first group is the vCPUs a label of this provider names, where the usual ones miss it. */
   readonly size?: string;
-  /** The vCPUs of a label that names no size. */
+  /**
+   * The vCPUs of a Linux or Windows label that names no size: the provider's bare label, or one that names
+   * Ubuntu, Linux or Windows. Any other label with no size has none, so a runner someone named after the
+   * provider isn't billed as one.
+   */
   readonly defaultVcpus?: number;
-  /** Namespace's unit minute: a vCPU with 2 GB, and what Windows and macOS multiply it by. */
-  readonly units?: { readonly usd: number; readonly windows: number; readonly macos: number };
+  /**
+   * Namespace's unit minute. A Linux shape is the larger of its vCPUs and half its GB of memory in units, and
+   * a Windows one `windows` times that, but for the shapes `linux` names with units of their own; a macOS
+   * shape has the units `macos` gives it and no others. A shape is written as its label writes it: "4x8".
+   */
+  readonly units?: {
+    readonly usd: number;
+    readonly windows: number;
+    readonly linux: Readonly<Record<string, number>>;
+    readonly macos: Readonly<Record<string, number>>;
+  };
   /** A pattern for labels the rates don't hold for, which stay unpriced. */
   readonly unpriced?: string;
   /** What a list price leaves out, or why there is none: a plan it needs, a default, a rate that changed. */
@@ -81,7 +96,8 @@ export const PROVIDERS: ReadonlyArray<Provider> = [
     incrementSeconds: 1,
     rates: { linux: 0.001 },
     defaultVcpus: 4,
-    note: 'The bare label is 4 vCPUs unless the organization changed its default.',
+    sizes: { 'checklane-kvm': [4, 0.004] },
+    note: 'A label with no size is 4 vCPUs unless the organization changed its default.',
   },
   {
     name: 'Depot',
@@ -90,9 +106,14 @@ export const PROVIDERS: ReadonlyArray<Provider> = [
     read: READ,
     labels: ['depot'],
     incrementSeconds: 1,
-    rates: { linux: 0.003, linuxArm: 0.003, windows: 0.004, macos: { flat: 0.08 } },
-    size: '^depot-[a-z]+-[\\d.]+(?:-arm)?-(\\d+)$',
+    rates: { linux: 0.003, linuxArm: 0.003, windows: 0.004 },
+    size: '^depot-[a-z]+-(?:[\\d.]+|latest)(?:-arm)?-(\\d+)$',
     defaultVcpus: 2,
+    sizes: {
+      'depot-macos-latest': [9, 0.08],
+      'depot-macos-26': [9, 0.08],
+      'depot-macos-15': [7, 0.08],
+    },
     note: 'Needs a plan, from $20 a month. Time is tracked by the second and billed in whole minutes for the month.',
   },
   {
@@ -102,9 +123,25 @@ export const PROVIDERS: ReadonlyArray<Provider> = [
     read: READ,
     labels: ['nscloud', 'namespace-profile'],
     incrementSeconds: 60,
-    units: { usd: 0.001, windows: 2, macos: 10 },
-    size: '-(\\d+)x\\d+\\b',
-    note: "A unit minute at a plan's prepaid $0.001; past the plan's units it costs $0.0015. A job is billed at least a minute, and rounded up past 15 seconds. A profile label names no size, so it has no price here.",
+    graceSeconds: 15,
+    units: {
+      usd: 0.001,
+      windows: 2,
+      linux: { '64x128': 80, '64x256': 160, '64x512': 320 },
+      macos: {
+        '4x7': 40,
+        '6x14': 60,
+        '6x28': 75,
+        '8x14': 80,
+        '12x28': 120,
+        '12x56': 180,
+        '16x28': 160,
+        '16x56': 200,
+      },
+    },
+    size: '^nscloud-.*-(\\d+)x\\d+\\b',
+    unpriced: '^namespace-profile\\b',
+    note: "A unit minute at a plan's prepaid $0.001; past the plan's units it costs $0.0015. A job is billed at least a minute, and its last 15 seconds or less aren't. A profile label names a profile the customer made, not a size, so it has no price here, and neither does Linux on Apple silicon.",
   },
   {
     name: 'WarpBuild',

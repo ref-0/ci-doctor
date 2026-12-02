@@ -1308,6 +1308,57 @@ describe('what efficiency is measured in', () => {
     assert.equal(own.detail.efficiency.minutesPerPr, hosted.detail.efficiency.minutesPerPr);
   });
 
+  it('names every provider whose prices the cost holds, past the eight a report lists', async () => {
+    const labels = [
+      'ubuntu-latest',
+      'blacksmith-4vcpu-ubuntu-2404',
+      'checklane-4vcpu-ubuntu-2404',
+      'depot-ubuntu-24.04-4',
+      'warp-ubuntu-2404-x64-4x',
+      'ubicloud-standard-4',
+      'groundbox-4vcpu',
+      'runloft-ubuntu-24.04-4cpu',
+      'jog-4vcpu',
+      'bitrise-runner-linux-pool',
+    ];
+    const routes = fakeRepo({ repo: PUBLIC, heads: 30 });
+    let runs = 0;
+    for (const [key, answer] of Object.entries(routes)) {
+      if (!/\/attempts\/1\/jobs\?page=1$/.test(key)) continue;
+      const run = answer.json as { jobs: { id: number; name: string; labels: string[] }[] };
+      const [job] = run.jobs;
+      const first = runs++;
+
+      // Each run starts a provider on, so the runs together use them all whatever part of a run is read.
+      run.jobs = labels.map((_, at) => ({
+        ...job!,
+        id: job!.id * 100 + at,
+        name: `test-${at}`,
+        labels: [labels[(first + at) % labels.length]!],
+      }));
+      for (const each of run.jobs)
+        routes[`repos/${PUBLIC}/actions/jobs/${each.id}/logs`] =
+          routes[`repos/${PUBLIC}/actions/jobs/${job!.id}/logs`]!;
+    }
+    const { runners, prices } = (await report(routes)).efficiency;
+
+    assert.equal(runners.length, 8);
+    assert.deepEqual(
+      [...prices.providers].sort(),
+      [
+        'Blacksmith',
+        'Checklane',
+        'Depot',
+        'GitHub',
+        'Groundbox',
+        'Jog',
+        'Runloft',
+        'Ubicloud',
+        'WarpBuild',
+      ].sort(),
+    );
+  });
+
   it("lists each provider's runners with its share of the job minutes, its cost and its queue", async () => {
     const routes = fakeRepo({ repo: PUBLIC, heads: 30 });
     const runs = (
@@ -1325,12 +1376,13 @@ describe('what efficiency is measured in', () => {
       ).jobs)
         job.labels = small ? ['ubuntu-latest'] : ['blacksmith-4vcpu-ubuntu-2404'];
     }
-    const { runners } = (await report(routes)).efficiency;
+    const { runners, prices } = (await report(routes)).efficiency;
 
     assert.deepEqual(
       runners.map((x: { name: string }) => x.name),
       ['Blacksmith', 'GitHub-hosted'],
     );
+    assert.deepEqual(prices.providers, ['Blacksmith', 'GitHub']);
     assert.equal(runners[0].label, 'blacksmith-4vcpu-ubuntu-2404');
     near(runners[0].minutesShare + runners[1].minutesShare, 1);
     near(runners[0].usdShare + runners[1].usdShare, 1);

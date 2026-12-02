@@ -21,12 +21,19 @@ interface Hit {
 const isOf = (label: string, start: string) =>
   label === start || (label.startsWith(start) && '-=/,'.includes(label[start.length]!));
 
-/** The provider whose runner `labels` name, with the label that says so, or null for GitHub's own and any other. */
+/**
+ * The provider whose runner `labels` name, with the label that says so, or null for GitHub's own and any
+ * other. Beside `self-hosted`, only a provider's named size counts: any other label that starts as a
+ * provider's does is a name someone gave their own runner.
+ */
 const hitOf = (labels: ReadonlyArray<string>): Hit | null => {
-  for (const raw of labels) {
-    const label = raw.toLowerCase();
-    const provider = PROVIDERS.find((p) => p.labels.some((start) => isOf(label, start)));
-    if (provider) return { provider, label: label.split('/')[0]! };
+  const names = labels.map((raw) => raw.toLowerCase());
+  const ownMachine = names.includes('self-hosted');
+
+  for (const name of names) {
+    const label = name.split('/')[0]!;
+    const provider = PROVIDERS.find((p) => p.labels.some((start) => isOf(name, start)));
+    if (provider && (!ownMachine || provider.sizes?.[label])) return { provider, label };
   }
 
   return null;
@@ -48,6 +55,12 @@ const sizeIn = ({ provider, label }: Hit): number | null => {
   return named > 0 ? named : null;
 };
 
+/** A provider's default size, for its bare label and one that names Ubuntu, Linux or Windows and no size. */
+const defaultSize = ({ provider, label }: Hit): number | null =>
+  provider.labels.includes(label) || /-(ubuntu|linux|windows)(-|$)/.test(label)
+    ? (provider.defaultVcpus ?? null)
+    : null;
+
 /** The first size a label names, or null. */
 const namedSize = (labels: ReadonlyArray<string>): number | null => {
   for (const label of labels) {
@@ -61,7 +74,7 @@ const namedSize = (labels: ReadonlyArray<string>): number | null => {
 /** The vCPUs of the runner that `labels` name, or null where the labels don't say. */
 export const vcpusOf = (labels: ReadonlyArray<string>, isPrivate: boolean): number | null => {
   const hit = hitOf(labels);
-  const size = (hit && sizeIn(hit)) ?? namedSize(labels) ?? hit?.provider.defaultVcpus ?? null;
+  const size = (hit && sizeIn(hit)) ?? namedSize(labels) ?? (hit && defaultSize(hit)) ?? null;
   if (size !== null || hit) return size;
 
   const standard = labels.map((label) => label.toLowerCase());
@@ -87,8 +100,8 @@ export const runnerOf = (labels: ReadonlyArray<string>): string | null =>
 
 // What a minute on a runner costs at its provider's list price, in US dollars. GitHub's prices are below, read
 // 30 Nov 2026; every other provider's are in `providers.ts`, each with its page and the day it was read. GitHub
-// bills each job's started minutes, and so do the providers whose `incrementSeconds` is 60; a provider whose
-// pages name no rounding counts as billed as run.
+// bills each job's started minutes, and so do the providers whose `incrementSeconds` is 60, but for the
+// `graceSeconds` one of them leaves unbilled; a provider whose pages name no rounding counts as billed as run.
 
 /** GitHub's name in a report's prices, and the page its prices were read from. */
 const GITHUB = [
@@ -144,10 +157,14 @@ const GITHUB_WINDOWS_ARM: Record<number, number> = {
   64: 0.194,
 };
 
-/** What a runner's minute costs and how its provider bills one: some round each job up to a whole minute. */
+/**
+ * What a runner's minute costs and how its provider bills one: some round each job up to a whole minute, and
+ * one of those leaves a job's last `graceSeconds` or less unbilled.
+ */
 export interface Price {
   usdPerMinute: number;
   wholeMinutes: boolean;
+  graceSeconds?: number;
 }
 
 const whole = (usdPerMinute: number | undefined): Price | null =>
@@ -171,7 +188,11 @@ const providerPrice = (hit: Hit): Price | null => {
   const bill = (usdPerMinute: number | null | undefined): Price | null =>
     usdPerMinute === undefined || usdPerMinute === null
       ? null
-      : { usdPerMinute, wholeMinutes: provider.incrementSeconds === 60 };
+      : {
+          usdPerMinute,
+          wholeMinutes: provider.incrementSeconds === 60,
+          ...(provider.graceSeconds === undefined ? {} : { graceSeconds: provider.graceSeconds }),
+        };
 
   const own = provider.sizes?.[label];
   if (own) return bill(own[1]);
@@ -184,10 +205,15 @@ const providerPrice = (hit: Hit): Price | null => {
   if (provider.units) {
     const shape = label.match(/-(\d+)x(\d+)\b/);
     if (!shape) return null;
-    const units = Math.max(Number(shape[1]), Number(shape[2]) / 2);
-    const system = macos ? provider.units.macos : windows ? provider.units.windows : 1;
+    const named = `${shape[1]}x${shape[2]}`;
+    const byRule = Math.max(Number(shape[1]), Number(shape[2]) / 2);
+    const units = macos
+      ? provider.units.macos[named]
+      : windows
+        ? byRule * provider.units.windows
+        : (provider.units.linux[named] ?? byRule);
 
-    return bill(units * system * provider.units.usd);
+    return bill(units === undefined ? undefined : units * provider.units.usd);
   }
 
   const system = macos
@@ -197,7 +223,7 @@ const providerPrice = (hit: Hit): Price | null => {
       : /-arm(64)?\b/.test(label)
         ? 'linuxArm'
         : 'linux';
-  const size = sizeIn(hit) ?? provider.defaultVcpus ?? null;
+  const size = sizeIn(hit) ?? defaultSize(hit);
 
   return bill(atRate(provider.rates?.[system], size));
 };
@@ -248,6 +274,15 @@ export const priceOf = (labels: ReadonlyArray<string>): Price | null => {
   return githubPrice(names, namedSize(labels));
 };
 
+/** The minutes a job of `minutes` is billed on `price`'s runner: at least one, where its provider bills by the whole minute. */
+const billedMinutes = (minutes: number, price: Price): number => {
+  if (!price.wholeMinutes) return minutes;
+  const whole = Math.floor(minutes);
+  const pastGrace = (minutes - whole) * 60 > (price.graceSeconds ?? 0);
+
+  return Math.max(1, whole + (pastGrace ? 1 : 0));
+};
+
 /** What a job of `minutes` on `price`'s runner costs, in US dollars. */
 export const costOf = (minutes: number, price: Price): number =>
-  (price.wholeMinutes ? Math.max(1, Math.ceil(minutes)) : minutes) * price.usdPerMinute;
+  billedMinutes(minutes, price) * price.usdPerMinute;

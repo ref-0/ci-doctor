@@ -40,8 +40,12 @@ describe('vcpusOf', () => {
 describe("a provider's sizes", () => {
   it("reads each provider's own way of naming a size, and its default", () => {
     assert.equal(vcpusOf(['checklane'], true), 4);
+    assert.equal(vcpusOf(['Checklane-8VCPU-Ubuntu-2404'], true), 8);
     assert.equal(vcpusOf(['depot-ubuntu-24.04'], true), 2);
     assert.equal(vcpusOf(['depot-ubuntu-24.04-arm-8'], true), 8);
+    assert.equal(vcpusOf(['depot-ubuntu-latest-8'], true), 8);
+    assert.equal(vcpusOf(['depot-macos-15'], true), 7);
+    assert.equal(vcpusOf(['depot-macos-latest'], true), 9);
     assert.equal(vcpusOf(['luxor-ubuntu-large-8c-16g'], true), 8);
     assert.equal(vcpusOf(['celesto-large'], true), 4);
     assert.equal(vcpusOf(['groundbox-macos'], true), null);
@@ -49,6 +53,29 @@ describe("a provider's sizes", () => {
     assert.equal(vcpusOf(['monkci-ubuntu-24.04-16'], true), 16);
     assert.equal(vcpusOf(['runs-on=1', 'runner=8cpu-linux-x64'], true), 8);
     assert.equal(vcpusOf(['bitrise-runner-linux-pool'], true), null);
+  });
+
+  it("guesses no size for a provider's label that names none, whatever the other labels say", () => {
+    assert.equal(vcpusOf(['blacksmith', 'ubuntu-latest'], false), null);
+    assert.equal(priceOf(['blacksmith', 'ubuntu-latest']), null);
+    assert.equal(priceOf(['blacksmith']), null);
+  });
+
+  it("gives a provider's default size only to its bare label and one that names a system", () => {
+    assert.equal(vcpusOf(['depot-ubuntu-latest'], true), 2);
+    assert.equal(vcpusOf(['depot-windows-2025'], true), 2);
+    assert.equal(vcpusOf(['depot-cache'], true), null);
+    assert.equal(priceOf(['depot-cache']), null);
+    assert.equal(vcpusOf(['depot-macos-14'], true), null);
+    assert.equal(priceOf(['depot-macos-14']), null);
+    assert.equal(vcpusOf(['checklane-kvm'], true), 4);
+    assert.equal(vcpusOf(['checklane-ubuntu-2604-kvm'], true), 4);
+    assert.equal(vcpusOf(['checklane-cache'], true), null);
+  });
+
+  it("reads no size from a Namespace profile's name, which the customer chose", () => {
+    assert.equal(vcpusOf(['namespace-profile-linux-4x8'], true), null);
+    assert.equal(priceOf(['namespace-profile-linux-4x8']), null);
   });
 });
 
@@ -60,10 +87,13 @@ describe('providerOf', () => {
     assert.equal(providerOf(['runs-on=1/runner=4cpu-linux-x64'])?.name, 'RunsOn');
     assert.equal(providerOf(['namespace-profile-default'])?.name, 'Namespace');
     assert.equal(providerOf(['tenki-ubuntu-medium-4c-8g'])?.name, 'Luxor');
+    assert.equal(providerOf(['Checklane-8VCPU-Ubuntu-2404'])?.name, 'Checklane');
     assert.equal(providerOf(['ubuntu-latest']), null);
     assert.equal(providerOf(['boatload']), null);
     assert.equal(providerOf(['warpspeed']), null);
     assert.equal(providerOf(['self-hosted', 'linux']), null);
+    assert.equal(providerOf(['self-hosted', 'depot-cache']), null);
+    assert.equal(providerOf(['Self-Hosted', 'checklane']), null);
   });
 });
 
@@ -150,9 +180,17 @@ describe('priceOf', () => {
     near(usd('depot-ubuntu-24.04-arm-16'), 0.048);
     near(usd('depot-windows-2025-4'), 0.016);
     near(usd('depot-macos-15'), 0.08);
+    near(usd('depot-ubuntu-latest-8'), 0.024);
+    near(usd('depot-windows-latest-16'), 0.064);
     near(usd('nscloud-ubuntu-22.04-amd64-8x16'), 0.008);
     near(usd('nscloud-ubuntu-22.04-amd64-4x16'), 0.008);
-    near(usd('nscloud-macos-sequoia-arm64-6x14'), 0.07);
+    near(usd('nscloud-ubuntu-22.04-amd64-8x8'), 0.008);
+    near(usd('nscloud-windows-2022-amd64-4x8'), 0.008);
+    near(usd('nscloud-ubuntu-24.04-amd64-64x128'), 0.08);
+    near(usd('nscloud-ubuntu-24.04-amd64-32x128'), 0.064);
+    near(usd('nscloud-windows-2022-amd64-32x128'), 0.128);
+    near(usd('nscloud-macos-sequoia-arm64-6x14'), 0.06);
+    near(usd('nscloud-macos-tahoe-arm64-12x56'), 0.18);
     near(usd('warp-ubuntu-latest-x64-16x'), 0.032);
     near(usd('warp-ubuntu-2404-arm64-4x'), 0.006);
     near(usd('warp-ubuntu-2604-arm64-6x-xfast'), 0.08);
@@ -164,21 +202,44 @@ describe('priceOf', () => {
   });
 
   it('rounds a job up to a whole minute only at a provider that bills that way', () => {
-    for (const label of [
-      'nscloud-ubuntu-24.04-amd64-4x8',
-      'warp-ubuntu-2404-x64-4x',
-      'ubicloud-standard-4',
-      'flamewill-4vcpu-16gb-ubuntu-2404',
-    ])
-      assert.equal(priceOf([label])?.wholeMinutes, true, label);
+    const rounds: Record<string, readonly [label: string, whole: boolean]> = {
+      Blacksmith: ['blacksmith-4vcpu-ubuntu-2404', true],
+      Checklane: ['checklane-4vcpu-ubuntu-2404', false],
+      Depot: ['depot-ubuntu-24.04-4', false],
+      Namespace: ['nscloud-ubuntu-24.04-amd64-4x8', true],
+      WarpBuild: ['warp-ubuntu-2404-x64-4x', true],
+      Ubicloud: ['ubicloud-standard-4', true],
+      Avrea: ['avrea-ubuntu-24.04-4-vcpu', false],
+      Luxor: ['luxor-ubuntu-medium-4c-8g', false],
+      Groundbox: ['groundbox-4vcpu', false],
+      Celesto: ['celesto-large', false],
+      boat: ['boat', false],
+      Homemade: ['homemade-small', false],
+      Instabox: ['instabox-medium', false],
+      'Run Cloud': ['runcloud-standard-4', false],
+      Archil: ['archil-ubuntu-24.04-4cpu', false],
+      StarSling: ['starsling-ubuntu-26.04', false],
+      Runloft: ['runloft-ubuntu-24.04-4cpu', false],
+      'Monk CI': ['monkci-ubuntu-24.04-4', false],
+      FlameWill: ['flamewill-4vcpu-16gb-ubuntu-2404', true],
+      Jog: ['jog-4vcpu', false],
+      FasterCI: ['fasterci-large', false],
+    };
 
-    for (const label of [
-      'checklane-4vcpu-ubuntu-2404',
-      'depot-ubuntu-24.04-4',
-      'avrea-ubuntu-24.04-4-vcpu',
-      'archil-ubuntu-24.04-4cpu',
-    ])
-      assert.equal(priceOf([label])?.wholeMinutes, false, label);
+    assert.deepEqual(
+      Object.keys(rounds),
+      PRICES.sources.slice(1).map(([name]) => name),
+    );
+
+    for (const [name, [label, whole]] of Object.entries(rounds)) {
+      assert.equal(providerOf([label])?.name, name, label);
+      assert.equal(priceOf([label])?.wholeMinutes, whole, label);
+    }
+  });
+
+  it('bills half a minute as run at a provider that bills by the second, and as a whole one where it rounds', () => {
+    near(costOf(0.5, priceOf(['jog'])!), 0.0006);
+    near(costOf(0.5, priceOf(['flamewill-2vcpu-8gb-ubuntu-2404'])!), 0.0009);
   });
 
   it("prices a provider's runner by its rate, its table of sizes or its named sizes", () => {
@@ -198,6 +259,8 @@ describe('priceOf', () => {
     near(usd('celesto'), 0.00025);
     near(usd('boat'), 0.0006);
     near(usd('boat/from=warm'), 0.0006);
+    near(usd('boat/from=gpu;cache=on'), 0.0006);
+    near(usd('Checklane-8VCPU-Ubuntu-2404'), 0.008);
     near(usd('homemade-small', 'self-hosted', 'linux', 'x64'), 0.00054);
     near(usd('instabox-medium'), 0.00056667);
     near(usd('runcloud-standard-4'), 0.00138888);
@@ -212,6 +275,9 @@ describe('priceOf', () => {
     near(usd('monkci-ubuntu-latest'), 0.064);
     near(usd('jog-max-8vcpu'), 0.0088);
     near(usd('fasterci-arm-large'), 0.012);
+    near(usd('flamewill-4vcpu-16gb-ubuntu-2404'), 0.0022);
+    near(usd('archil-ubuntu-24.04-8cpu'), 0.018);
+    near(usd('homemade-nano'), 0.0002);
   });
 
   it("gives no price where the labels don't say whose runner it is or what size", () => {
@@ -223,6 +289,8 @@ describe('priceOf', () => {
     assert.equal(priceOf(['runs-on=1/runner=4cpu-linux-x64']), null);
     assert.equal(priceOf(['depot-ubuntu-24.04-gpu']), null);
     assert.equal(priceOf(['warp-macos-15-arm64-9x']), null);
+    assert.equal(priceOf(['nscloud-macos-tahoe-arm64-10x20']), null);
+    assert.equal(priceOf(['self-hosted', 'depot-ubuntu-24.04-4']), null);
   });
 
   it("gives no price for a runner on terms a provider's list price leaves out", () => {
@@ -243,13 +311,29 @@ describe('priceOf', () => {
     assert.match(PRICES.date, /^\d{4}-\d{2}-\d{2}$/);
 
     for (const [name, url] of PRICES.sources) assert.match(url, /^https:\/\//, name);
+
+    const pages = new Map(PRICES.sources);
+
+    assert.equal(PRICES.sources[0][0], 'GitHub');
+    assert.equal(pages.get('Checklane'), 'https://checklane.sh/pricing');
+    for (const unpriced of ['Bitrise', 'RunsOn', 'RunJob', 'Blaze', 'Incredibuild'])
+      assert.equal(pages.has(unpriced), false, unpriced);
   });
 });
 
 describe('costOf', () => {
   it('rounds a job up to a whole minute only where the provider bills that way', () => {
     assert.equal(costOf(0.2, { usdPerMinute: 0.006, wholeMinutes: true }), 0.006);
+    assert.equal(costOf(2, { usdPerMinute: 0.01, wholeMinutes: true }), 0.02);
     assert.equal(costOf(2.1, { usdPerMinute: 0.01, wholeMinutes: true }), 0.03);
     assert.equal(costOf(0.5, { usdPerMinute: 0.008, wholeMinutes: false }), 0.004);
+  });
+
+  it("leaves a job's last 15 seconds or less unbilled at Namespace, past its first minute", () => {
+    const price = priceOf(['nscloud-ubuntu-24.04-amd64-4x8'])!;
+    const minutes = (seconds: number) => Math.round(costOf(seconds / 60, price) / 0.004);
+
+    assert.deepEqual([30, 70, 75, 76, 150].map(minutes), [1, 1, 1, 2, 3]);
+    assert.equal(priceOf(['warp-ubuntu-2404-x64-4x'])?.graceSeconds, undefined);
   });
 });
