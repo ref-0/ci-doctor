@@ -19,6 +19,7 @@ import {
   billedWords,
   needGroups,
   needs,
+  bestOf,
   perMinuteWords,
   type Runner,
   type RunnersRead,
@@ -29,20 +30,6 @@ import { RunnerLabel } from './runner-label';
 import { bestCell, stickyFirst, stickyFrame, stickyHead, TableCard } from './table-card';
 
 const dash = <span className="text-muted-foreground/60">–</span>;
-
-/** The place of the best of a row's numbers, or none where fewer than two have one or they tie. */
-export const bestOf = (
-  values: ReadonlyArray<number | null>,
-  better: 'higher' | 'lower',
-): number | undefined => {
-  const had = values.flatMap((value) => (value === null ? [] : [value]));
-  if (had.length < 2) return undefined;
-
-  const best = better === 'higher' ? Math.max(...had) : Math.min(...had);
-  if (had.filter((value) => value === best).length > 1) return undefined;
-
-  return values.indexOf(best);
-};
 
 /** The column of row names: held at the left, on the inset ground, in ink, so a row reads from its name. */
 const nameCell = cn(

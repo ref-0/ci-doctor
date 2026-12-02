@@ -1,7 +1,9 @@
-import { Card } from '@ref0/ui';
-import { ChevronLeftIcon } from '@ref0/ui/icons';
+import { Card, TableHead } from '@ref0/ui';
+import { ChevronLeftIcon, SortedDownIcon, SortedUpIcon, SortIcon } from '@ref0/ui/icons';
 import { cn } from '@ref0/ui/lib';
 import type { ReactNode } from 'react';
+
+import { Info } from '../info';
 
 /**
  * The frame a card's table scrolls in. From 1280 px, where the widest table fits, it doesn't
@@ -10,6 +12,12 @@ import type { ReactNode } from 'react';
  */
 export const stickyFrame =
   'max-h-[calc(100dvh-1rem)] overflow-auto overscroll-x-contain xl:max-h-none xl:overflow-visible';
+
+/**
+ * The frame a table too wide for the card scrolls in at every width, its head and first column
+ * held at the frame's edges, as `stickyFrame` does below 1280 px.
+ */
+export const scrollFrame = 'max-h-[calc(100dvh-1rem)] overflow-auto overscroll-x-contain';
 
 /** A table's head row group, held at the top while its rows scroll under it. */
 export const stickyHead =
@@ -25,6 +33,72 @@ export const stickyFirst = 'sticky left-0 z-10';
  */
 export const bestCell = 'ref0-subject well-deep font-medium text-primary';
 
+/** The arrow on a column's head: which way it's in order, or that it can be. */
+function SortArrow({ on, ascending }: { readonly on: boolean; readonly ascending: boolean }) {
+  if (!on) return <SortIcon aria-hidden="true" className="size-3.5 opacity-60" />;
+
+  return ascending ? (
+    <SortedUpIcon aria-hidden="true" className="size-3.5" />
+  ) : (
+    <SortedDownIcon aria-hidden="true" className="size-3.5" />
+  );
+}
+
+const sortButton =
+  '-mx-1 inline-flex h-9 items-center gap-1 rounded-sm px-1 uppercase outline-none hover:text-foreground focus-visible:outline-solid focus-visible:outline-[1.5px] focus-visible:outline-ring';
+
+/**
+ * A head the table can be put in order by: pressing it asks for its order, and again for the
+ * reverse. `ascending` says which way the table runs when it's in this column's order, or would
+ * on the first press. Its name, arrow and information button are on one line, and a unit, where
+ * it has one, on a quiet line under them.
+ */
+export function SortHead({
+  on,
+  ascending,
+  onSort,
+  rowSpan,
+  className,
+  info,
+  name,
+  unit,
+}: {
+  readonly on: boolean;
+  readonly ascending: boolean;
+  readonly onSort: () => void;
+  readonly rowSpan?: number;
+  readonly className?: string;
+  /** What the column claims, behind an information button beside its name. */
+  readonly info?: ReactNode;
+  /** Its name, which the information button is named by too. */
+  readonly name: string;
+  /** Its unit, on a line under the name, in the words' case. */
+  readonly unit?: string | undefined;
+}) {
+  return (
+    <TableHead
+      rowSpan={rowSpan}
+      aria-sort={on ? (ascending ? 'ascending' : 'descending') : undefined}
+      className={cn('align-bottom', on && 'text-foreground', className)}
+    >
+      <span className="inline-flex items-center gap-1">
+        <button type="button" onClick={onSort} className={sortButton}>
+          {name}
+          <SortArrow on={on} ascending={ascending} />
+        </button>
+        {info !== undefined && (
+          <Info label={`About ${name}`} className="normal-case">
+            {info}
+          </Info>
+        )}
+      </span>
+      {unit !== undefined && (
+        <span className="block pb-1.5 text-caption font-normal normal-case opacity-70">{unit}</span>
+      )}
+    </TableHead>
+  );
+}
+
 /**
  * A table as the Scores page draws one: inside a card, under a bar that names it, with what it
  * holds or what to do on the bar's right and a line of notes at its foot. It clips rather than
@@ -33,6 +107,7 @@ export const bestCell = 'ref0-subject well-deep font-medium text-primary';
 export function TableCard({
   id,
   title,
+  controls,
   action,
   footer,
   children,
@@ -40,6 +115,8 @@ export function TableCard({
   /** The heading's id, which names the section for a screen reader. */
   readonly id: string;
   readonly title: ReactNode;
+  /** What switches the table's view, beside its name. */
+  readonly controls?: ReactNode;
   readonly action?: ReactNode;
   readonly footer?: ReactNode;
   readonly children: ReactNode;
@@ -50,6 +127,7 @@ export function TableCard({
         <h2 id={id} className="min-w-0 flex-1 text-h4">
           {title}
         </h2>
+        {controls !== undefined && <div className="flex shrink-0 items-center">{controls}</div>}
         {action !== undefined && <div className="flex shrink-0 items-center">{action}</div>}
       </div>
       {children}

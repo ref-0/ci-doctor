@@ -416,6 +416,20 @@ export const inOrder = (
   return shown.toSorted(orders[sort]);
 };
 
+/** The place of the best of a row's numbers, or none where fewer than two have one or they tie. */
+export const bestOf = (
+  values: ReadonlyArray<number | null>,
+  better: 'higher' | 'lower',
+): number | undefined => {
+  const had = values.flatMap((value) => (value === null ? [] : [value]));
+  if (had.length < 2) return undefined;
+
+  const best = better === 'higher' ? Math.max(...had) : Math.min(...had);
+  if (had.filter((value) => value === best).length > 1) return undefined;
+
+  return values.indexOf(best);
+};
+
 /** The most providers set side by side: what a screen's width holds a column each of. */
 export const MAX_PICKED = 4;
 
@@ -441,7 +455,7 @@ export interface RunnersSearch {
 }
 
 /** The string a query's value is, from JSON's text of it, or none for a list, an object or a number. */
-const textIn = (json: string) => (/^"[^"\\]*"$/.test(json) ? json.slice(1, -1) : '');
+export const textIn = (json: string) => (/^"[^"\\]*"$/.test(json) ? json.slice(1, -1) : '');
 
 /**
  * The page's view from its query: the needs asked, the order, the providers picked, and whether
