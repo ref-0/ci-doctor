@@ -1,4 +1,5 @@
 import { cn } from '@ref0/ui/lib';
+import type { ReactNode } from 'react';
 
 import { RunnerMark } from './runner-mark';
 import { GITHUB, type Runner } from './runners';
@@ -13,7 +14,9 @@ export const heldCell = cn(
 /**
  * A row's provider, held at the table's left: a box that picks it to compare, then its mark and
  * name, leading to its page, GitHub's own named as what the others are set against. `quiet` draws
- * its name in the muted ink, for a provider listed without numbers.
+ * its name in the muted ink, for a provider listed without numbers. `beside` follows the name on
+ * its line, quietly, and `detail` is a second line under the mark and name, in the Baseline's
+ * place: such as the size and label of the runner a row is of.
  */
 export function ProviderCell({
   runner,
@@ -21,6 +24,8 @@ export function ProviderCell({
   full,
   onPick,
   quiet = false,
+  beside,
+  detail,
 }: {
   readonly runner: Runner;
   readonly picked: boolean;
@@ -28,35 +33,59 @@ export function ProviderCell({
   readonly full: boolean;
   readonly onPick: (picked: boolean) => void;
   readonly quiet?: boolean;
+  readonly beside?: ReactNode;
+  readonly detail?: ReactNode;
 }) {
+  const link = (
+    <a
+      href={`/runners/${runner.id}`}
+      className={cn(
+        'group/name flex w-fit items-center gap-2.5 font-medium',
+        quiet && 'font-normal text-muted-foreground hover:text-foreground',
+      )}
+    >
+      <RunnerMark id={runner.id} />
+      <span className="flex flex-col">
+        <span className="underline-offset-[0.15em] group-hover/name:underline">{runner.name}</span>
+        {runner.name === GITHUB && detail === undefined && (
+          <span className="text-caption font-normal text-muted-foreground">Baseline</span>
+        )}
+      </span>
+    </a>
+  );
+
   return (
-    <th scope="row" className={cn('px-3 py-2 text-left font-normal whitespace-nowrap', heldCell)}>
-      <span className="flex items-center gap-2.5">
+    <th
+      scope="row"
+      className={cn(
+        'px-3 text-left font-normal whitespace-nowrap',
+        detail === undefined ? 'py-2' : 'py-1.5',
+        heldCell,
+      )}
+    >
+      <span className={cn('flex gap-2.5', detail === undefined ? 'items-center' : 'items-start')}>
         <input
           type="checkbox"
           aria-label={`Compare ${runner.name}`}
           checked={picked}
           disabled={full && !picked}
           onChange={(event) => onPick(event.currentTarget.checked)}
-          className="size-3.5 shrink-0 cursor-pointer accent-foreground disabled:cursor-default disabled:opacity-40"
-        />
-        <a
-          href={`/runners/${runner.id}`}
           className={cn(
-            'group/name flex w-fit items-center gap-2.5 font-medium',
-            quiet && 'font-normal text-muted-foreground hover:text-foreground',
+            'size-3.5 shrink-0 cursor-pointer accent-foreground disabled:cursor-default disabled:opacity-40',
+            detail !== undefined && 'mt-[3px]',
           )}
-        >
-          <RunnerMark id={runner.id} />
-          <span className="flex flex-col">
-            <span className="underline-offset-[0.15em] group-hover/name:underline">
-              {runner.name}
+        />
+        {detail === undefined ? (
+          link
+        ) : (
+          <span className="flex min-w-0 flex-col gap-0.5">
+            <span className="flex items-center gap-2">
+              {link}
+              {beside}
             </span>
-            {runner.name === GITHUB && (
-              <span className="text-caption font-normal text-muted-foreground">Baseline</span>
-            )}
+            {detail}
           </span>
-        </a>
+        )}
       </span>
     </th>
   );

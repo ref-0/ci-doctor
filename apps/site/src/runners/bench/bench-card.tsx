@@ -3,11 +3,13 @@ import {
   Table,
   TableBody,
   TableCell,
-  TableHead,
   TableHeader,
   TableRow,
   ToggleGroup,
   ToggleGroupItem,
+  Tooltip,
+  TooltipContent,
+  TooltipTrigger,
 } from '@ref0/ui';
 import { cn, countOf } from '@ref0/ui/lib';
 import type { ReactNode } from 'react';
@@ -15,10 +17,9 @@ import type { ReactNode } from 'react';
 import { dateWords } from '../../reports/report-words';
 import type { System } from '../catalogue';
 import { ProviderCell } from '../provider-cell';
-import { RunnerLabel } from '../runner-label';
 import { MAX_PICKED, perMinuteWords, type Runner, runners, systemWords } from '../runners';
-import { bestCell, scrollFrame, SortHead, stickyFirst, stickyHead, TableCard } from '../table-card';
-import { BENCH, benchSystems, medianWords } from './bench';
+import { bestCell, SortHead, stickyFirst, stickyFrame, stickyHead, TableCard } from '../table-card';
+import { BENCH, benchSystems, type Measured, medianWords } from './bench';
 import {
   ascending,
   type BenchColumn,
@@ -40,7 +41,44 @@ const dash = <span className="text-muted-foreground/60">–</span>;
 const valueWords = (column: BenchColumn, value: number) =>
   column.metric === undefined ? perMinuteWords(value) : medianWords(value);
 
-/** One measured runner's row: its provider, the runner, then a number a column, the best drawn selected. */
+/**
+ * A measured runner's size, quietly, beside its provider's name: "4 vCPUs · 14.7 GiB". Below
+ * 640 px it's left out, so the held column leaves the numbers room; the provider's page has it.
+ */
+function SizeOf({ measured }: { readonly measured: Measured }) {
+  return (
+    <span className="hidden font-mono text-caption text-muted-foreground tabular-nums sm:inline">
+      {[
+        countOf(measured.vcpus, 'vCPU', 'vCPUs'),
+        measured.memoryGib === null ? undefined : `${measured.memoryGib} GiB`,
+      ]
+        .flatMap((part) => (part === undefined ? [] : [part]))
+        .join(' · ')}
+    </span>
+  );
+}
+
+/**
+ * A measured runner's `runs-on` label, under its provider's name, in a quiet line, whole wherever
+ * the table fits and cut short on a phone, then whole in a hint. Its provider's page has
+ * it with a button that copies it.
+ */
+function LabelOf({ measured }: { readonly measured: Measured }) {
+  return (
+    <Tooltip>
+      <TooltipTrigger
+        render={
+          <code className="block max-w-[8.5rem] truncate font-mono text-caption text-muted-foreground sm:max-w-[16rem]" />
+        }
+      >
+        {measured.label}
+      </TooltipTrigger>
+      <TooltipContent className="font-mono">{measured.label}</TooltipContent>
+    </Tooltip>
+  );
+}
+
+/** One measured runner's row: its provider and the runner, then a number a column, the best drawn selected. */
 function BenchLine({
   row,
   best,
@@ -59,20 +97,14 @@ function BenchLine({
 
   return (
     <TableRow className="group/row">
-      <ProviderCell runner={row.runner} picked={picked} full={full} onPick={onPick} />
-      <TableCell className="py-1.5 pr-4">
-        <span className="flex flex-col items-start gap-0.5">
-          <RunnerLabel label={measured.label} oneLine className="max-w-[11rem]" />
-          <span className="font-mono text-caption text-muted-foreground tabular-nums">
-            {[
-              countOf(measured.vcpus, 'vCPU', 'vCPUs'),
-              measured.memoryGib === null ? undefined : `${measured.memoryGib} GiB`,
-            ]
-              .flatMap((part) => (part === undefined ? [] : [part]))
-              .join(' · ')}
-          </span>
-        </span>
-      </TableCell>
+      <ProviderCell
+        runner={row.runner}
+        picked={picked}
+        full={full}
+        onPick={onPick}
+        beside={<SizeOf measured={measured} />}
+        detail={<LabelOf measured={measured} />}
+      />
       {benchColumns.map((column) => {
         const value = valueIn(row, column);
         const top = best.has(column.key);
@@ -82,7 +114,7 @@ function BenchLine({
             key={column.key}
             data-selected={top ? '' : undefined}
             className={cn(
-              'px-3 py-2 text-right font-mono text-mono-s tabular-nums last:pr-4',
+              'px-2.5 py-1.5 text-right font-mono text-mono-s tabular-nums last:pr-3',
               top && bestCell,
             )}
           >
@@ -112,7 +144,7 @@ function Unmeasured({
   readonly onPick: (id: string, on: boolean) => void;
   readonly onSystem: (system: System) => void;
 }) {
-  const span = benchColumns.length + 2;
+  const span = benchColumns.length + 1;
 
   return (
     <>
@@ -249,7 +281,7 @@ export function BenchCard({
           No providers match all selected filters.
         </p>
       ) : (
-        <Table containerClassName={scrollFrame}>
+        <Table containerClassName={stickyFrame}>
           <TableHeader className={stickyHead}>
             <TableRow className="hover:bg-transparent">
               <SortHead
@@ -257,15 +289,12 @@ export function BenchCard({
                 name="Provider"
                 className={cn(stickyFirst, 'z-30 bg-card pl-3')}
               />
-              <TableHead className="align-bottom">
-                <span className="inline-flex h-9 items-center">Runner</span>
-              </TableHead>
               {benchColumns.map((column) => (
                 <SortHead
                   key={column.key}
                   {...head(column.key)}
                   name={column.name}
-                  className="px-3 text-right last:pr-4"
+                  className="px-2.5 text-right last:pr-3"
                   unit={column.unit}
                   info={
                     <>

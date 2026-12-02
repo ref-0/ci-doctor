@@ -13,12 +13,6 @@ import { Info } from '../info';
 export const stickyFrame =
   'max-h-[calc(100dvh-1rem)] overflow-auto overscroll-x-contain xl:max-h-none xl:overflow-visible';
 
-/**
- * The frame a table too wide for the card scrolls in at every width, its head and first column
- * held at the frame's edges, as `stickyFrame` does below 1280 px.
- */
-export const scrollFrame = 'max-h-[calc(100dvh-1rem)] overflow-auto overscroll-x-contain';
-
 /** A table's head row group, held at the top while its rows scroll under it. */
 export const stickyHead =
   'sticky top-0 z-20 bg-card [&_tr:last-child>th]:shadow-[inset_0_-1px_0_var(--color-border)] [&_tr]:border-b-0';
