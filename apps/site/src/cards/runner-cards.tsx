@@ -289,9 +289,11 @@ export function ComparedCard({ picked }: { readonly picked: ReadonlyArray<Runner
                     {runner.usdAt4 === null ? '–' : perMinuteWords(runner.usdAt4)}
                   </Box>
                   <Box style={{ fontSize: 22, color: C.faint, whiteSpace: 'nowrap' }}>
-                    {runner.billedBy === undefined
-                      ? 'a minute'
-                      : `billed by the ${runner.billedBy}`}
+                    {runner.usdAt4 === null
+                      ? 'no list price'
+                      : runner.billedBy === undefined
+                        ? 'a minute'
+                        : `billed by the ${runner.billedBy}`}
                   </Box>
                 </Box>
                 <Box style={{ flexDirection: 'column', gap: 10 }}>
