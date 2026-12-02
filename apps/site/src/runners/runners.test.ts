@@ -279,6 +279,8 @@ describe('the providers picked to compare', () => {
     expect(viewOf({ with: 'depot', side: 1 })).toEqual({ with: 'depot' });
     expect(viewOf({ side: 1 })).toEqual({});
     expect(viewOf({ with: ['depot'] })).toEqual({});
+    expect(viewOf({ with: ['x,github,depot,y'], side: 1 })).toEqual({});
+    expect(viewOf({ need: ['x,macos,y'] })).toEqual({});
   });
 
   it('have a price at 4 vCPUs a system, an arm-only provider’s under arm64', () => {

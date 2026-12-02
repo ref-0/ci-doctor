@@ -1,5 +1,5 @@
 import { Link, Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@ref0/ui';
-import { cn } from '@ref0/ui/lib';
+import { cn, countOf } from '@ref0/ui/lib';
 import type { ReactNode } from 'react';
 
 import { dateWords } from '../reports/report-words';
@@ -90,13 +90,16 @@ function Numbers({
   values,
   better,
   words,
+  ranked = true,
 }: {
   readonly name: ReactNode;
   readonly values: ReadonlyArray<number | null>;
   readonly better: 'higher' | 'lower';
   readonly words: (value: number) => string;
+  /** False where the numbers aren't of like things, so none is the best. */
+  readonly ranked?: boolean;
 }) {
-  const best = bestOf(values, better);
+  const best = ranked ? bestOf(values, better) : undefined;
 
   return (
     <Row
@@ -106,7 +109,12 @@ function Numbers({
         value === null ? (
           dash
         ) : (
-          <span className={at === best ? 'font-medium text-foreground' : 'text-muted-foreground'}>
+          <span
+            className={cn(
+              at === best && 'font-medium text-foreground',
+              ranked && at !== best && 'text-muted-foreground',
+            )}
+          >
             {words(value)}
           </span>
         ),
@@ -115,11 +123,25 @@ function Numbers({
   );
 }
 
-/** A provider's cheapest macOS runner with a list price, which no two providers size alike. */
-const cheapestMac = (runner: Runner) =>
-  runner.prices
-    .flatMap(({ system, usd, size }) => (system === 'macos' && usd !== null ? [{ usd, size }] : []))
-    .toSorted((a, b) => a.usd - b.usd)[0];
+/**
+ * A provider's lowest macOS list price, with what it's for, since no two providers size a Mac alike:
+ * its cheapest runner of a size, or its rate where it prices by the vCPU.
+ */
+const cheapestMac = (runner: Runner) => {
+  const lines = runner.prices.flatMap(({ system, usd, size, vcpus }) =>
+    system === 'macos' && usd !== null ? [{ usd, size, sized: vcpus !== undefined }] : [],
+  );
+  const sized = lines.filter((line) => line.sized);
+
+  return (sized.length > 0 ? sized : lines).toSorted((a, b) => a.usd - b.usd)[0];
+};
+
+/** The system a measured runner is, in the words the prices use. */
+const systemOf = ({ system }: Measured) => {
+  const known = SYSTEMS.find((each) => each === system);
+
+  return known === undefined ? system : systemWords[known];
+};
 
 /** The x64 Linux runner runnersbench measured of each provider, or its arm64 one where that's all it has. */
 const measuredFor = (runner: Runner): Measured | undefined => {
@@ -142,7 +164,10 @@ export function Compared({
 }) {
   const span = picked.length + 1;
   const runs = picked.map(measuredFor);
-  const systems = new Set(runs.map((each) => each?.system));
+  const kinds = new Set(
+    runs.flatMap((each) => (each === undefined ? [] : [`${each.system} ${each.vcpus}`])),
+  );
+  const alike = kinds.size <= 1;
 
   return (
     <section aria-labelledby="compared" className="flex flex-col gap-3">
@@ -182,7 +207,7 @@ export function Compared({
             />
           ))}
           <Row
-            name="macOS, its cheapest size"
+            name="macOS, its lowest price"
             cells={picked.map((runner) => {
               const line = cheapestMac(runner);
 
@@ -225,7 +250,12 @@ export function Compared({
               each === undefined ? (
                 <span className="text-muted-foreground">Not measured</span>
               ) : (
-                <span className="font-mono text-mono-s break-all">{each.label}</span>
+                <span key={each.label}>
+                  <span className="block font-mono text-mono-s break-all">{each.label}</span>
+                  <span className="block text-body-s text-muted-foreground">
+                    {systemOf(each)}, {countOf(each.vcpus, 'vCPU', 'vCPUs')}
+                  </span>
+                </span>
               ),
             )}
           />
@@ -241,6 +271,7 @@ export function Compared({
               values={runs.map((each) => (each === undefined ? null : medianOf(each, metric.key)))}
               better={metric.better}
               words={medianWords}
+              ranked={alike}
             />
           ))}
           <Numbers
@@ -248,6 +279,7 @@ export function Compared({
             values={runs.map((each) => (each === undefined ? null : buildUsd(each)))}
             better="lower"
             words={perMinuteWords}
+            ranked={alike}
           />
 
           <Group span={span}>On ci-doctor</Group>
@@ -260,14 +292,14 @@ export function Compared({
         </TableBody>
       </Table>
       <p className="max-w-[44rem] text-body-s text-muted-foreground">
-        The best of a row&rsquo;s numbers is in ink. Prices are list prices in US dollars, without a
-        plan&rsquo;s included minutes, a discount or a monthly fee. The measurements are{' '}
-        <Link href={BENCH.site}>{BENCH.name}</Link>&rsquo;s, not ci-doctor&rsquo;s: the median of a
-        few runs of the same jobs on each runner, as of{' '}
+        The best of a row&rsquo;s numbers is in ink, where they&rsquo;re of like things. Prices are
+        list prices in US dollars, without a plan&rsquo;s included minutes, a discount or a monthly
+        fee. The measurements are <Link href={BENCH.site}>{BENCH.name}</Link>&rsquo;s, not
+        ci-doctor&rsquo;s: the median of a few runs of the same jobs on each runner, as of{' '}
         <time dateTime={BENCH.generatedOn}>{dateWords(BENCH.generatedOn)}</time>, so how each did
         then.
-        {systems.size > 1 &&
-          ' The runners measured here aren’t all the same system, so read across with care.'}{' '}
+        {!alike &&
+          ' The runners measured here aren’t all the same system and size, so none of their rows names a best.'}{' '}
         A dash is a price a provider doesn&rsquo;t list or a job that wasn&rsquo;t measured, and a
         dot an answer its pages don&rsquo;t give.
       </p>

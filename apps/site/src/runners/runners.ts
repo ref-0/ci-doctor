@@ -440,10 +440,13 @@ export interface RunnersSearch {
   readonly side?: 1 | undefined;
 }
 
+/** The string a query's value is, from JSON's text of it, or none for a list, an object or a number. */
+const textIn = (json: string) => (/^"[^"\\]*"$/.test(json) ? json.slice(1, -1) : '');
+
 /**
  * The page's view from its query: the needs asked, the order, the providers picked, and whether
- * they're side by side, which takes two. Each is left out when it's the usual one. A query's value
- * is read as JSON's text of it, less a string's quotes, so anything but a string names nothing.
+ * they're side by side, which takes two. Each is left out when it's the usual one. Anything
+ * but a string names nothing, a list of strings too.
  */
 export const viewOf = (search: {
   readonly need?: unknown;
@@ -451,9 +454,9 @@ export const viewOf = (search: {
   readonly with?: unknown;
   readonly side?: unknown;
 }): RunnersSearch => {
-  const need = needsOf(JSON.stringify(search.need ?? '').replace(/^"|"$/g, '')).join(',');
-  const sort = sortOf(JSON.stringify(search.sort ?? '').replace(/^"|"$/g, ''));
-  const picked = picksOf(JSON.stringify(search.with ?? '').replace(/^"|"$/g, ''));
+  const need = needsOf(textIn(JSON.stringify(search.need ?? ''))).join(',');
+  const sort = sortOf(textIn(JSON.stringify(search.sort ?? '')));
+  const picked = picksOf(textIn(JSON.stringify(search.with ?? '')));
   const side =
     picked.length >= MIN_COMPARED &&
     ['1', 'true'].includes(JSON.stringify(search.side ?? '').replace(/^"|"$/g, ''));

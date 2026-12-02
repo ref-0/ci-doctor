@@ -75,13 +75,16 @@ const fail = (what: string): never => {
   throw new Error(`runnersbench's file: ${what}`);
 };
 
-/** A number as the copy keeps it: four significant figures, which is more than three samples carry. */
+/**
+ * A number as the copy keeps it: seven significant figures, so a build a hair past a minute is still
+ * billed as past it. A page rounds what it shows.
+ */
 const rounded = (value: number | null | undefined) => {
   if (value === null || value === undefined) return null;
 
   if (!Number.isFinite(value) || value < 0) return fail(`a median of ${value}`);
 
-  return Number(value.toPrecision(4));
+  return Number(value.toPrecision(7));
 };
 
 const plain = (text: string, what: string) =>

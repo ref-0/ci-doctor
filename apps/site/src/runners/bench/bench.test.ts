@@ -104,6 +104,23 @@ describe('a measured runner', () => {
     expect(buildUsd(runner)).toBe(0.008);
   });
 
+  it('bills a build a hair past a minute as two, where the provider bills by the minute', () => {
+    const [runner] = blacksmith;
+    if (runner === undefined) throw new Error('the copy has no runner of Blacksmith’s');
+
+    const past = { ...runner, medians: { ...runner.medians, redisBuildSec: 60.001 } };
+
+    expect(buildUsd(past)).toBe(0.016);
+  });
+
+  it('keeps a median’s precision, so a page’s rounding can’t move a bill', () => {
+    const fine = measured.filter(({ medians }) =>
+      Object.values(medians).some((value) => value !== null && String(value).length > 6),
+    );
+
+    expect(fine.length).toBeGreaterThan(measured.length / 2);
+  });
+
   it('prices it by the second where the provider does', () => {
     const [runner] = measuredOf('checklane');
     if (runner === undefined) throw new Error('the copy has no runner of Checklane’s');
