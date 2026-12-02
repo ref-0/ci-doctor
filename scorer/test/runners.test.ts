@@ -63,6 +63,8 @@ describe("a provider's sizes", () => {
 
   it("gives a provider's default size only to its bare label and one that names a system", () => {
     assert.equal(vcpusOf(['depot-ubuntu-latest'], true), 2);
+    assert.equal(vcpusOf(['ubicloud-arm'], true), 2);
+    assert.equal(priceOf(['ubicloud-arm'])?.usdPerMinute, 0.00125);
     assert.equal(vcpusOf(['depot-windows-2025'], true), 2);
     assert.equal(vcpusOf(['depot-cache'], true), null);
     assert.equal(priceOf(['depot-cache']), null);
@@ -76,6 +78,8 @@ describe("a provider's sizes", () => {
   it("reads no size from a Namespace profile's name, which the customer chose", () => {
     assert.equal(vcpusOf(['namespace-profile-linux-4x8'], true), null);
     assert.equal(priceOf(['namespace-profile-linux-4x8']), null);
+    assert.equal(vcpusOf(['namespace-profile-linux-8vcpu'], true), null);
+    assert.equal(vcpusOf(['bitrise-runner-linux-16cpu'], true), null);
   });
 });
 
@@ -135,7 +139,7 @@ describe('the catalogue', () => {
 
   it('compiles each pattern', () => {
     for (const p of PROVIDERS)
-      for (const pattern of [p.size, p.unpriced]) if (pattern) new RegExp(pattern);
+      for (const pattern of [p.size, p.unpriced, p.custom]) if (pattern) new RegExp(pattern);
   });
 });
 

@@ -43,6 +43,10 @@ const hitOf = (labels: ReadonlyArray<string>): Hit | null => {
 export const providerOf = (labels: ReadonlyArray<string>): Provider | null =>
   hitOf(labels)?.provider ?? null;
 
+/** Whether a provider's label is one its customer named, which says nothing of the runner. */
+const isCustom = ({ provider, label }: Hit) =>
+  provider.custom !== undefined && new RegExp(provider.custom).test(label);
+
 /** The vCPUs a provider's label names: the size's own, then the provider's pattern, then the usual one. */
 const sizeIn = ({ provider, label }: Hit): number | null => {
   const own = provider.sizes?.[label]?.[0];
@@ -74,6 +78,7 @@ const namedSize = (labels: ReadonlyArray<string>): number | null => {
 /** The vCPUs of the runner that `labels` name, or null where the labels don't say. */
 export const vcpusOf = (labels: ReadonlyArray<string>, isPrivate: boolean): number | null => {
   const hit = hitOf(labels);
+  if (hit && isCustom(hit)) return null;
   const size = (hit && sizeIn(hit)) ?? namedSize(labels) ?? (hit && defaultSize(hit)) ?? null;
   if (size !== null || hit) return size;
 
@@ -184,7 +189,7 @@ const atRate = (rate: Rate | undefined, size: number | null): number | undefined
 /** A provider's price for the runner its label names. A GPU runner, and one whose label asks for other terms, has none. */
 const providerPrice = (hit: Hit): Price | null => {
   const { provider, label } = hit;
-  if (/gpu/.test(label) || label.includes(';')) return null;
+  if (/gpu/.test(label) || label.includes(';') || isCustom(hit)) return null;
   const bill = (usdPerMinute: number | null | undefined): Price | null =>
     usdPerMinute === undefined || usdPerMinute === null
       ? null

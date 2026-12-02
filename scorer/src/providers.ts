@@ -66,6 +66,11 @@ export interface Provider {
   };
   /** A pattern for labels the rates don't hold for, which stay unpriced. */
   readonly unpriced?: string;
+  /**
+   * A pattern for labels a customer names, a profile or a pool of machines: they give the provider and
+   * nothing else, so a size read from one would be the customer's word for it. No size and no price.
+   */
+  readonly custom?: string;
   /** What a list price leaves out, or why there is none: a plan it needs, a default, a rate that changed. */
   readonly note?: string;
 }
@@ -140,7 +145,7 @@ export const PROVIDERS: ReadonlyArray<Provider> = [
       },
     },
     size: '^nscloud-.*-(\\d+)x\\d+\\b',
-    unpriced: '^namespace-profile\\b',
+    custom: '^namespace-profile\\b',
     note: "A unit minute at a plan's prepaid $0.001; past the plan's units it costs $0.0015. A job is billed at least a minute, and its last 15 seconds or less aren't. A profile label names a profile the customer made, not a size, so it has no price here, and neither does Linux on Apple silicon.",
   },
   {
@@ -164,6 +169,7 @@ export const PROVIDERS: ReadonlyArray<Provider> = [
     rates: { linux: 0.001, linuxArm: 0.000625 },
     size: '^ubicloud-standard-(\\d+)\\b',
     defaultVcpus: 2,
+    sizes: { 'ubicloud-arm': [2, 0.00125] },
     note: 'An x64 job runs on a premium runner by default, at this price, and on a standard one at $0.000625 a vCPU-minute when the premium ones are busy or turned off.',
   },
   {
@@ -404,6 +410,7 @@ export const PROVIDERS: ReadonlyArray<Provider> = [
     read: READ,
     labels: ['bitrise-runner'],
     incrementSeconds: null,
+    custom: '^bitrise-runner\\b',
     note: "A label names a machine pool the customer made, not a size, so a job has no price here. Its Linux machines cost $0.003125 a vCPU-minute from a Build Hub plan's budget.",
   },
   {
