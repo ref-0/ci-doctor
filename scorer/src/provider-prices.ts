@@ -109,24 +109,28 @@ export const priceLines = (provider: Provider): PriceLine[] =>
   ]);
 
 /**
- * What 4 vCPUs of `system` cost a minute at a provider: its named size of 4, the cheapest where it has two,
- * else its table's, else 4 of its rate, or null where it prices none.
+ * What 4 vCPUs of `system` cost a minute at a provider: 4 of its rate, or its table's price for 4; else its
+ * named size of 4, the cheapest where it has two; else 4 of its units; or null where it prices none. The rate
+ * comes first because a named size beside one is a runner for one purpose, as StarSling's review runner is,
+ * and not what a job would pay.
  */
 export const usdAt4 = (provider: Provider, system: System): number | null => {
+  const rate = provider.rates?.[system];
+  if (typeof rate === 'number') return exact(COMPARED_VCPUS * rate);
+
+  if (rate !== undefined && 'flat' in rate) return rate.flat;
+
+  const tabled = rate?.byVcpus[COMPARED_VCPUS];
+  if (tabled !== undefined) return tabled;
+
   const named = Object.entries(provider.sizes ?? {}).flatMap(([label, [vcpus, usd]]) =>
     systemOf(label) === system && vcpus === COMPARED_VCPUS && usd !== null ? [usd] : [],
   );
   if (named.length > 0) return Math.min(...named);
 
-  if (provider.units !== undefined && system !== 'macos' && system !== 'linuxArm')
-    return exact(COMPARED_VCPUS * provider.units.usd * (system === 'windows' ? provider.units.windows : 1));
+  if (provider.units === undefined || system === 'macos' || system === 'linuxArm') return null;
 
-  const rate = provider.rates?.[system];
-  if (rate === undefined) return null;
-
-  if (typeof rate === 'number') return exact(COMPARED_VCPUS * rate);
-
-  return 'flat' in rate ? rate.flat : (rate.byVcpus[COMPARED_VCPUS] ?? null);
+  return exact(COMPARED_VCPUS * provider.units.usd * (system === 'windows' ? provider.units.windows : 1));
 };
 
 /** GitHub's own runners, as a provider's entry would name them: where its prices are, and when they were read. */

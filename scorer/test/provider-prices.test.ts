@@ -32,10 +32,9 @@ describe('usdAt4', () => {
     assert.equal(usdAt4({ ...base, rates: { linux: { byVcpus: { 2: 0.004 } } } }, 'linux'), null);
   });
 
-  it('is the cheapest named size of 4 for the system, before any rate', () => {
+  it('is the cheapest named size of 4 for the system, where the system has no rate', () => {
     const provider = {
       ...base,
-      rates: { linux: 0.01 },
       sizes: {
         'a-4': [4, 0.009],
         'a-4-fast': [4, 0.007],
@@ -47,6 +46,18 @@ describe('usdAt4', () => {
 
     assert.equal(usdAt4(provider, 'linux'), 0.007);
     assert.equal(usdAt4(provider, 'linuxArm'), 0.003);
+  });
+
+  it('takes a rate before a named size, which is a runner for one purpose', () => {
+    const provider = {
+      ...base,
+      rates: { linux: 0.002 },
+      sizes: { 'a-review': [4, 0.004] },
+    } satisfies Provider;
+
+    assert.equal(usdAt4(provider, 'linux'), 0.008);
+    assert.equal(usdAt4(named('StarSling'), 'linux'), 0.008);
+    assert.equal(usdAt4({ ...provider, rates: { linux: { byVcpus: { 2: 0.003 } } } }, 'linux'), 0.004);
   });
 
   it('is null for a system the provider prices none of', () => {
