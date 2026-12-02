@@ -13,16 +13,33 @@ export const FEWEST_ON_PROVIDER = 10;
 
 /**
  * The page each provider's list prices were read from, by the name a report's `prices.providers`
- * gives it: the scorer's `PRICES.sources` in ci-doctor's `scorer/src/runners.ts`, their one
- * definition. A report holds no link of its own, so change them together.
+ * gives it: the scorer's `PRICES.sources`, from the catalogue in ci-doctor's
+ * `scorer/src/providers.ts`, their one definition. A report holds no link of its own, so change
+ * them together.
  */
 export const pricePages: ReadonlyMap<string, string> = new Map([
   ['GitHub', 'https://docs.github.com/en/billing/reference/actions-runner-pricing'],
   ['Blacksmith', 'https://www.blacksmith.sh/pricing'],
+  ['Checklane', 'https://checklane.sh/pricing'],
   ['Depot', 'https://depot.dev/docs/github-actions/runner-types'],
   ['Namespace', 'https://namespace.so/pricing'],
-  ['WarpBuild', 'https://www.warpbuild.com/docs/ci/cloud-runners'],
+  ['WarpBuild', 'https://www.warpbuild.com/pricing'],
   ['Ubicloud', 'https://www.ubicloud.com/docs/about/pricing'],
+  ['Avrea', 'https://avrea.com/pricing'],
+  ['Luxor', 'https://luxor.ai/docs/pricing'],
+  ['Groundbox', 'https://groundbox.dev/pricing'],
+  ['Celesto', 'https://celesto.ai/docs/ci'],
+  ['boat', 'https://docs.boat.dev/pricing'],
+  ['Homemade', 'https://docs.homemade.dev/pricing'],
+  ['Instabox', 'https://instabox.sh/docs/pricing'],
+  ['Run Cloud', 'https://run.cloud/pricing'],
+  ['Archil', 'https://docs.archil.com/compute/ci-runners'],
+  ['StarSling', 'https://docs.starsling.dev/pricing'],
+  ['Runloft', 'https://runloft.dev/pricing/'],
+  ['Monk CI', 'https://monkci.com/docs/pricing'],
+  ['FlameWill', 'https://flamewill.com/pricing/'],
+  ['Jog', 'https://usejog.com/pricing.md'],
+  ['FasterCI', 'https://fasterci.com/docs/ephemeral-runners/'],
 ]);
 
 /** The provider whose standard runners a public repo pays nothing for, as the scorer names it. */

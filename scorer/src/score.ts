@@ -9,7 +9,7 @@ import type { Fix, Move } from './fix.ts';
 import { ApiCache, Gh } from './gh.ts';
 import { graphsFixes, graphsOf } from './graphs.ts';
 import { graphFixes, jobGraphOf, SETUP_STEP, type ApiJob } from './job-graph.ts';
-import { costOf, priceOf, PRICES, runnerOf, vcpusOf } from './runners.ts';
+import { costOf, priceOf, PRICES, providerOf, runnerOf, vcpusOf } from './runners.ts';
 import { LINK, UNSAFE } from './safe-text.ts';
 import { githubSource, localSource, remembered, type Source, type Tree } from './source.ts';
 import { historyOf, practices, workflowFiles, type Practices } from './practices.ts';
@@ -355,14 +355,10 @@ const waits = (
 // ---------- jobs: queue, setup, rounding, the critical job, shards ----------
 
 const provider = (labels: string[]) => {
+  const known = providerOf(labels);
+  if (known) return known.name;
   const l = labels.join(' ').toLowerCase();
-  if (l.includes('blacksmith')) return 'Blacksmith';
-  if (l.includes('depot')) return 'Depot';
-  if (l.includes('namespace') || l.includes('nscloud')) return 'Namespace';
   if (l.includes('buildjet')) return 'BuildJet';
-  if (l.includes('warp')) return 'WarpBuild';
-  if (l.includes('ubicloud')) return 'Ubicloud';
-  if (l.includes('runs-on')) return 'RunsOn';
   if (l.includes('self-hosted')) return 'self-hosted';
   if (/ubuntu|windows|macos/.test(l) && /core|large|xl|arm64|gpu/.test(l)) return 'GitHub larger';
   if (/ubuntu|windows|macos/.test(l)) return 'GitHub-hosted';
@@ -1666,8 +1662,18 @@ export const measure = (gh: Gh, repo: string, days: number) => {
         : null,
     slowestSteps: ci.slowestSteps,
     runners: ci.runners,
-    // The pages the prices were read from are `PRICES.sources`: a report holds no link but its guides'.
-    prices: { date: PRICES.date, providers: PRICES.sources.map(([name]) => name) },
+    // The providers whose list prices the cost holds, GitHub's runners under its one name. Their pages are
+    // `PRICES.sources`: a report holds no link but its guides'.
+    prices: {
+      date: PRICES.date,
+      providers: [
+        ...new Set(
+          ci.runners
+            .filter((r) => (r.pricedShare ?? 0) > 0)
+            .map((r) => (/^GitHub[- ]/.test(r.name) ? 'GitHub' : r.name)),
+        ),
+      ],
+    },
     expectedMinutesPerMergedPr: r1(expectedMinutesPerMergedPr(profile.linesOfCode)),
     expectedWait: r1(
       expectedWait(profile.linesOfCode, profile.languages[0]?.[0] as string | undefined),

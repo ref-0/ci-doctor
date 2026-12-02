@@ -1274,9 +1274,27 @@ describe('what efficiency is measured in', () => {
     assert.equal(hosted.pricedShare, 1);
     assert.equal(hosted.standardRunnersFree, true);
     assert.match(hosted.prices.date, /^\d{4}-\d{2}-\d{2}$/);
-    assert.ok(hosted.prices.providers.includes('GitHub'), String(hosted.prices.providers));
+    assert.deepEqual(hosted.prices.providers, ['GitHub']);
+    assert.deepEqual(larger.prices.providers, ['GitHub']);
     // The same minutes on a runner at $0.162 a minute against $0.006.
     near(larger.usdPerMergedPr, 27 * hosted.usdPerMergedPr);
+  });
+
+  it("names the provider a job ran on, prices it from the catalogue and lists it among the report's prices", async () => {
+    const hosted = (await report(fakeRepo({ repo: PUBLIC }))).efficiency;
+    const checklane = (
+      await report(relabel(fakeRepo({ repo: PUBLIC }), ['checklane-4vcpu-ubuntu-2404']))
+    ).efficiency;
+    const pool = (await report(relabel(fakeRepo({ repo: PUBLIC }), ['bitrise-runner-linux-pool'])))
+      .efficiency;
+
+    assert.equal(checklane.runners[0].name, 'Checklane');
+    assert.deepEqual(checklane.prices.providers, ['Checklane']);
+    assert.equal(checklane.roundingShare, 0);
+    assert.ok(checklane.usdPerMergedPr < hosted.usdPerMergedPr, String(checklane.usdPerMergedPr));
+    assert.equal(pool.runners[0].name, 'Bitrise');
+    assert.equal(pool.usdPerMergedPr, null);
+    assert.deepEqual(pool.prices.providers, []);
   });
 
   it('leaves the price out of the score, and gives none where no runner has one', async () => {
@@ -1417,7 +1435,10 @@ describe('what efficiency is measured in', () => {
       ),
     );
 
-    assert.deepEqual(r.efficiency.osMatrix, { minutesShare: 0.5, jobs: ['Build&Test: node-26, *'] });
+    assert.deepEqual(r.efficiency.osMatrix, {
+      minutesShare: 0.5,
+      jobs: ['Build&Test: node-26, *'],
+    });
     assert.deepEqual(
       r.efficiency.slowestSteps.map((x: { job: string; runs: number }) => [x.job, x.runs]),
       [
@@ -1437,14 +1458,24 @@ describe('what efficiency is measured in', () => {
   });
 
   it("lists the sampled jobs' slowest steps by their median, a matrix's legs as one, and none under 30 seconds or named for a link", async () => {
-    const routes = withLeg(fakeRepo({ repo: PUBLIC }), 'test (ubuntu-latest)', 'test (macos-latest)', [
-      'macos-latest',
-    ]);
+    const routes = withLeg(
+      fakeRepo({ repo: PUBLIC }),
+      'test (ubuntu-latest)',
+      'test (macos-latest)',
+      ['macos-latest'],
+    );
     const { slowestSteps } = (await report(routes)).efficiency;
 
     // 3 sampled runs of two legs each: 300 s of tests and 30 s of install; "Set up job" takes 15 s.
     assert.deepEqual(slowestSteps, [
-      { workflow: 'CI', job: 'test', step: 'Run pnpm vitest run', runs: 6, p50Sec: 300, p90Sec: 300 },
+      {
+        workflow: 'CI',
+        job: 'test',
+        step: 'Run pnpm vitest run',
+        runs: 6,
+        p50Sec: 300,
+        p90Sec: 300,
+      },
       {
         workflow: 'CI',
         job: 'test',
@@ -1477,7 +1508,10 @@ describe('what efficiency is measured in', () => {
       assert.match(f.wait, /^(down|same|up)$/);
       assert.match(f.bill, /^(down|same|up)$/);
     }
-    assert.match(text.stdout, /Cancel superseded PR runs[^\n]*\n     wait same, bill down\n     https/);
+    assert.match(
+      text.stdout,
+      /Cancel superseded PR runs[^\n]*\n     wait same, bill down\n     https/,
+    );
   });
 
   it('gives vCPU-minutes a day beside the minutes per merged PR', async () => {
