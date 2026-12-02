@@ -8,6 +8,7 @@ import { secondsWords, shareWords } from '../reports/cost';
 import { dateWords } from '../reports/report-words';
 import { RepoName } from '../reports/similar-repos';
 import { SitePage } from '../site-page';
+import { MeasuredPart } from './bench/measured-part';
 import {
   COMPARED_VCPUS,
   type Fact,
@@ -26,7 +27,7 @@ import {
   systemWords,
 } from './runners';
 import { RunnerMark } from './runner-mark';
-import { AnswerMark } from './runners-page';
+import { AnswerMark } from './answer-mark';
 
 /** The systems a provider runs, in a sentence's words, or undefined where its pages name none. */
 const runsWords = ({ runs }: Runner) => {
@@ -376,6 +377,8 @@ export function RunnerPage({
         <Part id="agents" title="What an agent can read it through">
           <Answers runner={runner} keys={agentKeys} />
         </Part>
+
+        <MeasuredPart runner={runner} />
 
         <InItsWords runner={runner} />
 

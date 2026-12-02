@@ -11,7 +11,7 @@ import {
   ToggleGroup,
   ToggleGroupItem,
 } from '@ref0/ui';
-import { CheckIcon, CloseIcon, SortedDownIcon, SortedUpIcon, SortIcon } from '@ref0/ui/icons';
+import { CheckIcon, ChevronLeftIcon, SortedDownIcon, SortedUpIcon, SortIcon } from '@ref0/ui/icons';
 import { cn } from '@ref0/ui/lib';
 import type { ReactNode } from 'react';
 
@@ -20,12 +20,16 @@ import { dateWords } from '../reports/report-words';
 import { repoFile } from '../site';
 import { SitePage } from '../site-page';
 import { COMPARED_VCPUS, FEATURE_MEANINGS, FEATURES_READ } from './catalogue';
+import { AnswerMark } from './answer-mark';
+import { Compared } from './compare';
 import { RunnerMark } from './runner-mark';
 import {
   type Answer,
   answerTo,
   inOrder,
   leftWith,
+  MAX_PICKED,
+  MIN_COMPARED,
   meeting,
   type Need,
   type NeedGroup,
@@ -43,57 +47,12 @@ import {
 /** What the page says of itself, for search and link previews. */
 export const runnersWords = `${runners.length} runner providers for GitHub Actions side by side: what a minute costs, how each bills, the systems it runs, what it keeps between jobs, and what an agent can read from it.`;
 
-/** An answer's words, for a screen reader and for the ones a table spells out. */
-export const answerWords: Readonly<Record<Answer, string>> = {
-  yes: 'Yes',
-  no: 'No',
-  soon: 'Soon',
-  cap: 'Cap',
-  alert: 'Alert',
-  unknown: 'Not stated',
-};
-
-/**
- * One answer in a cell: a tick for yes, in ink, so a row's ticks read across; a cross for no; a
- * faint dot where the provider's pages don't say, which isn't a no; and the word for the rest, in
- * the system's mono.
- */
-export function AnswerMark({ answer }: { readonly answer: Answer }) {
-  if (answer === 'yes')
-    return (
-      <span className="inline-flex align-middle text-foreground">
-        <CheckIcon aria-hidden="true" className="size-4" />
-        <span className="sr-only">{answerWords.yes}</span>
-      </span>
-    );
-
-  if (answer === 'no')
-    return (
-      <span className="inline-flex align-middle text-muted-foreground/70">
-        <CloseIcon aria-hidden="true" className="size-3.5" />
-        <span className="sr-only">{answerWords.no}</span>
-      </span>
-    );
-
-  if (answer === 'unknown')
-    return (
-      <span className="text-muted-foreground/50">
-        <span aria-hidden>·</span>
-        <span className="sr-only">{answerWords.unknown}</span>
-      </span>
-    );
-
-  return (
-    <span className={answer === 'cap' ? 'text-foreground' : 'text-muted-foreground'}>
-      {answerWords[answer].toLowerCase()}
-    </span>
-  );
-}
-
-/** The page's view: the needs asked and the table's order. */
+/** The page's view: the needs asked, the table's order, the providers picked, and whether they're side by side. */
 interface View {
   readonly asked: ReadonlyArray<Need>;
   readonly sort: Sort;
+  readonly picked: ReadonlyArray<string>;
+  readonly side: boolean;
 }
 
 /** A group's name over its columns, where the table's differs from the filters'. */
@@ -196,6 +155,9 @@ function Needs({
   );
 }
 
+/** Names in a sentence: "GitHub, Checklane and Depot". */
+const listed = new Intl.ListFormat('en-GB', { type: 'conjunction' });
+
 /** The table's order, in the words under the filters. */
 const orderWords: Readonly<Record<Sort, string>> = {
   price: 'GitHub’s own first, then the cheapest.',
@@ -270,7 +232,7 @@ function Billed({ runner }: { readonly runner: Runner }) {
 const dearest = Math.max(...runners.map((runner) => runner.usdAt4 ?? 0));
 
 /**
- * One provider's row: its mark and name, leading to its page; its price over a bar against the
+ * One provider's row: a box that picks it to compare; its mark and name, leading to its page; its price over a bar against the
  * dearest, and how it bills; a mark for each answer; and the scored repos on it. A column a
  * filter asks for is tinted down the table.
  */
@@ -278,10 +240,17 @@ function RunnerLine({
   runner,
   repos,
   asked,
+  picked,
+  full,
+  onPick,
 }: {
   readonly runner: Runner;
   readonly repos: number;
   readonly asked: ReadonlyArray<Need>;
+  readonly picked: boolean;
+  /** True once as many are picked as go side by side, so no more can be. */
+  readonly full: boolean;
+  readonly onPick: (picked: boolean) => void;
 }) {
   return (
     <TableRow className="group/row">
@@ -289,15 +258,25 @@ function RunnerLine({
         scope="row"
         className="sticky left-0 z-10 bg-background px-3 py-2 text-left font-normal whitespace-nowrap group-hover/row:bg-[color-mix(in_oklab,var(--color-accent)_60%,var(--color-background))]"
       >
-        <a
-          href={`/runners/${runner.id}`}
-          className="group/name flex w-fit items-center gap-2.5 font-medium"
-        >
-          <RunnerMark id={runner.id} />
-          <span className="underline-offset-[0.15em] group-hover/name:underline">
-            {runner.name}
-          </span>
-        </a>
+        <span className="flex items-center gap-2.5">
+          <input
+            type="checkbox"
+            aria-label={`Compare ${runner.name}`}
+            checked={picked}
+            disabled={full && !picked}
+            onChange={(event) => onPick(event.currentTarget.checked)}
+            className="size-3.5 shrink-0 cursor-pointer accent-foreground disabled:cursor-default disabled:opacity-40"
+          />
+          <a
+            href={`/runners/${runner.id}`}
+            className="group/name flex w-fit items-center gap-2.5 font-medium"
+          >
+            <RunnerMark id={runner.id} />
+            <span className="underline-offset-[0.15em] group-hover/name:underline">
+              {runner.name}
+            </span>
+          </a>
+        </span>
       </th>
       <TableCell className={cn('py-2 pr-2 font-mono text-mono-s', groupStart)}>
         {runner.usdAt4 === null ? (
@@ -395,15 +374,48 @@ export function RunnersPage({
   counts,
   asked,
   sort,
+  picked,
+  side,
   onView,
 }: {
   readonly counts: RunnersRead['counts'];
   readonly asked: ReadonlyArray<Need>;
   readonly sort: Sort;
+  readonly picked: ReadonlyArray<string>;
+  readonly side: boolean;
   readonly onView: (view: View) => void;
 }) {
+  const view = { asked, sort, picked, side };
   const shown = inOrder(meeting(asked), sort, counts);
-  const onSort = (next: Sort) => onView({ asked, sort: next });
+  const onSort = (next: Sort) => onView({ ...view, sort: next });
+  const compared = runners.filter(({ id }) => picked.includes(id));
+  if (side)
+    return (
+      <SitePage width="report">
+        <div className="flex flex-col gap-8 pt-8">
+          <header className="flex flex-col gap-2">
+            <Button
+              variant="ghost"
+              size="sm"
+              className="-ml-2 w-fit text-muted-foreground"
+              onClick={() => onView({ ...view, side: false })}
+            >
+              <ChevronLeftIcon aria-hidden="true" className="size-4" />
+              All {runners.length} providers
+            </Button>
+            <div className="flex flex-wrap items-center gap-3">
+              <h1 className="text-h2">{listed.format(compared.map(({ name }) => name))}</h1>
+              <ExperimentalBadge />
+            </div>
+            <p className="max-w-[44rem] text-body-m text-muted-foreground">
+              Side by side: what a minute costs on each, what each has beside the machine, and how
+              its runner measured.
+            </p>
+          </header>
+          <Compared picked={compared} counts={counts} />
+        </div>
+      </SitePage>
+    );
 
   return (
     <SitePage width="report">
@@ -419,7 +431,7 @@ export function RunnersPage({
           </p>
         </header>
 
-        <Needs asked={asked} onAsk={(next) => onView({ asked: next, sort })} />
+        <Needs asked={asked} onAsk={(next) => onView({ ...view, asked: next })} />
 
         <section aria-labelledby="providers" className="flex flex-col gap-3">
           <h2 id="providers" className="sr-only">
@@ -432,9 +444,26 @@ export function RunnersPage({
                 : `${shown.length} of ${runners.length} providers’ pages say yes to ${['', 'it', 'both'][asked.length] ?? `all ${asked.length}`}. One whose pages don’t say is left out. ${orderWords[sort]}`}
             </p>
             {asked.length > 0 && (
-              <Button variant="ghost" size="sm" onClick={() => onView({ asked: [], sort })}>
+              <Button variant="ghost" size="sm" onClick={() => onView({ ...view, asked: [] })}>
                 Clear
               </Button>
+            )}
+            {picked.length > 0 && (
+              <span className="ml-auto flex items-center gap-1.5">
+                <span className="text-body-s text-muted-foreground">
+                  {picked.length} of {MAX_PICKED} picked
+                </span>
+                <Button
+                  size="sm"
+                  disabled={picked.length < MIN_COMPARED}
+                  onClick={() => onView({ ...view, side: true })}
+                >
+                  Compare
+                </Button>
+                <Button variant="ghost" size="sm" onClick={() => onView({ ...view, picked: [] })}>
+                  Unpick
+                </Button>
+              </span>
             )}
           </div>
           {shown.length > 0 && (
@@ -503,6 +532,16 @@ export function RunnersPage({
                       runner={runner}
                       repos={counts[runner.name] ?? 0}
                       asked={asked}
+                      picked={picked.includes(runner.id)}
+                      full={picked.length >= MAX_PICKED}
+                      onPick={(on) =>
+                        onView({
+                          ...view,
+                          picked: on
+                            ? [...picked, runner.id]
+                            : picked.filter((id) => id !== runner.id),
+                        })
+                      }
                     />
                   ))}
                 </TableBody>

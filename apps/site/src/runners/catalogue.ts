@@ -23,9 +23,10 @@ export {
   type PriceLine,
   priceLines,
   type System,
+  SYSTEMS,
   usdAt4,
 } from '../../../../scorer/src/provider-prices.ts';
 
 export { type Provider, PROVIDERS } from '../../../../scorer/src/providers.ts';
 
-export { providerOf } from '../../../../scorer/src/runners.ts';
+export { costOf, priceOf, providerOf } from '../../../../scorer/src/runners.ts';

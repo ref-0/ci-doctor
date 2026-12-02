@@ -1,4 +1,5 @@
 import {
+  COMPARED_VCPUS,
   type Fact,
   type FeatureKey,
   FEATURES,
@@ -46,6 +47,8 @@ export interface Runner {
   readonly usdAt4: number | null;
   /** True where that price is an arm64 runner's, the only Linux the provider runs. */
   readonly armOnly: boolean;
+  /** What 4 vCPUs of each system cost a minute, or null where it lists none. */
+  readonly at4: Readonly<Record<System, number | null>>;
   readonly prices: ReadonlyArray<PriceLine>;
   /** Each system it runs: true, false, or undefined where its pages don't say. */
   readonly runs: Readonly<Record<System | 'gpu', boolean | undefined>>;
@@ -126,12 +129,27 @@ const runnerOf = (provider: Provider): Runner => {
     graceSeconds: provider.graceSeconds,
     usdAt4: usdAt4(provider, 'linux'),
     armOnly,
+    at4: {
+      linux: armOnly ? null : usdAt4(provider, 'linux'),
+      linuxArm: armOnly ? usdAt4(provider, 'linux') : usdAt4(provider, 'linuxArm'),
+      windows: usdAt4(provider, 'windows'),
+      macos: usdAt4(provider, 'macos'),
+    },
     prices,
     runs: runsOf(features, prices),
     answers: answersOf(features),
     features,
     note: provider.note,
   };
+};
+
+/** The cheapest of a system's lines of 4 vCPUs, or null with none. */
+const cheapestAt4 = (prices: ReadonlyArray<PriceLine>, system: System) => {
+  const lines = prices.flatMap((line) =>
+    line.system === system && line.vcpus === COMPARED_VCPUS && line.usd !== null ? [line.usd] : [],
+  );
+
+  return lines.length === 0 ? null : Math.min(...lines);
 };
 
 /** GitHub's own runners, which the scorer prices from GitHub's tables: the one every other is weighed against. */
@@ -149,6 +167,12 @@ const github = (): Runner => {
     graceSeconds: undefined,
     usdAt4: githubUsdAt4(),
     armOnly: false,
+    at4: {
+      linux: githubUsdAt4(),
+      linuxArm: cheapestAt4(prices, 'linuxArm'),
+      windows: cheapestAt4(prices, 'windows'),
+      macos: cheapestAt4(prices, 'macos'),
+    },
     prices,
     runs: runsOf(features, prices),
     answers: answersOf(features),
@@ -392,26 +416,54 @@ export const inOrder = (
   return shown.toSorted(orders[sort]);
 };
 
-/** The Runners page's query: the needs asked, by a comma, and the order, each left out when it's the usual one. */
+/** The most providers set side by side: what a screen's width holds a column each of. */
+export const MAX_PICKED = 4;
+
+/** The providers a query's `with` picks, in the catalogue's order: known ids, once each, the first four. */
+export const picksOf = (picked: string | undefined): ReadonlyArray<string> => {
+  const named = new Set((picked ?? '').split(','));
+
+  return runners.flatMap(({ id }) => (named.has(id) ? [id] : [])).slice(0, MAX_PICKED);
+};
+
+/** The fewest providers that make a comparison. */
+export const MIN_COMPARED = 2;
+
+/**
+ * The Runners page's query: the needs asked and the providers picked, each by a comma, the order,
+ * and `side` where the picked are set side by side. Each is left out when it's the usual one.
+ */
 export interface RunnersSearch {
-  readonly need?: string;
-  readonly sort?: Sort;
+  readonly need?: string | undefined;
+  readonly sort?: Sort | undefined;
+  readonly with?: string | undefined;
+  readonly side?: 1 | undefined;
 }
 
 /**
- * The page's view from its query: the needs asked and the order, each left out when it's the usual
- * one. A query's value is read as JSON's text of it, less a string's quotes, so anything but a
- * string names nothing.
+ * The page's view from its query: the needs asked, the order, the providers picked, and whether
+ * they're side by side, which takes two. Each is left out when it's the usual one. A query's value
+ * is read as JSON's text of it, less a string's quotes, so anything but a string names nothing.
  */
 export const viewOf = (search: {
   readonly need?: unknown;
   readonly sort?: unknown;
+  readonly with?: unknown;
+  readonly side?: unknown;
 }): RunnersSearch => {
   const need = needsOf(JSON.stringify(search.need ?? '').replace(/^"|"$/g, '')).join(',');
   const sort = sortOf(JSON.stringify(search.sort ?? '').replace(/^"|"$/g, ''));
-  if (need === '') return sort === 'price' ? {} : { sort };
+  const picked = picksOf(JSON.stringify(search.with ?? '').replace(/^"|"$/g, ''));
+  const side =
+    picked.length >= MIN_COMPARED &&
+    ['1', 'true'].includes(JSON.stringify(search.side ?? '').replace(/^"|"$/g, ''));
 
-  return sort === 'price' ? { need } : { need, sort };
+  return {
+    need: need === '' ? undefined : need,
+    sort: sort === 'price' ? undefined : sort,
+    with: picked.length === 0 ? undefined : picked.join(','),
+    side: side ? 1 : undefined,
+  };
 };
 
 /**
