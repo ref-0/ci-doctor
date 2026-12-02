@@ -1274,9 +1274,27 @@ describe('what efficiency is measured in', () => {
     assert.equal(hosted.pricedShare, 1);
     assert.equal(hosted.standardRunnersFree, true);
     assert.match(hosted.prices.date, /^\d{4}-\d{2}-\d{2}$/);
-    assert.ok(hosted.prices.providers.includes('GitHub'), String(hosted.prices.providers));
+    assert.deepEqual(hosted.prices.providers, ['GitHub']);
+    assert.deepEqual(larger.prices.providers, ['GitHub']);
     // The same minutes on a runner at $0.162 a minute against $0.006.
     near(larger.usdPerMergedPr, 27 * hosted.usdPerMergedPr);
+  });
+
+  it("names the provider a job ran on, prices it from the catalogue and lists it among the report's prices", async () => {
+    const hosted = (await report(fakeRepo({ repo: PUBLIC }))).efficiency;
+    const checklane = (
+      await report(relabel(fakeRepo({ repo: PUBLIC }), ['checklane-4vcpu-ubuntu-2404']))
+    ).efficiency;
+    const pool = (await report(relabel(fakeRepo({ repo: PUBLIC }), ['bitrise-runner-linux-pool'])))
+      .efficiency;
+
+    assert.equal(checklane.runners[0].name, 'Checklane');
+    assert.deepEqual(checklane.prices.providers, ['Checklane']);
+    assert.equal(checklane.roundingShare, 0);
+    assert.ok(checklane.usdPerMergedPr < hosted.usdPerMergedPr, String(checklane.usdPerMergedPr));
+    assert.equal(pool.runners[0].name, 'Bitrise');
+    assert.equal(pool.usdPerMergedPr, null);
+    assert.deepEqual(pool.prices.providers, []);
   });
 
   it('leaves the price out of the score, and gives none where no runner has one', async () => {
@@ -1288,6 +1306,57 @@ describe('what efficiency is measured in', () => {
     assert.equal(own.efficiency.usdPerMergedPr, null);
     assert.equal(own.efficiency.pricedShare, 0);
     assert.equal(own.detail.efficiency.minutesPerPr, hosted.detail.efficiency.minutesPerPr);
+  });
+
+  it('names every provider whose prices the cost holds, past the eight a report lists', async () => {
+    const labels = [
+      'ubuntu-latest',
+      'blacksmith-4vcpu-ubuntu-2404',
+      'checklane-4vcpu-ubuntu-2404',
+      'depot-ubuntu-24.04-4',
+      'warp-ubuntu-2404-x64-4x',
+      'ubicloud-standard-4',
+      'groundbox-4vcpu',
+      'runloft-ubuntu-24.04-4cpu',
+      'jog-4vcpu',
+      'bitrise-runner-linux-pool',
+    ];
+    const routes = fakeRepo({ repo: PUBLIC, heads: 30 });
+    let runs = 0;
+    for (const [key, answer] of Object.entries(routes)) {
+      if (!/\/attempts\/1\/jobs\?page=1$/.test(key)) continue;
+      const run = answer.json as { jobs: { id: number; name: string; labels: string[] }[] };
+      const [job] = run.jobs;
+      const first = runs++;
+
+      // Each run starts a provider on, so the runs together use them all whatever part of a run is read.
+      run.jobs = labels.map((_, at) => ({
+        ...job!,
+        id: job!.id * 100 + at,
+        name: `test-${at}`,
+        labels: [labels[(first + at) % labels.length]!],
+      }));
+      for (const each of run.jobs)
+        routes[`repos/${PUBLIC}/actions/jobs/${each.id}/logs`] =
+          routes[`repos/${PUBLIC}/actions/jobs/${job!.id}/logs`]!;
+    }
+    const { runners, prices } = (await report(routes)).efficiency;
+
+    assert.equal(runners.length, 8);
+    assert.deepEqual(
+      [...prices.providers].sort(),
+      [
+        'Blacksmith',
+        'Checklane',
+        'Depot',
+        'GitHub',
+        'Groundbox',
+        'Jog',
+        'Runloft',
+        'Ubicloud',
+        'WarpBuild',
+      ].sort(),
+    );
   });
 
   it("lists each provider's runners with its share of the job minutes, its cost and its queue", async () => {
@@ -1307,12 +1376,13 @@ describe('what efficiency is measured in', () => {
       ).jobs)
         job.labels = small ? ['ubuntu-latest'] : ['blacksmith-4vcpu-ubuntu-2404'];
     }
-    const { runners } = (await report(routes)).efficiency;
+    const { runners, prices } = (await report(routes)).efficiency;
 
     assert.deepEqual(
       runners.map((x: { name: string }) => x.name),
       ['Blacksmith', 'GitHub-hosted'],
     );
+    assert.deepEqual(prices.providers, ['Blacksmith', 'GitHub']);
     assert.equal(runners[0].label, 'blacksmith-4vcpu-ubuntu-2404');
     near(runners[0].minutesShare + runners[1].minutesShare, 1);
     near(runners[0].usdShare + runners[1].usdShare, 1);
@@ -1417,7 +1487,10 @@ describe('what efficiency is measured in', () => {
       ),
     );
 
-    assert.deepEqual(r.efficiency.osMatrix, { minutesShare: 0.5, jobs: ['Build&Test: node-26, *'] });
+    assert.deepEqual(r.efficiency.osMatrix, {
+      minutesShare: 0.5,
+      jobs: ['Build&Test: node-26, *'],
+    });
     assert.deepEqual(
       r.efficiency.slowestSteps.map((x: { job: string; runs: number }) => [x.job, x.runs]),
       [
@@ -1437,14 +1510,24 @@ describe('what efficiency is measured in', () => {
   });
 
   it("lists the sampled jobs' slowest steps by their median, a matrix's legs as one, and none under 30 seconds or named for a link", async () => {
-    const routes = withLeg(fakeRepo({ repo: PUBLIC }), 'test (ubuntu-latest)', 'test (macos-latest)', [
-      'macos-latest',
-    ]);
+    const routes = withLeg(
+      fakeRepo({ repo: PUBLIC }),
+      'test (ubuntu-latest)',
+      'test (macos-latest)',
+      ['macos-latest'],
+    );
     const { slowestSteps } = (await report(routes)).efficiency;
 
     // 3 sampled runs of two legs each: 300 s of tests and 30 s of install; "Set up job" takes 15 s.
     assert.deepEqual(slowestSteps, [
-      { workflow: 'CI', job: 'test', step: 'Run pnpm vitest run', runs: 6, p50Sec: 300, p90Sec: 300 },
+      {
+        workflow: 'CI',
+        job: 'test',
+        step: 'Run pnpm vitest run',
+        runs: 6,
+        p50Sec: 300,
+        p90Sec: 300,
+      },
       {
         workflow: 'CI',
         job: 'test',
@@ -1477,7 +1560,10 @@ describe('what efficiency is measured in', () => {
       assert.match(f.wait, /^(down|same|up)$/);
       assert.match(f.bill, /^(down|same|up)$/);
     }
-    assert.match(text.stdout, /Cancel superseded PR runs[^\n]*\n     wait same, bill down\n     https/);
+    assert.match(
+      text.stdout,
+      /Cancel superseded PR runs[^\n]*\n     wait same, bill down\n     https/,
+    );
   });
 
   it('gives vCPU-minutes a day beside the minutes per merged PR', async () => {

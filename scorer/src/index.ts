@@ -73,6 +73,8 @@ export {
 } from './smoke.ts';
 export type { SmokeOptions } from './smoke.ts';
 export { submissionOf, DATA_REPO } from './submit.ts';
-export { costOf, priceOf, PRICES } from './runners.ts';
+export { costOf, priceOf, PRICES, providerOf } from './runners.ts';
 export type { Price } from './runners.ts';
+export { PROVIDERS } from './providers.ts';
+export type { Provider, Rate } from './providers.ts';
 export { VERSION } from './version.ts';
