@@ -436,11 +436,29 @@ export interface RepoOn {
   readonly score: number | null;
   /** The label that ran the most of its minutes there. */
   readonly label: string | null;
-  /** The share of the repo's job minutes on this provider, where the report holds it. */
+  /** The share of the repo's job minutes on this provider, over all its sizes, where the report holds it. */
   readonly minutesShare: number | null;
   readonly queueP50Sec: number | null;
   readonly queueP90Sec: number | null;
 }
+
+/**
+ * Every scored repo's newest report's runners, a row a provider: the report's own `runners`, and,
+ * for a report from before it had them, the providers its stack names, with nothing more.
+ */
+export const usesSql = `SELECT repos.repo, r.score,
+    json_extract(used.value, '$.name') AS name,
+    json_extract(used.value, '$.label') AS label,
+    json_extract(used.value, '$.minutesShare') AS minutesShare,
+    json_extract(used.value, '$.queueP50Sec') AS queueP50Sec,
+    json_extract(used.value, '$.queueP90Sec') AS queueP90Sec
+  FROM repos JOIN reports r ON r.id = repos.latest_report, json_each(r.runners) AS used
+  WHERE r.score IS NOT NULL
+  UNION ALL
+  SELECT repos.repo, r.score, json_extract(named.value, '$[0]') AS name,
+    NULL AS label, NULL AS minutesShare, NULL AS queueP50Sec, NULL AS queueP90Sec
+  FROM repos JOIN reports r ON r.id = repos.latest_report, json_each(r.stack, '$.runners') AS named
+  WHERE r.score IS NOT NULL AND json_array_length(r.runners) = 0`;
 
 /** The repos on each provider, by the provider's name. */
 export type Uses = Readonly<Record<string, ReadonlyArray<RepoOn>>>;
@@ -449,10 +467,13 @@ const known = new Set([GITHUB, ...PROVIDERS.map((provider) => provider.name)]);
 
 /**
  * The provider a report's runner row is of: the one its label names today, so a report from before
- * the catalogue knew a provider counts for it; else the name the report gave it.
+ * the catalogue knew a provider counts for it; else the name the report gave it. A self-hosted
+ * row's label is read as one, so only a size a provider names counts and never a word in a label
+ * its owner chose.
  */
 const providerNamed = ({ name, label }: StoredUse) => {
-  const byLabel = label === null ? null : providerOf([label]);
+  const labels = name === 'self-hosted' ? ['self-hosted'] : [];
+  const byLabel = label === null ? null : providerOf([...labels, label]);
   if (byLabel !== null) return byLabel.name;
 
   if (name === null) return undefined;
@@ -462,41 +483,62 @@ const providerNamed = ({ name, label }: StoredUse) => {
   return known.has(name) ? name : undefined;
 };
 
+/** A repo's rows on one provider: the row with the most minutes, and the share they come to together. */
+interface Together {
+  readonly most: StoredUse;
+  readonly share: number | null;
+}
+
+const together = (had: Together | undefined, row: StoredUse): Together => {
+  if (had === undefined) return { most: row, share: row.minutesShare };
+
+  const share =
+    had.share === null && row.minutesShare === null
+      ? null
+      : Math.min(1, (had.share ?? 0) + (row.minutesShare ?? 0));
+
+  return {
+    most: (row.minutesShare ?? 0) > (had.most.minutesShare ?? 0) ? row : had.most,
+    share,
+  };
+};
+
 /**
- * The repos on each provider, from every measured repo's newest report: a repo once a provider,
- * its largest share where two of its rows are the same provider's, as GitHub's standard and larger
- * runners are; the largest share first, then the higher score.
+ * The repos on each provider, from every measured repo's newest report: a repo once a provider.
+ * Where two of its rows are the same provider's, as GitHub's standard and larger runners are, their
+ * shares add up, and the label and the queue are the row's with the most minutes, a percentile
+ * being no sum. The largest share first, then the higher score.
  */
 export const usesBy = (rows: ReadonlyArray<StoredUse>): Uses => {
-  const uses = new Map<string, Map<string, RepoOn>>();
+  const uses = new Map<string, Map<string, Together>>();
 
   for (const row of rows) {
     const provider = providerNamed(row);
     if (provider === undefined) continue;
 
-    const repos = uses.get(provider) ?? new Map<string, RepoOn>();
-    const had = repos.get(row.repo);
-    if (had === undefined || (row.minutesShare ?? 0) > (had.minutesShare ?? 0))
-      repos.set(row.repo, {
-        repo: row.repo,
-        score: row.score,
-        label: row.label,
-        minutesShare: row.minutesShare,
-        queueP50Sec: row.queueP50Sec,
-        queueP90Sec: row.queueP90Sec,
-      });
+    const repos = uses.get(provider) ?? new Map<string, Together>();
+    repos.set(row.repo, together(repos.get(row.repo), row));
     uses.set(provider, repos);
   }
 
   return Object.fromEntries(
     [...uses].map(([provider, repos]) => [
       provider,
-      [...repos.values()].toSorted(
-        (a, b) =>
-          (b.minutesShare ?? 0) - (a.minutesShare ?? 0) ||
-          (b.score ?? -1) - (a.score ?? -1) ||
-          a.repo.localeCompare(b.repo),
-      ),
+      [...repos.values()]
+        .map(({ most, share }): RepoOn => ({
+          repo: most.repo,
+          score: most.score,
+          label: most.label,
+          minutesShare: share,
+          queueP50Sec: most.queueP50Sec,
+          queueP90Sec: most.queueP90Sec,
+        }))
+        .toSorted(
+          (a, b) =>
+            (b.minutesShare ?? 0) - (a.minutesShare ?? 0) ||
+            (b.score ?? -1) - (a.score ?? -1) ||
+            a.repo.localeCompare(b.repo),
+        ),
     ]),
   );
 };

@@ -3,7 +3,7 @@
 Worker `ci-doctor-site`: ci-doctor's site, at ci-doctor.ref0.dev, in TanStack Start, server-rendered. ci-doctor is ref0's public CI playbook: a scorer, `npx @ref0/ci-doctor`, and skills for coding agents. Its guides and skills are read on GitHub, where the header's Skills and Guides open, in a new tab.
 
 - `/llms.txt` and `/llms-full.txt` come from Worker `ci-doctor-guide`, built by `scripts/site/`, by service binding, their links to ci-doctor's files pointed at GitHub (`src/docs-on-github.ts`). `/docs/…` and `/guide/…`, the docs' old addresses that skills, prompts and older reports still link, 308 to the same file or folder on GitHub.
-- `/robots.txt` and `/sitemap.xml` are the site's, the sitemap the home and Scores pages. An `http:` request on the domain gets a 308 to `https:`.
+- `/robots.txt` and `/sitemap.xml` are the site's, the sitemap the home, Scores and Runners pages and each provider's. An `http:` request on the domain gets a 308 to `https:`.
 - Every page's head comes from `pageHead` in `src/head.ts`: its title by `titled` in `src/site.ts`, the description, canonical, Open Graph and X tags. A path with no page is `Not found`, with a 404.
 - Pages follow ref0's `brand` and `ui-design` skills, with `@ref0/ui`'s components and tokens, and `@ref0/brand`'s favicons, both from npm at the catalog's versions.
 - The first render in the browser matches the server's. Nothing it shows depends on when or where it runs: the time, a random number, the browser's locale.

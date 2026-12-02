@@ -285,7 +285,10 @@ function RunnerLine({
 }) {
   return (
     <TableRow className="group/row">
-      <TableCell className="sticky left-0 z-10 bg-background py-2 group-hover/row:bg-[color-mix(in_oklab,var(--color-accent)_60%,var(--color-background))]">
+      <th
+        scope="row"
+        className="sticky left-0 z-10 bg-background px-3 py-2 text-left font-normal whitespace-nowrap group-hover/row:bg-[color-mix(in_oklab,var(--color-accent)_60%,var(--color-background))]"
+      >
         <a
           href={`/runners/${runner.id}`}
           className="group/name flex w-fit items-center gap-2.5 font-medium"
@@ -295,7 +298,7 @@ function RunnerLine({
             {runner.name}
           </span>
         </a>
-      </TableCell>
+      </th>
       <TableCell className={cn('py-2 pr-2 font-mono text-mono-s', groupStart)}>
         {runner.usdAt4 === null ? (
           <span className="text-muted-foreground">not listed</span>

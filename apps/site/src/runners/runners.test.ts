@@ -297,18 +297,34 @@ describe('the repos on each provider', () => {
     expect(Object.keys(uses).toSorted()).toEqual(['Checklane', GITHUB]);
   });
 
-  it('count a repo once a provider, by its largest share there', () => {
+  it('count a repo once a provider, its sizes’ shares together and the label of the one with the most', () => {
     const uses = usesBy([
-      use('pip/app', { name: 'GitHub-hosted', label: 'ubuntu-latest', minutesShare: 0.2 }),
+      use('pip/app', {
+        name: 'GitHub-hosted',
+        label: 'ubuntu-latest',
+        minutesShare: 0.2,
+        queueP50Sec: 9,
+      }),
       use('pip/app', {
         name: 'GitHub-hosted larger',
         label: 'ubuntu-latest-8-cores',
         minutesShare: 0.7,
+        queueP50Sec: 4,
       }),
     ]);
 
     expect(uses[GITHUB]).toHaveLength(1);
-    expect(uses[GITHUB]?.[0]).toMatchObject({ label: 'ubuntu-latest-8-cores', minutesShare: 0.7 });
+    expect(uses[GITHUB]?.[0]?.minutesShare).toBeCloseTo(0.9);
+    expect(uses[GITHUB]?.[0]).toMatchObject({ label: 'ubuntu-latest-8-cores', queueP50Sec: 4 });
+  });
+
+  it('leave out a self-hosted label that only holds a provider’s word', () => {
+    const uses = usesBy([
+      use('mo/app', { name: 'self-hosted', label: 'blacksmith', minutesShare: 1 }),
+      use('pip/app', { name: 'self-hosted', label: 'my-depot-box', minutesShare: 1 }),
+    ]);
+
+    expect(uses).toEqual({});
   });
 
   it('take a stack’s provider by its name, for a report with no runners of its own', () => {
