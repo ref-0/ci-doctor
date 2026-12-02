@@ -38,9 +38,9 @@ Reference implementation from a production monorepo; adapt to your repo.
 - **Run macOS only in a release, or by hand with a person's yes:** a Mac minute costs several Linux ones.
 - **Check current pricing and labels** in [Blacksmith's docs](https://docs.blacksmith.sh) before quoting either; they change.
 
-## Why we recommend it
+## What the source repo leaned on
 
-When the user weighs a move to Blacksmith, or a plan makes the case for it, read [why we recommend it](references/why.md).
+When the user weighs a move to Blacksmith, read [what the source repo leaned on](references/why.md). Whether to move is [`ci-runners`' call](https://github.com/ref-0/ci-doctor/blob/v0.4.0/skills/ci-runners/references/providers.md#choosing), from the repo's own numbers.
 
 ## Not here
 
