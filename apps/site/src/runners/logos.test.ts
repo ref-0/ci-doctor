@@ -53,6 +53,8 @@ const notDrawing = (text: string): ReadonlyArray<string> => {
     ...outside,
     ...(/\son\w+\s*=/i.test(text) ? ['a handler'] : []),
     ...(/javascript:|<!entity|<!doctype|@import|data:/i.test(text) ? ['a loader'] : []),
+    // A character reference spells any of the above past these checks, and a mark needs none.
+    ...(text.includes('&') ? ['a character reference'] : []),
     ...(styles.some((css) => /[@\\]/.test(css)) ? ['a stylesheet that does more than paint'] : []),
     ...(text.includes('viewBox') ? [] : ['no viewBox']),
   ];
@@ -86,6 +88,11 @@ describe('the providers’ marks', () => {
     ['an outside paint', '<path fill="url(https://example.com/a.svg#b)"/>'],
     ['a stylesheet that loads, in capitals', '<style>.a{fill:URL(https://example.com/a)}</style>'],
     ['an import written with an escape', '<style>@\\69mport "https://example.com/a.css";</style>'],
+    [
+      'an import written with a reference',
+      '<style>&#64;import "https://example.com/a.css";</style>',
+    ],
+    ['a handler’s link written with a reference', '<path href="&#106;avascript:1"/>'],
     ['an import', '<style>@import "https://example.com/a.css";</style>'],
     ['a font', '<style>@font-face{font-family:a;src:local(a)}</style>'],
     ['an embedded file', '<image href="data:image/png;base64,AAAA"/>'],
