@@ -82,7 +82,7 @@ export function ScoreCommand() {
         />
         <InputGroup.Button
           variant="default"
-          aria-label="Copy the command"
+          aria-label="Copy command"
           className="bg-foreground text-background hover:bg-foreground/85"
           onClick={() =>
             void runCopy(

@@ -76,7 +76,7 @@ export function PromptBlock({
   prompt,
   name = 'Prompt',
   picker,
-  copyLabel = 'Copy the prompt',
+  copyLabel = 'Copy prompt',
   fold = false,
 }: PromptBlockProps) {
   return (

@@ -94,7 +94,7 @@ interface DurationAt {
  */
 const durationPlace = (row: ReplayRow, span: number, track: number): DurationAt => {
   const ran = minutesWords(row.ends - row.appears);
-  const sayings = row.setsWait ? [`${ran}, the longest on the path`, ran] : [ran];
+  const sayings = row.setsWait ? [`${ran}, longest on critical path`, ran] : [ran];
   const after = (row.ends / span) * track;
   const before = (row.appears / span) * track;
 
@@ -286,13 +286,13 @@ function Legend({ replay }: { readonly replay: ReplayData }) {
             aria-hidden
             className="w-4 border-t-[1.5px] border-dotted border-muted-foreground"
           />
-          Waiting on its slowest leg
+          Waiting on slowest leg
         </li>
       )}
       {replay.rows.some((row) => row.onPath) && (
         <li className="flex items-center gap-1.5">
           <span aria-hidden className="size-1.5 bg-foreground" />
-          On the path that sets the wait
+          Critical path
         </li>
       )}
     </ul>
@@ -427,7 +427,7 @@ function ReplayRun({ replay }: { readonly replay: ReplayData }) {
         </ol>
         {replay.unshown !== null && (
           <figcaption className="pt-1 text-body-s text-muted-foreground">
-            {`And ${countOf(replay.unshown.jobs, 'shorter job', 'shorter jobs')}, none over ${minutesWords(replay.unshown.longestMin)}.`}
+            {`Plus ${countOf(replay.unshown.jobs, 'shorter job', 'shorter jobs')} (none over ${minutesWords(replay.unshown.longestMin)}).`}
           </figcaption>
         )}
         {readout !== undefined && (
@@ -445,7 +445,7 @@ function ReplayRun({ replay }: { readonly replay: ReplayData }) {
           {replay.blocker !== null && (
             <>
               <span className="font-mono text-mono-s">{replay.blocker.name}</span>
-              {` holds back ${countOf(replay.blocker.heldJobs, 'job', 'jobs')} in ${replay.blocker.runs} of ${replay.blocker.of} runs`}
+              {` blocks ${countOf(replay.blocker.heldJobs, 'job', 'jobs')} in ${replay.blocker.runs} of ${replay.blocker.of} runs`}
             </>
           )}
         </p>

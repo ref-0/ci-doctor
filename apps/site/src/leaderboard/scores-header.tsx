@@ -11,7 +11,7 @@ export function ScoresHeader() {
         <ExperimentalBadge />
       </div>
       <p className="max-w-[44rem] text-body-m text-muted-foreground">
-        Measures how fast, reliable and efficient a repo&rsquo;s CI is, out of 100.
+        CI scores out of 100 across speed, reliability and efficiency.
       </p>
     </header>
   );

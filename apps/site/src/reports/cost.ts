@@ -94,14 +94,14 @@ export const besideTheWork = (efficiency: StoredReport['efficiency']): ReadonlyA
   const legs = efficiency.osMatrix?.jobs?.[0];
 
   return [
-    ...line(efficiency.roundingShare, 'of the cost is jobs rounded up to a whole minute'),
-    ...line(efficiency.cancelledShare, 'of job minutes ran in runs that were cancelled'),
-    ...line(efficiency.failedShare, 'of job minutes ran in runs that failed'),
+    ...line(efficiency.roundingShare, 'of cost from whole-minute billing rounding'),
+    ...line(efficiency.cancelledShare, 'of job minutes in cancelled runs'),
+    ...line(efficiency.failedShare, 'of job minutes in failed runs'),
     ...(legs === undefined
       ? []
       : line(
           efficiency.osMatrix?.minutesShare,
-          `of job minutes ran on the macOS and Windows legs of ${legs}`,
+          `of job minutes on macOS and Windows matrix legs of ${legs}`,
         )),
   ];
 };
@@ -189,11 +189,11 @@ export const costStanding = (usd: number, peers: ReadonlyArray<number>, size: st
   if (peers.length < FEWEST_COSTS) return undefined;
 
   const cheaper = peers.filter((other) => other > usd).length / peers.length;
-  const among = `the ${peers.length} ${size} repos with a cost`;
+  const among = `${peers.length} priced ${size} repos`;
 
   return cheaper >= 0.5
     ? `cheaper than ${Math.round(cheaper * 100)}% of ${among}`
-    : `dearer than ${Math.round((1 - cheaper) * 100)}% of ${among}`;
+    : `more expensive than ${Math.round((1 - cheaper) * 100)}% of ${among}`;
 };
 
 /** The value `share` of the way up some numbers in order, between the two nearest. */
@@ -234,9 +234,9 @@ export const providerQueues = (rows: ReadonlyArray<QueueRow>): ReadonlyArray<Pro
     .toSorted((a, b) => b.repos - a.repos || a.provider.localeCompare(b.provider));
 };
 
-/** A provider's spread in words: "half queue under 4 s, 1 in 10 over 13.2 min". */
+/** A provider's spread in words: "median repo queue p90 is 4 s; 1 in 10 over 13.2 min". */
 export const spreadWords = ({ middleSec, slowSec }: ProviderQueue) =>
-  `half queue under ${secondsWords(middleSec)}, 1 in 10 over ${secondsWords(slowSec)}`;
+  `median repo queue p90 is ${secondsWords(middleSec)}; 1 in 10 over ${secondsWords(slowSec)}`;
 
 /** The queue 9 in 10 of a runner's jobs started within, or none where too few jobs ran to have one. */
 export const queueTailSec = ({ jobs, queueP90Sec }: RunnerUse) =>
@@ -258,22 +258,22 @@ export const costLines = (report: StoredReport): ReadonlyArray<string> => {
   const cost = costOf(report);
   if (cost === undefined) return [];
 
-  const read = cost.pricesDate === undefined ? '' : `, read ${dateWords(cost.pricesDate)}`;
+  const read = cost.pricesDate === undefined ? '' : ` (as of ${dateWords(cost.pricesDate)})`;
   const priced =
     cost.pricedShare === null || cost.pricedShare >= 0.995
       ? ''
-      : ` ${shareWords(cost.pricedShare)} of job minutes ran on a runner with a list price.`;
+      : ` ${shareWords(cost.pricedShare)} of job minutes ran on priced runners.`;
   const free =
     cost.freeShare > 0
-      ? ` A public repo pays nothing for GitHub's standard runners, ${shareWords(cost.freeShare)} of this.`
+      ? ` Public repos pay nothing for GitHub's standard runners (${shareWords(cost.freeShare)} of this estimate).`
       : '';
 
   return [
     '## Cost',
     '',
     cost.usd === null
-      ? 'No list price: its runners are self-hosted, or of no known size.'
-      : `About ${usdWords(cost.usd)} a merged PR at list prices${read}: an estimate, and no part of the score.${priced}${free}`,
+      ? 'No list price: runners are self-hosted or use unpriced machine sizes.'
+      : `~${usdWords(cost.usd)} per merged PR at list prices${read} — estimate, excluded from score.${priced}${free}`,
     ...(cost.runners.length === 0 ? [] : ['']),
     ...cost.runners.map((runner) =>
       [
@@ -286,11 +286,11 @@ export const costLines = (report: StoredReport): ReadonlyArray<string> => {
         .flatMap((part) => (part === undefined ? [] : [part]))
         .join(', '),
     ),
-    ...(cost.beside.length === 0 ? [] : ['', `Beside the work: ${cost.beside.join('; ')}.`]),
-    ...(cost.steps.length === 0 ? [] : ['', 'Slowest steps, by their median:', '']),
+    ...(cost.beside.length === 0 ? [] : ['', `Overhead: ${cost.beside.join('; ')}.`]),
+    ...(cost.steps.length === 0 ? [] : ['', 'Slowest steps (median):', '']),
     ...cost.steps.map(
       (each) =>
-        `- ${each.step}, in ${each.job}: ${secondsWords(each.p50Sec)}, p90 ${secondsWords(each.p90Sec)}`,
+        `- ${each.step} (${each.job}): ${secondsWords(each.p50Sec)} p50, ${secondsWords(each.p90Sec)} p90`,
     ),
   ];
 };

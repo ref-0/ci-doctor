@@ -18,7 +18,7 @@ const submittedLines = (report: StoredReport) => {
 
 /** The score's lines: the score and grade, the wait and its standing; or why it isn't scored. */
 const scoreLines = (report: StoredReport, standing: Standing) => {
-  if (report.score === null) return [`**Not scored:** ${report.unscored ?? 'too little history'}.`];
+  if (report.score === null) return [`**Not scored:** ${report.unscored ?? 'Not enough history'}.`];
 
   const stands = standingWords(standing, report.size);
 
@@ -27,16 +27,16 @@ const scoreLines = (report: StoredReport, standing: Standing) => {
     ...(report.wait.p50 === null
       ? []
       : [
-          `A PR waits ${minutesWords(report.wait.p50)} for CI${stands === undefined ? '' : `, ${stands}`}.`,
+          `Median PR wait: ${minutesWords(report.wait.p50)}${stands === undefined ? '' : ` (${stands})`}.`,
         ]),
   ];
 };
 
 /** How the score adds up, as a table a part's measures a row each. */
 const breakdownLines = (report: StoredReport) => [
-  '## How the score adds up',
+  '## Score breakdown',
   '',
-  '| Part | Measure | Points | Weight | What it measured |',
+  '| Category | Metric | Points | Weight | Details |',
   '| --- | --- | --- | --- | --- |',
   ...partsOf(report).flatMap((part) =>
     part.measures.map(
@@ -54,7 +54,7 @@ const practiceLines = (report: StoredReport) => {
   if (found === undefined) return [];
 
   return [
-    '## What its CI does',
+    '## Practices',
     '',
     `In place: ${found.inPlace.map((practice) => practice.name).join(', ') || 'none found'}.`,
     '',
@@ -67,12 +67,12 @@ const fixLines = (report: StoredReport) => [
   '## Fix first',
   '',
   ...(report.fixes.length === 0
-    ? ['Nothing in the run data points at a fix.']
+    ? ['No urgent fixes found in the run data.']
     : report.fixes.map(
         (fix, i) =>
-          `${i + 1}. ${fix.text}. [How](${fix.guide})${movesWords(fix) === '' ? '' : ` (${movesWords(fix)})`}`,
+          `${i + 1}. ${fix.text}. [Guide](${fix.guide})${movesWords(fix) === '' ? '' : ` (${movesWords(fix)})`}`,
       )),
-  ...(report.notes ?? []).flatMap((note) => ['', `Note: ${note.text}. [How](${note.guide})`]),
+  ...(report.notes ?? []).flatMap((note) => ['', `Note: ${note.text}. [Guide](${note.guide})`]),
 ];
 
 /** A panel's facts as a list, a fact a line. */
@@ -108,7 +108,7 @@ const testLines = (report: StoredReport) =>
  */
 export const reportMarkdown = (report: StoredReport, standing: Standing) =>
   [
-    `# ${report.repo}'s CI score`,
+    `# ${report.repo} CI score`,
     '',
     `${repoLine(report)}. ${measuredLine(report)}. ${origin}/${report.repo}`,
     '',
@@ -120,11 +120,11 @@ export const reportMarkdown = (report: StoredReport, standing: Standing) =>
     ...fixLines(report),
     ...['', ...costLines(report)],
     ...['', ...factLines('Repo', repoFacts(report))],
-    ...['', ...factLines('The stack', stackFacts(report))],
+    ...['', ...factLines('Stack', stackFacts(report))],
     ...['', ...testLines(report)],
     ...(report.score === null ? [] : ['', '## For your agent', '', '```', ciReport(report), '```']),
     '',
-    `The report as JSON: ${origin}/${report.repo}.json`,
+    `JSON report: ${origin}/${report.repo}.json`,
     '',
   ]
     .join('\n')

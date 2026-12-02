@@ -205,9 +205,7 @@ export function HistoryChart({
       <div className="flex flex-col gap-3">
         <div className="flex flex-col gap-1">
           <h3 className="text-body-m font-medium">Score</h3>
-          <p className="text-body-s text-muted-foreground">
-            Out of 100, each dot in its score&rsquo;s colour.
-          </p>
+          <p className="text-body-s text-muted-foreground">Out of 100.</p>
         </div>
         <Plot
           label={`Score by date: ${scoreWords}.`}
@@ -221,9 +219,7 @@ export function HistoryChart({
       <div className="flex flex-col gap-3">
         <div className="flex flex-col gap-1">
           <h3 className="text-body-m font-medium">PR wait</h3>
-          <p className="text-body-s text-muted-foreground">
-            Minutes from a push to its last check.
-          </p>
+          <p className="text-body-s text-muted-foreground">Minutes from push to last check.</p>
         </div>
         <Plot
           label={`PR wait p50 by date: ${waitWords}.`}

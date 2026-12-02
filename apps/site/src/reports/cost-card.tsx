@@ -60,25 +60,24 @@ function AboutTheCost({ cost }: { readonly cost: Cost }) {
   return (
     <>
       <p>
-        Each PR job&rsquo;s minutes at its runner&rsquo;s list price, for each merged PR. It&rsquo;s
-        an estimate and no part of the score: a plan&rsquo;s included minutes, credits and discounts
-        aren&rsquo;t in it.
+        Estimated from PR job minutes at public list prices per merged PR (excluded from the score).
+        Excludes free minutes, credits and discounts.
       </p>
       {cost.pricedShare !== null && cost.pricedShare < 0.995 && (
         <p>
-          {shareWords(cost.pricedShare)} of job minutes ran on a runner with a list price. The rest
-          aren&rsquo;t counted.
+          {shareWords(cost.pricedShare)} of job minutes ran on priced runners; the rest are
+          excluded.
         </p>
       )}
       {cost.freeShare > 0 && (
         <p>
-          A public repo pays nothing for GitHub&rsquo;s standard runners,{' '}
-          {shareWords(cost.freeShare)} of this.
+          Public repos pay nothing for GitHub&rsquo;s standard runners ({shareWords(cost.freeShare)}{' '}
+          of this estimate).
         </p>
       )}
       {linked.length > 0 && (
         <p className="flex flex-wrap gap-x-2 gap-y-0.5">
-          <span className="text-muted-foreground">Prices from</span>
+          <span className="text-muted-foreground">Price sources:</span>
           {linked.map(({ name, page }) => (
             <Link key={name} href={page}>
               {name}
@@ -99,7 +98,7 @@ function Headline({ cost, stands }: { readonly cost: Cost; readonly stands: stri
   if (cost.usd === null)
     return (
       <p className="text-body-m text-muted-foreground">
-        No list price: these runners are self-hosted, or of a size no provider&rsquo;s page prices.
+        No list price: runners are self-hosted or use unpriced machine sizes.
       </p>
     );
 
@@ -107,14 +106,14 @@ function Headline({ cost, stands }: { readonly cost: Cost; readonly stands: stri
     <div className="flex flex-col gap-1">
       <p className="flex items-baseline gap-2">
         <span className="font-mono text-h2 font-medium tabular-nums">{usdWords(cost.usd)}</span>
-        <span className="text-body-m text-muted-foreground">a merged PR</span>
+        <span className="text-body-m text-muted-foreground">per merged PR</span>
       </p>
       <p className="flex flex-wrap items-center gap-x-1.5 text-body-s text-muted-foreground">
         <span>
-          Estimate at list prices
+          Estimated at list prices
           {cost.pricesDate !== undefined && (
             <>
-              , read <time dateTime={cost.pricesDate}>{dateWords(cost.pricesDate)}</time>
+              , as of <time dateTime={cost.pricesDate}>{dateWords(cost.pricesDate)}</time>
             </>
           )}
           {stands !== undefined && ` · ${stands}`}
@@ -151,11 +150,11 @@ function Runners({
       about={
         <>
           <p>
-            Queue is the time from GitHub creating a job to a runner starting it. p50 is the middle
-            job&rsquo;s, and p90 the time 9 in 10 jobs started within, shown where at least 20 jobs
-            ran. A job held behind another, or by a concurrency group, isn&rsquo;t queueing yet.
+            Queue time is measured from job creation to runner start. p50 is the median; p90 is
+            shown when at least 20 jobs ran. Time waiting on upstream jobs or concurrency groups
+            isn&rsquo;t counted as queue time.
           </p>
-          <p>Setup is the minutes a job spends in its setup steps before its own work.</p>
+          <p>Setup is minutes per job spent on checkout, installs and caches before job work.</p>
         </>
       }
     >
@@ -168,7 +167,7 @@ function Runners({
             <TableHead className="text-right max-sm:hidden">Cost</TableHead>
             <TableHead className="text-right">Queue p50</TableHead>
             <TableHead className="text-right max-sm:hidden">Queue p90</TableHead>
-            <TableHead className="text-right max-sm:hidden">Setup a job</TableHead>
+            <TableHead className="text-right max-sm:hidden">Setup per job</TableHead>
           </TableRow>
         </TableHeader>
         <TableBody>
@@ -191,7 +190,7 @@ function Runners({
                 {orDash(runner.minutesShare, shareWords)}
               </TableCell>
               <TableCell className="text-right font-mono text-mono-s tabular-nums max-sm:hidden">
-                {runner.pricedShare === 0 ? 'no list price' : orDash(runner.usdShare, shareWords)}
+                {runner.pricedShare === 0 ? 'Not listed' : orDash(runner.usdShare, shareWords)}
               </TableCell>
               <TableCell className="text-right font-mono text-mono-s tabular-nums">
                 {orDash(runner.queueP50Sec, secondsWords)}
@@ -229,17 +228,15 @@ function Beside({ cost }: { readonly cost: Cost }) {
 
   return (
     <Part
-      title="Beside the work"
+      title="Overhead"
       about={
         <>
           <p>
-            What the bill holds that no check needed, estimated from the sampled runs. Rounding is
-            what a provider that bills whole minutes adds to each job. A cancelled run counts as
-            half a run, and a failed one as a whole one.
+            Non-work and extra spend estimated from sampled runs: whole-minute billing rounding,
+            cancelled runs (counted as half a run), failed runs and extra OS matrix legs.
           </p>
           <p>
-            A failed run can be the check doing its work: it&rsquo;s here to be seen, not as a
-            fault.
+            Failed runs can be checks doing their job&mdash;listed for visibility, not as a fault.
           </p>
         </>
       }
@@ -265,9 +262,8 @@ function Steps({ cost }: { readonly cost: Cost }) {
       title="Slowest steps"
       about={
         <p>
-          Each step&rsquo;s time across the sampled PR runs, slowest median first, from 30 seconds.
-          A matrix&rsquo;s legs and a group&rsquo;s shards are one row: <code>*</code> stands for
-          the operating system and <code>#</code> for a number.
+          Steps taking 30 seconds or longer across sampled PR runs, ordered by median duration.
+          Matrix legs and shards are grouped (<code>*</code> = OS, <code>#</code> = shard number).
         </p>
       }
     >
@@ -323,22 +319,22 @@ function OverTime({ history }: { readonly history: ReadonlyArray<CostPoint> }) {
       title="Over time"
       about={
         <p>
-          A point for each report with a cost. Reports from before {dateWords(first.date)} have
-          none, since the scorer didn&rsquo;t price them.
+          One point per report with pricing. Reports before {dateWords(first.date)} weren&rsquo;t
+          priced.
         </p>
       }
     >
       {history.length < 2 ? (
         <p className="text-body-s text-muted-foreground">
-          Tracked since {dateWords(first.date)}. A line draws from the next report.
+          Tracked since {dateWords(first.date)}. Trend chart appears after the next report.
         </p>
       ) : (
         <Plot
-          label={`Cost a merged PR by date: ${words.join(', ')}.`}
+          label={`Cost per merged PR by date: ${words.join(', ')}.`}
           scale={usdScale(history.map((point) => point.usd))}
           series={[
             {
-              name: 'Cost a merged PR',
+              name: 'Cost per merged PR',
               line: 'stroke-chart-1',
               dot: 'bg-chart-1',
               values: history.map((point) => point.usd),
@@ -369,14 +365,14 @@ function Compared({
   const rows = costRows(report, usd, peers.similar.slice(0, SIMILAR));
 
   return (
-    <Part title="Against similar repos">
+    <Part title="Compared with similar repos">
       {rows.length < 2 ? (
         <p className="text-body-s text-muted-foreground">
-          No similar repo has a cost yet. Each gains one when it&rsquo;s next measured.
+          No similar repos have pricing yet; costs appear as they are re-measured.
         </p>
       ) : (
         <PeerBars
-          caption="Cost a merged PR, cheapest first"
+          caption="Cost per merged PR, lowest first"
           rows={rows}
           words={usdWords}
           score={report.score}
@@ -410,7 +406,7 @@ export function CostCard({
       id="cost"
       title="Cost"
       about="About Cost"
-      description="What a merged PR's CI costs at list prices, and the runners it ran on."
+      description="Estimated CI cost per merged PR at list prices, plus runner breakdown."
     >
       <Headline
         cost={cost}

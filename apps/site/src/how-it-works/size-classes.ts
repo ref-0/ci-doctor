@@ -48,5 +48,5 @@ export const sizeWords = (size: StoredReport['size']) => {
   const bounds = sizeBounds.find((bound) => bound.size === size);
   if (bounds === undefined) return '';
 
-  return `Repos with ${bounds.lines} lines of code ${size === 'tiny' ? 'and' : 'or'} ${bounds.pushes} PR pushes a week.`;
+  return `Repos with ${bounds.lines} lines of code ${size === 'tiny' ? 'and' : 'or'} ${bounds.pushes} PR pushes per week.`;
 };

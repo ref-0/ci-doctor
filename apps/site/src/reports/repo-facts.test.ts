@@ -12,23 +12,23 @@ it('says the repo in facts, leaving out what the report has no number for', () =
   expect(facts.map((fact) => fact.name)).toEqual([
     'Lines of code',
     'Test code',
-    'Commits a week',
+    'Commits per week',
     'Packages',
-    'People, 28 days',
-    'PRs merged a week',
+    'Contributors (28d)',
+    'PRs merged per week',
     'PR runs per merge',
   ]);
   expect(facts[2]?.value).toBe('≥125');
   expect(facts[4]?.value).toBe('≥101');
 });
 
-it("leaves out the PRs merged a week where the scorer couldn't count them", () => {
+it("leaves out the PRs merged per week where the scorer couldn't count them", () => {
   const uncounted: StoredReport = {
     ...report,
     profile: { ...report.profile, prsMergedPerWeek: null },
   };
 
-  expect(repoDetails(uncounted).map((fact) => fact.name)).not.toContain('PRs merged a week');
+  expect(repoDetails(uncounted).map((fact) => fact.name)).not.toContain('PRs merged per week');
   expect(repoLine(uncounted)).toBe('2.7M lines · 140 npm packages, 3 crates');
 });
 
@@ -106,8 +106,8 @@ it('says the rest of the repo under its figures, leaving out what it has no numb
 
   expect(details.map((detail) => detail.name)).toEqual([
     'Packages',
-    'People, 28 days',
-    'PRs merged a week',
+    'Contributors (28d)',
+    'PRs merged per week',
   ]);
   expect(details[1]?.value).toBe('≥101');
 });

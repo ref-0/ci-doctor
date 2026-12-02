@@ -28,14 +28,14 @@ export function CompareForm({ repos }: { readonly repos: ReadonlyArray<string> }
   const places = repos.map((_, i): Slot => `${i}`);
   const slots: ReadonlyArray<Slot> = room ? ['add', ...places] : places;
   const slotWords = (each: Slot) =>
-    each === 'add' ? 'Add it' : `In place of ${repos[Number(each)]}`;
+    each === 'add' ? 'Add repo' : `Replace ${repos[Number(each)]}`;
 
   const submit = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     const next = typedRepo(typed);
 
     if (next === undefined) {
-      setError('Type a repo as owner/name, like pip/garden.');
+      setError('Enter a repo as owner/repo (for example, pip/garden).');
 
       return;
     }
@@ -43,7 +43,7 @@ export function CompareForm({ repos }: { readonly repos: ReadonlyArray<string> }
     const to = swapped(repos, next, slot === 'add' ? 'add' : Number(slot));
 
     if (to === repos) {
-      setError(`${next} is already compared here.`);
+      setError(`${next} is already in this comparison.`);
 
       return;
     }
@@ -61,7 +61,7 @@ export function CompareForm({ repos }: { readonly repos: ReadonlyArray<string> }
         <Input
           name="repo"
           aria-label="Repo"
-          placeholder="owner/name"
+          placeholder="owner/repo"
           autoComplete="off"
           spellCheck={false}
           className="font-mono"
@@ -74,10 +74,10 @@ export function CompareForm({ repos }: { readonly repos: ReadonlyArray<string> }
         />
       </div>
       <Select<Slot> value={slot} onValueChange={(next) => next !== null && setSlot(next)}>
-        <SelectTrigger aria-label="Where it goes" className="sm:w-64">
+        <SelectTrigger aria-label="Position" className="sm:w-64">
           <SelectValue>{(each: Slot) => slotWords(each)}</SelectValue>
         </SelectTrigger>
-        <SelectContent aria-label="Places">
+        <SelectContent aria-label="Target slot">
           {slots.map((each) => (
             <SelectItem key={each} value={each}>
               {slotWords(each)}

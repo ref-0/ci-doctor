@@ -23,7 +23,7 @@ export const Route = createFileRoute('/compare/$')({
 
     return pageHead({
       title: shortNames(repos).join(' vs. '),
-      description: `${headline === undefined ? `${listWords(repos)}` : headlineText(headline)}: their CI scores, PR waits, measures and practices side by side.`,
+      description: `${headline === undefined ? listWords(repos) : headlineText(headline)} — compare CI scores, PR wait times, metrics and practices side by side.`,
       url: `${origin}/compare/${repos.join('/')}`,
       type: 'website',
       image: scoresCard,

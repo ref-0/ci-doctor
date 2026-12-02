@@ -78,7 +78,7 @@ function Score({
         </div>
         {report.wait.p50 !== null && (
           <p className="text-body-l">
-            A PR waits <b className="font-medium">{minutesWords(report.wait.p50)}</b> for CI
+            Median PR wait is <b className="font-medium">{minutesWords(report.wait.p50)}</b>
             {stands === undefined ? '.' : `, ${stands}.`}
           </p>
         )}
@@ -136,25 +136,25 @@ function KeyNumbers({ report }: { readonly report: StoredReport }) {
         label="PR wait p90"
         value={oneDecimal(report.wait.p90)}
         unit="minutes"
-        about="1 PR in 10 waits longer."
+        about="1 in 10 PRs waits longer."
       />
       <Figure
         label="CI per merged PR"
         value={minutes === null ? null : Math.round(minutes).toLocaleString('en')}
         unit="job-min"
-        about="Job time on PRs, per merge."
+        about="Total PR job time per merge."
       />
       <Figure
         label="Main red"
         value={percentOf(report.main.redRate)}
         unit="of runs"
-        about="Main's runs that failed."
+        about="Failed runs on main."
       />
       <Figure
         label="Green on rerun"
         value={percentOf(report.wait.passedOnRerunRate)}
-        unit="of heads"
-        about="Failed, then passed: flakes."
+        unit="of commits"
+        about="Failed, then passed on rerun (flakes)."
       />
     </div>
   );
@@ -177,7 +177,7 @@ function SubmittedBy({ report }: { readonly report: StoredReport }) {
         href={`https://github.com/${by}`}
         actor={{ name: by, id: by, kind: 'person', avatar: `https://github.com/${by}.png?size=64` }}
       />{' '}
-      on <time dateTime={at}>{on}</time>. ci-doctor didn&rsquo;t measure this one itself.
+      on <time dateTime={at}>{on}</time> (not measured by ci-doctor).
     </p>
   );
 }
@@ -271,8 +271,8 @@ function ReportPrompt({ report }: { readonly report: StoredReport }) {
         </h2>
         <p className="text-body-m text-muted-foreground">
           {report.score === null
-            ? 'Paste the prompt into your coding agent.'
-            : 'The prompt carries this report, so your agent starts from these numbers.'}
+            ? 'Paste this prompt into your coding agent.'
+            : 'Includes this report so your agent starts from these numbers.'}
         </p>
       </div>
       <PromptBlock
@@ -307,13 +307,13 @@ function Notes({ report }: { readonly report: StoredReport }) {
     <ul className="flex flex-col gap-1 text-body-s text-muted-foreground">
       {notes.map((note) => (
         <li key={note.text}>
-          {note.text}. <Link href={note.guide}>How</Link>
+          {note.text}. <Link href={note.guide}>Guide</Link>
         </li>
       ))}
       {unknown > 0 && (
         <li>
-          {countOf(unknown, 'practice', 'practices')} couldn&rsquo;t be checked from what GitHub
-          gave the scorer.
+          {countOf(unknown, 'practice', 'practices')} couldn&rsquo;t be checked from the GitHub
+          data.
         </li>
       )}
     </ul>
@@ -357,12 +357,13 @@ export function ReportPage({
 
           <Notes report={report} />
           <p className="text-body-s text-muted-foreground">
-            From GitHub&rsquo;s public API. For agents and tools, the report as JSON:{' '}
-            <Link href={`/${report.repo}.json`}>/{report.repo}.json</Link>
+            Data from GitHub&rsquo;s public API. For agents:{' '}
+            <Link href={`/${report.repo}.json`}>/{report.repo}.json</Link> ·{' '}
+            <Link href={`/${report.repo}.md`}>/{report.repo}.md</Link>
           </p>
         </div>
         <aside
-          aria-label="The repo and its stack"
+          aria-label="Repo details and stack"
           className="flex min-w-0 flex-col gap-6 lg:self-start"
         >
           <TheRepo report={report} />
@@ -384,26 +385,25 @@ export function NoReport({ repo }: { readonly repo: string }) {
       <div className="flex flex-col items-start gap-4 pt-16">
         <h1 className="text-h2 break-all">{`No report for ${repo} yet`}</h1>
         <p className="text-body-m text-muted-foreground">
-          This site shows the repos it has measured. Score any repo you can read on your own
-          machine:
+          Score any repo you have access to locally:
         </p>
         <div className="w-full">
           <PromptBlock
             prompt={`npx @ref0/ci-doctor --repo ${repo}`}
             name="Terminal"
-            copyLabel="Copy the command"
+            copyLabel="Copy command"
           />
         </div>
         <p className="pt-4 text-body-m text-muted-foreground">
-          To add a public repo&rsquo;s report here, pass{' '}
-          <code className="font-mono text-mono-s whitespace-nowrap text-foreground">--submit</code>.
-          It opens a pull request on <Link href={dataRepo}>ci-doctor-db</Link> from your fork:
+          To publish a public repo here, add{' '}
+          <code className="font-mono text-mono-s whitespace-nowrap text-foreground">--submit</code>{' '}
+          (opens a pull request on <Link href={dataRepo}>ci-doctor-db</Link> from your fork):
         </p>
         <div className="w-full">
           <PromptBlock
             prompt={`npx @ref0/ci-doctor --repo ${repo} --submit`}
             name="Terminal"
-            copyLabel="Copy the command"
+            copyLabel="Copy command"
           />
         </div>
       </div>

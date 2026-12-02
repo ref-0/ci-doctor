@@ -41,9 +41,9 @@ import silver from './medals/silver.svg?url';
 
 /** Each medal's picture and what a screen reader hears of it. */
 const medalArt = new Map<Medal, { readonly src: string; readonly words: string }>([
-  ['gold', { src: gold, words: 'First by score' }],
-  ['silver', { src: silver, words: 'Second by score' }],
-  ['bronze', { src: bronze, words: 'Third by score' }],
+  ['gold', { src: gold, words: '1st by score' }],
+  ['silver', { src: silver, words: '2nd by score' }],
+  ['bronze', { src: bronze, words: '3rd by score' }],
 ]);
 
 /** How many columns the repos take from a tablet up, by how many there are. */
@@ -132,13 +132,12 @@ function RepoColumn({
       <Card className="min-w-0 gap-4 px-(--card-spacing)">
         <RepoName entry={entry} medal={medal} />
         <p className="text-body-m text-muted-foreground">
-          No stored report. Its column stays empty until it&rsquo;s measured; score it on your
-          machine:
+          No stored report yet. Score it locally to compare:
         </p>
         <PromptBlock
           prompt={`npx @ref0/ci-doctor --repo ${entry.repo}`}
           name="Terminal"
-          copyLabel="Copy the command"
+          copyLabel="Copy command"
         />
       </Card>
     );
@@ -196,12 +195,12 @@ const valueWords = (value: number | null, unit: MeasureRow['unit']) => {
   }
 };
 
-/** What a measure's numbers count, after its name: "minutes", "job-min". */
+/** What a measure's numbers count, after its name: "min", "job-min". */
 const unitWords = new Map([
-  ['p50', 'minutes'],
-  ['p90', 'minutes'],
+  ['p50', 'min'],
+  ['p90', 'min'],
   ['minutes', 'job-min'],
-  ['queue', 'seconds'],
+  ['queue', 's'],
 ]);
 
 /** The repos' short names as a table's column heads, each with its medal. */
@@ -240,13 +239,13 @@ function Measures({
   return (
     <ReportCard
       id="measures"
-      title="Measures"
-      description="Each repo's newest report, the best of each measure flagged. Lines and pushes say what each is, not how well it does."
+      title="Metrics"
+      description="From each repo's latest report, with the best value highlighted. Lines and PR pushes are shown for context."
     >
       <Table>
         <TableHeader>
           <TableRow>
-            <TableHead>Measure</TableHead>
+            <TableHead>Metric</TableHead>
             <RepoHeads entries={entries} names={names} medals={medals} />
           </TableRow>
         </TableHeader>
@@ -258,7 +257,7 @@ function Measures({
                   <span className="text-body-m">
                     {row.name}
                     {unitWords.has(row.key) && (
-                      <span className="text-muted-foreground">, {unitWords.get(row.key)}</span>
+                      <span className="text-muted-foreground"> ({unitWords.get(row.key)})</span>
                     )}
                   </span>
                   <span className="text-body-s text-muted-foreground max-sm:hidden">
@@ -300,7 +299,7 @@ const foundMarks = new Map<Found, { readonly mark: ReactNode; readonly words: st
     'unknown',
     {
       mark: <RemoveIcon aria-hidden="true" className="size-5 text-muted-foreground" />,
-      words: "Couldn't tell",
+      words: 'Unknown',
     },
   ],
 ]);
@@ -319,7 +318,7 @@ function PracticesTable({
     <ReportCard
       id="practices"
       title="Practices"
-      description="What the scorer found in each repo's workflows and files: in place, missing, or a dash where what it read couldn't tell. Practices carry no points."
+      description="Detected from workflows and repo files: in place, missing, or unknown (dash). Practices don't affect the score."
     >
       <Table>
         <TableHeader>
@@ -377,7 +376,9 @@ export function ComparePage({ entries: named }: { readonly entries: ReadonlyArra
     <SitePage width="report">
       <div className="flex flex-col gap-6 pt-4 sm:pt-6">
         <header className="flex flex-col gap-2">
-          <p className="text-body-s text-muted-foreground">Compare {listWords(names)}</p>
+          <p className="text-body-s text-muted-foreground">
+            {headline === undefined ? 'Comparison' : `Compare ${listWords(names)}`}
+          </p>
           <h1 className="text-h2 text-balance">
             {headline === undefined ? (
               `Compare ${listWords(names)}`
@@ -387,8 +388,8 @@ export function ComparePage({ entries: named }: { readonly entries: ReadonlyArra
           </h1>
           <p className="text-body-m text-muted-foreground">
             {headline === undefined
-              ? 'Fewer than two of these repos have a measured PR wait to set side by side.'
-              : 'By PR wait p50: how long half of PRs wait from a push to their last check, in each repo’s newest report.'}
+              ? 'Fewer than two of these repos have measured PR wait times to compare.'
+              : 'Based on median PR wait (p50) from each repo’s latest report.'}
           </p>
         </header>
         <div className={cn('grid grid-cols-1 gap-4', columns.get(entries.length))}>
@@ -404,14 +405,14 @@ export function ComparePage({ entries: named }: { readonly entries: ReadonlyArra
               Add or swap a repo
             </h2>
             <p className="text-body-s text-muted-foreground">
-              Up to three repos, each by its newest stored report.
+              Up to three repos, using each repo&rsquo;s latest report.
             </p>
           </div>
           <CompareForm repos={repos} />
         </section>
         <p className="text-body-s text-muted-foreground">
-          From GitHub&rsquo;s public API. Each repo is measured on its own date, under its name, and
-          its report says how its score adds up.
+          Data from GitHub&rsquo;s public API. Each repo reflects its measurement date; open a
+          repo&rsquo;s report for the full score breakdown.
         </p>
       </div>
     </SitePage>

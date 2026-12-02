@@ -45,7 +45,7 @@ export const repoLine = ({ profile }: StoredReport) =>
     packagesWords(profile.packages),
     ...(profile.prsMergedPerWeek === null
       ? []
-      : [`${countOf(profile.prsMergedPerWeek, 'PR', 'PRs')} merged a week`]),
+      : [`${countOf(profile.prsMergedPerWeek, 'PR', 'PRs')} merged per week`]),
   ].join(' · ');
 
 /** A window of history in words: "2.3 days", or in whole hours under a day, "3 hours". */
@@ -61,17 +61,17 @@ export const measuredLine = ({ date, window }: StoredReport) =>
 /** The page's description for search and link previews: the score, the wait and its standing. */
 export const reportDescription = (report: StoredReport, standing: Standing) => {
   if (report.score === null)
-    return `${report.repo}'s CI isn't scored: ${report.unscored ?? 'too little history.'}`;
+    return `${report.repo} CI is unscored: ${report.unscored ?? 'not enough history.'}`;
 
   const stands = standingWords(standing, report.size);
   const wait =
     report.wait.p50 === null
       ? ''
-      : ` A PR waits ${minutesWords(report.wait.p50)} for CI${stands ? `, ${stands}` : ''}.`;
+      : ` Median PR wait is ${minutesWords(report.wait.p50)}${stands ? ` (${stands})` : ''}.`;
 
-  return `${report.repo}'s CI scores ${report.score}/100.${wait} What to fix first, and a prompt for your coding agent.`;
+  return `${report.repo} CI score: ${report.score}/100.${wait} Top fixes and an agent prompt.`;
 };
 
-/** The runs a report's numbers came from: "From 1,000 PR runs over 2.3 days". */
+/** The runs a report's numbers came from: "Based on 1,000 PR runs over 2.3 days". */
 export const sampleLine = ({ window }: StoredReport) =>
-  `From ${countOf(window.runs, 'PR run', 'PR runs')} over ${windowWords(window.days)}`;
+  `Based on ${countOf(window.runs, 'PR run', 'PR runs')} over ${windowWords(window.days)}`;

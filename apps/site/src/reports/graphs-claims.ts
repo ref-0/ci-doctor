@@ -48,8 +48,7 @@ export const graphNames = new Map<
     'jobs',
     {
       name: 'CI jobs',
-      about:
-        'Each job sits under the jobs it waits for. Follow the marked chain: it sets the wait.',
+      about: 'Jobs sit below their dependencies. The marked chain is the critical path.',
       anchor: 'ci-jobs',
     },
   ],
@@ -57,7 +56,7 @@ export const graphNames = new Map<
     'packages',
     {
       name: 'Packages',
-      about: 'Each package sits under the ones it builds on. The marked chain is the longest.',
+      about: 'Packages sit below the ones they depend on. The marked chain is the longest.',
       anchor: 'package-dependencies-declared-and-checked',
     },
   ],
@@ -66,7 +65,7 @@ export const graphNames = new Map<
     {
       name: 'Export paths',
       about:
-        'An entry is a path other packages import from. One edit to a module behind it reruns the checks of every package importing it, so an entry that re-exports many modules and is imported by many packages reaches furthest.',
+        'An entry is an import path used by other packages. Editing any re-exported module retriggers checks for every importing package.',
       anchor: 'export-paths-what-an-edit-triggers',
     },
   ],
@@ -74,8 +73,7 @@ export const graphNames = new Map<
     'tasks',
     {
       name: 'Workspace tasks',
-      about:
-        'Each task sits under the tasks it runs first. The marked chain runs one after another.',
+      about: 'Tasks sit below their prerequisites. The marked chain runs sequentially.',
       anchor: 'workspace-tasks',
     },
   ],
@@ -131,23 +129,21 @@ const noInputsClaim = (flags: ReadonlyArray<GraphFlag>, total: number) => {
     ...(none.length > 0
       ? [
           words(
-            `${countOf(none.length, 'cached task declares', 'cached tasks declare')} no inputs, such as `,
+            `${countOf(none.length, 'cached task declares', 'cached tasks declare')} no inputs (e.g. `,
           ),
           ...listOf(none),
-          words(
-            ': the runner keys every file of the package, so any change there misses the cache',
-          ),
+          words('): hashes every file in the package, causing unnecessary cache misses'),
         ]
       : []),
     ...when(none.length > 0 && empty.length > 0, '; '),
     ...(empty.length > 0
       ? [
-          words(`${countOf(empty.length, 'cached task has', 'cached tasks have')} empty inputs, `),
+          words(`${countOf(empty.length, 'cached task has', 'cached tasks have')} empty inputs (`),
           ...listOf(empty),
-          words(': only the command and env key it, so a source change hits the cache wrongly'),
+          words('): only command and env are hashed, so source edits can cause stale cache hits'),
         ]
       : []),
-    ...when(total > flags.length, ` (${total} in all)`),
+    ...when(total > flags.length, ` (${total} total)`),
   ];
 };
 
@@ -173,7 +169,7 @@ const claimOf = (
       () => [
         code(flag.subject),
         words(
-          ` re-exports ${countOf(n.reexports ?? 0, 'module', 'modules')} to ${atLeastOf(flag)}${countOf(n.importerPackages ?? 0, 'package', 'packages')}, so an edit to any of them reaches all of those packages’ checks`,
+          ` re-exports ${countOf(n.reexports ?? 0, 'module', 'modules')} to ${atLeastOf(flag)}${countOf(n.importerPackages ?? 0, 'package', 'packages')}, so any edit triggers checks across all of them`,
         ),
         ...when(
           n.dependents !== undefined && n.packagesOf !== undefined,
@@ -181,7 +177,7 @@ const claimOf = (
         ),
         ...when(
           total > 1 && t.reexports !== undefined && t.importerPackages !== undefined,
-          `; ${countOf(total - 1, 'more entry', 'more entries')} over ${t.reexports} modules × ${t.importerPackages} packages`,
+          `; ${countOf(total - 1, 'other entry exceeds', 'other entries exceed')} ${t.reexports} modules × ${t.importerPackages} packages`,
         ),
       ],
     ],
@@ -190,17 +186,17 @@ const claimOf = (
       () => [
         words(`${countOf(total, 'root barrel', 'root barrels')} with `),
         code('export *'),
-        words(' that other packages import: '),
+        words(' imported by other packages: '),
         ...names(subjects, total),
       ],
     ],
     [
       'package-cycle',
       () => [
-        words('Packages depend on each other in a cycle, '),
+        words('Circular package dependency: '),
         code(flag.subject),
-        ...when(n.packagesOf !== undefined, `, ${n.packages ?? 2} of ${n.packagesOf} packages`),
-        ...when(total > 1, `, and ${countOf(total - 1, 'more cycle', 'more cycles')}`),
+        ...when(n.packagesOf !== undefined, ` (${n.packages ?? 2} of ${n.packagesOf} packages)`),
+        ...when(total > 1, `, plus ${countOf(total - 1, 'more cycle', 'more cycles')}`),
       ],
     ],
     ['no-inputs', () => noInputsClaim(flags, total)],
@@ -208,21 +204,18 @@ const claimOf = (
       'wide-inputs',
       () => [
         words(
-          `${countOf(total, 'cached task', 'cached tasks')} with inputs over ${percent(t.share ?? wideShare)} of the repo, such as `,
+          `${countOf(total, 'cached task hashes', 'cached tasks hash')} over ${percent(t.share ?? wideShare)} of the repo, e.g. `,
         ),
         code(flag.subject),
         ...when(
           n.files !== undefined && n.filesOf !== undefined,
-          `, ${n.files} of ${countOf(n.filesOf ?? 0, 'file', 'files')}`,
+          ` (${n.files} of ${countOf(n.filesOf ?? 0, 'file', 'files')})`,
         ),
       ],
     ],
     [
       'deep-chain',
-      () => [
-        words(`A chain of ${n.tasks ?? 0} tasks runs one after another on a cache miss: `),
-        code(flag.subject),
-      ],
+      () => [words(`${n.tasks ?? 0}-task sequential chain on a cache miss: `), code(flag.subject)],
     ],
     [
       'task-cycle',
@@ -232,7 +225,7 @@ const claimOf = (
       'top-blocker',
       () => [
         words(
-          `“${flag.subject}” holds up ${n.heldJobs ?? 0} of ${countOf(n.jobs ?? 0, 'job', 'jobs')}, ${minutesWords(n.heldJobMin ?? 0)} of job time past their other needs, in ${runs}`,
+          `“${flag.subject}” blocks ${n.heldJobs ?? 0} of ${countOf(n.jobs ?? 0, 'job', 'jobs')} (${minutesWords(n.heldJobMin ?? 0)} of job time past other dependencies) in ${runs}`,
         ),
       ],
     ],
@@ -240,7 +233,7 @@ const claimOf = (
       'setup-in-path',
       () => [
         words(
-          `${minutesWords(n.setupMin ?? 0)} of setup on the chain that sets the wait, of its ${minutesWords(n.pathMin ?? 0)}, in jobs that first wait on others`,
+          `${minutesWords(n.setupMin ?? 0)} of setup on the ${minutesWords(n.pathMin ?? 0)} critical path in jobs that wait on upstream jobs`,
         ),
       ],
     ],
@@ -248,7 +241,7 @@ const claimOf = (
       'hidden-wait',
       () => [
         words(
-          `In ${runs}, ${flag.subject.includes(', ') ? 'jobs' : 'a job'} sat queued over ${minutesWords(t.lateMin ?? 2)} after their needs finished: “${flag.subject}”`,
+          `In ${runs}, ${flag.subject.includes(', ') ? 'jobs' : 'a job'} queued over ${minutesWords(t.lateMin ?? 2)} after dependencies finished: “${flag.subject}”`,
         ),
       ],
     ],
@@ -301,19 +294,19 @@ const packagesSummary = ({ packages }: Graphs) => {
   const nodes = packages?.count?.nodes;
   const edges = packages?.count?.edges ?? packages?.edges?.length ?? 0;
   if (nodes === null || nodes === undefined)
-    return { empty: [words('The packages couldn’t be read.')] };
+    return { empty: [words('Could not read package manifests.')] };
 
-  if (nodes === 0) return { empty: [words('No package manifests, so no package graph.')] };
+  if (nodes === 0) return { empty: [words('No package manifests found.')] };
 
-  if (nodes === 1) return { empty: [words('One package, so none depends on another.')] };
+  if (nodes === 1) return { empty: [words('Single package (no internal dependencies).')] };
 
   if (edges === 0)
     return {
-      empty: [words(`${countOf(nodes, 'package', 'packages')}, and none depends on another.`)],
+      empty: [words(`${countOf(nodes, 'package', 'packages')} with no internal dependencies.`)],
     };
 
   return {
-    meta: `${countOf(nodes, 'package', 'packages')} · ${countOf(edges, 'dependency', 'dependencies')} between them · depth ${packages?.depth ?? 0}`,
+    meta: `${countOf(nodes, 'package', 'packages')} · ${countOf(edges, 'internal dependency', 'internal dependencies')} · depth ${packages?.depth ?? 0}`,
   };
 };
 
@@ -321,15 +314,15 @@ const packagesSummary = ({ packages }: Graphs) => {
 const exportsSummary = ({ exports }: Graphs) => {
   const count = exports?.count;
   const packages = count?.packages ?? 0;
-  if (packages === 0) return { empty: [words('No npm packages, so no export paths.')] };
+  if (packages === 0) return { empty: [words('No npm packages found.')] };
 
   if ((count?.nodes ?? 0) === 0)
     return {
       empty: [
         words(
           packages === 1
-            ? 'The one npm package declares no '
-            : `None of the ${countOf(packages, 'npm package', 'npm packages')} declares `,
+            ? 'The single npm package declares no '
+            : `None of the ${countOf(packages, 'npm package', 'npm packages')} declare `,
         ),
         code('exports'),
         words(', '),
@@ -348,7 +341,7 @@ const exportsSummary = ({ exports }: Graphs) => {
 /** 4 Workspace tasks' counts, or why there's nothing to draw. */
 const tasksSummary = ({ tasks }: Graphs) => {
   const nodes = tasks?.count?.nodes ?? 0;
-  if (nodes === 0) return { empty: [words('No tasks: no package scripts or task runner config.')] };
+  if (nodes === 0) return { empty: [words('No package scripts or task runner config found.')] };
 
   const runners = (tasks?.runners ?? []).join(', ');
   const cached = tasks?.count?.cached ?? 0;
@@ -366,19 +359,19 @@ const tasksSummary = ({ tasks }: Graphs) => {
 
 /**
  * A chain of tasks too short or too narrow to draw, in a line, in the order they run, their
- * package said once where it's one: "4 tasks run one after another in `dev-root`: …".
+ * package said once where it's one: "Longest chain (4 sequential tasks in `dev-root`): …".
  */
 export const chainLine = (chain: ReadonlyArray<string>): ReadonlyArray<Piece> => {
   const packages = new Set(chain.map((task) => task.split('#')[0] ?? task));
   const [only] = packages;
   const one = packages.size === 1 && only !== undefined;
   const run = chain.toReversed().map((task) => (one ? task.slice(only.length + 1) : task));
-  if (chain.length < 2) return [words('No task runs another first.')];
+  if (chain.length < 2) return [words('No task dependencies found.')];
 
   return [
-    words(`Its longest chain, ${chain.length} tasks one after another${one ? ' in ' : ''}`),
+    words(`Longest chain (${chain.length} sequential tasks${one ? ' in ' : ''}`),
     ...(one ? [code(packageLabel(only))] : []),
-    words(': '),
+    words('): '),
     ...run.flatMap((task, i) => (i === 0 ? [code(task)] : [words(' → '), code(task)])),
     words('.'),
   ];
@@ -390,7 +383,7 @@ export const chainLine = (chain: ReadonlyArray<string>): ReadonlyArray<Piece> =>
  */
 const jobsSummary = ({ jobs }: Graphs) => {
   if (jobs === null || jobs === undefined)
-    return { empty: [words('No sampled runs, so no job graph.')] };
+    return { empty: [words('No sampled runs to build a job graph.')] };
 
   const runs = jobs.count?.runs ?? 0;
   const runsOf = jobs.count?.runsOf ?? runs;
@@ -398,7 +391,7 @@ const jobsSummary = ({ jobs }: Graphs) => {
     return {
       empty: [
         words(
-          `None of the ${countOf(runsOf, 'sampled run', 'sampled runs')} gave a chain of jobs.`,
+          `None of the ${countOf(runsOf, 'sampled run', 'sampled runs')} produced a job chain.`,
         ),
       ],
     };
@@ -408,7 +401,7 @@ const jobsSummary = ({ jobs }: Graphs) => {
       countOf(Math.max(jobs.count?.nodes ?? 0, jobs.nodes?.length ?? 0), 'job', 'jobs'),
       jobs.pathMinP50 === null || jobs.pathMinP50 === undefined
         ? undefined
-        : `the chain takes ${minutesWords(jobs.pathMinP50)} at p50`,
+        : `critical path ${minutesWords(jobs.pathMinP50)} p50`,
       `${runs} of ${countOf(runsOf, 'run', 'runs')}`,
     ]
       .filter((part) => part !== undefined)

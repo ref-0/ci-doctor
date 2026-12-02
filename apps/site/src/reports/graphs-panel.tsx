@@ -320,18 +320,12 @@ const boxWords = new Map<
     readonly lines: string;
   }
 >([
-  [
-    'jobs',
-    { chain: 'On the chain that sets the wait', flagged: 'Flagged', after: 'After', lines: 'jobs' },
-  ],
+  ['jobs', { chain: 'Critical path', flagged: 'Flagged', after: 'After', lines: 'jobs' }],
   [
     'packages',
-    { chain: 'On the longest chain', flagged: 'In a cycle', after: 'Builds on', lines: 'packages' },
+    { chain: 'Longest chain', flagged: 'In a cycle', after: 'Depends on', lines: 'packages' },
   ],
-  [
-    'tasks',
-    { chain: 'On the longest chain', flagged: 'Flagged', after: 'Runs after', lines: 'tasks' },
-  ],
+  ['tasks', { chain: 'Longest chain', flagged: 'Flagged', after: 'Runs after', lines: 'tasks' }],
 ]);
 
 /** What a box graph shows, in words: what's drawn of how many. */
@@ -339,17 +333,17 @@ const drawnWords = new Map<GraphKey, (figure: GraphFigure) => string>([
   [
     'jobs',
     ({ shown, of, folded, wait }) =>
-      `${folded >= of ? `All ${countOf(of, 'job', 'jobs')}` : `${folded} of ${countOf(of, 'job', 'jobs')}`} in ${countOf(shown, 'box', 'boxes')}${wait === null ? '' : `. Each bar spans the ${wait < 100 ? Math.round(wait * 10) / 10 : Math.round(wait)}-minute wait`}`,
+      `${folded >= of ? `All ${countOf(of, 'job', 'jobs')}` : `${folded} of ${countOf(of, 'job', 'jobs')}`} in ${countOf(shown, 'box', 'boxes')}${wait === null ? '' : `. Bars span the ${wait < 100 ? Math.round(wait * 10) / 10 : Math.round(wait)}-minute wait`}`,
   ],
   [
     'packages',
     ({ shown, of }) =>
-      `${shown} of ${countOf(of, 'package', 'packages')}: the longest chain, what’s flagged and the most depended on`,
+      `Showing ${shown} of ${countOf(of, 'package', 'packages')}: longest chain, flagged and most depended-on`,
   ],
   [
     'tasks',
     ({ shown, of }) =>
-      `${shown} of ${countOf(of, 'task', 'tasks')}: the longest chain, what’s flagged and the most needed`,
+      `Showing ${shown} of ${countOf(of, 'task', 'tasks')}: longest chain, flagged and most depended-on`,
   ],
 ]);
 
@@ -379,14 +373,14 @@ function ExportsFigure({ view, graphs }: { readonly view: GraphView; readonly gr
   const list = exportsList(graphs.exports);
   if (list === undefined) return null;
 
-  const caption = `${list.rows.length < list.barrels ? `The ${list.rows.length} that re-export the most, of ${list.barrels}` : `All ${list.barrels}`} of ${countOf(list.of, 'entry', 'entries')} that re-export a module`;
+  const caption = `Showing ${list.rows.length < list.barrels ? `top ${list.rows.length} of ${list.barrels}` : `all ${list.barrels}`} re-exporting entries (out of ${countOf(list.of, 'entry', 'entries')})`;
 
   return (
     <figure aria-label={labelOf(view, caption)} className="m-0 flex flex-col gap-2">
       <div className="grid grid-cols-[minmax(0,10rem)_1fr_auto] items-center gap-x-3 gap-y-1.5 sm:grid-cols-[minmax(0,14rem)_1fr_auto_auto]">
         <span className="font-mono text-label text-muted-foreground uppercase">Entry</span>
         <span className="font-mono text-label text-muted-foreground uppercase">
-          Modules it re-exports
+          Re-exported modules
         </span>
         <span />
         <span className="text-right font-mono text-label text-muted-foreground uppercase max-sm:hidden">
@@ -456,7 +450,7 @@ function BoxGraph({ view, figure }: { readonly view: GraphView; readonly figure:
             {figure.unlinked > 0 && (
               <span aria-hidden="true" className="hidden xl:inline">
                 {' '}
-                Lines join the chain and {parts.lines} a row apart.
+                Lines connect the marked chain and adjacent rows.
               </span>
             )}
           </span>
@@ -468,7 +462,7 @@ function BoxGraph({ view, figure }: { readonly view: GraphView; readonly figure:
         </span>
         {figure.left.length > 0 && (
           <span>
-            Left out, each under a minute at an end:{' '}
+            Omitted (under 1 min at start/end):{' '}
             {figure.left.map((name, i) => (
               <span key={name}>
                 {i > 0 && ', '}
@@ -554,7 +548,7 @@ function GraphRow({ view, graphs }: { readonly view: GraphView; readonly graphs:
             <li key={claim.kind} className="flex gap-2 text-body-m">
               <WarnIcon aria-hidden="true" className="mt-[0.2em] size-4 shrink-0 text-(--tone)" />
               <span className="min-w-0">
-                <Words pieces={claim.pieces} />. <Link href={view.guide}>How</Link>
+                <Words pieces={claim.pieces} />. <Link href={view.guide}>Guide</Link>
               </span>
             </li>
           ))}
@@ -593,7 +587,7 @@ export function GraphsPanel({ report }: { readonly report: StoredReport }) {
     <ReportCard
       id="graphs"
       title="Graphs"
-      description={`${flags === 0 ? 'Nothing flagged' : countOf(flags, 'flag', 'flags')} in the graphs that decide how far a change reaches and how long CI waits, read on ${dateWords(report.date)}${files === undefined ? '' : ` from ${countOf(files, 'file', 'files')} and the manifests`}.`}
+      description={`${flags === 0 ? 'No flags' : countOf(flags, 'flag', 'flags')} in the dependency graphs that control change blast radius and CI wait (read ${dateWords(report.date)}${files === undefined ? '' : ` from ${countOf(files, 'file', 'files')} and manifests`}).`}
     >
       <div className="flex flex-col gap-6" style={flagTone}>
         {views.map((view) => (

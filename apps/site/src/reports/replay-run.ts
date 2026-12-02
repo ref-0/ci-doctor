@@ -283,7 +283,7 @@ const shardFact = (shards: ReadonlyArray<ReadonlyArray<RunJob>>, path: ReadonlyS
   const middle = median(took);
   const ratio = middle > 0 ? Math.max(...took) / middle : 0;
 
-  return ratio >= 1.05 ? [`slowest of ${group.length} shards ${ratio.toFixed(2)}× the median`] : [];
+  return ratio >= 1.05 ? [`slowest of ${group.length} shards is ${ratio.toFixed(2)}× median`] : [];
 };
 
 /** The run's numbers that matter, only those its data has. */
@@ -301,9 +301,11 @@ const factsOf = (
 
   const facts = [
     ...shardFact(shards, path),
-    ...(setupShare >= 5 ? [`setup ${setupShare}% of job time`] : []),
-    ...(pathQueued >= 0.5 ? [`${minutesWords(pathQueued)} waiting for runners on the path`] : []),
-    ...(pathLate >= 0.5 ? [`${minutesWords(pathLate)} before GitHub created the path's jobs`] : []),
+    ...(setupShare >= 5 ? [`setup is ${setupShare}% of job time`] : []),
+    ...(pathQueued >= 0.5 ? [`${minutesWords(pathQueued)} queued on critical path`] : []),
+    ...(pathLate >= 0.5
+      ? [`${minutesWords(pathLate)} before GitHub created critical-path jobs`]
+      : []),
   ];
 
   return facts.map((fact, index) =>
@@ -377,18 +379,18 @@ export const ticksOf = (span: number) => {
   return Array.from({ length: count + 1 }, (_, index) => Math.round(index * step * 10) / 10);
 };
 
-/** What the replay is: "The median of 6 sampled PR runs: 54.6 minutes, 48 jobs." */
+/** What the replay is: "Median of 6 sampled PR runs: 54.6 minutes, 48 jobs." */
 export const introWords = ({ runs, spanMin, jobs }: Replay) =>
-  `${runs === 1 ? 'The one sampled PR run' : `The median of ${runs} sampled PR runs`}: ${minutesWords(spanMin)}, ${countOf(jobs, 'job', 'jobs')}.`;
+  `${runs === 1 ? 'Sampled PR run' : `Median of ${runs} sampled PR runs`}: ${minutesWords(spanMin)}, ${countOf(jobs, 'job', 'jobs')}.`;
 
-/** A row's times in words, for its tooltip and a screen reader: "queued 0.2 minutes · ran 1.3 minutes". */
+/** A row's times in words, for its tooltip and a screen reader: "queued 0.2 minutes · work 1.3 minutes". */
 export const rowWords = (row: ReplayRow) => {
   const parts: ReadonlyArray<readonly [number, string]> = [
     [lengthOf(row.late), 'created late'],
     [lengthOf(row.queued), 'queued'],
     [lengthOf(row.setup), 'setup'],
     [lengthOf(row.work), 'work'],
-    [lengthOf(row.waiting), 'waited on its slowest leg'],
+    [lengthOf(row.waiting), 'waited on slowest leg'],
   ];
   const said = parts.flatMap(([minutes, what]) =>
     minutes >= 0.05 ? [`${what} ${minutesWords(minutes)}`] : [],
@@ -396,8 +398,8 @@ export const rowWords = (row: ReplayRow) => {
 
   return [
     ...said,
-    ...(row.also > 0 ? [`and ${countOf(row.also, 'leg', 'legs')} like it`] : []),
-    ...(row.onPath ? ['on the path that sets the wait'] : []),
+    ...(row.also > 0 ? [`plus ${countOf(row.also, 'similar leg', 'similar legs')}`] : []),
+    ...(row.onPath ? ['critical path'] : []),
   ].join(' · ');
 };
 

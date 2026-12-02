@@ -176,7 +176,7 @@ it("answers a repo's newest report as Markdown, linked to its page, and 404 for 
   expect(answer.status).toBe(200);
   expect(answer.headers.get('content-type')).toBe('text/markdown; charset=utf-8');
   const markdown = await answer.text();
-  expect(markdown).toContain("# pip/garden's CI score");
+  expect(markdown).toContain('# pip/garden CI score');
   expect(markdown).toContain('**Score 88/100, grade B+.**');
   expect(markdown).toContain(
     'https://github.com/ref-0/ci-doctor/blob/main/docs/pages/10-slow-tests-the-method.md',

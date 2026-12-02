@@ -48,7 +48,7 @@ describe('packagesFigure', () => {
     expect(at.get('@mo/ui')?.row).toBeLessThan(at.get('@mo/app')?.row ?? 0);
     expect(at.get('@mo/clay')?.flagged).toBe(true);
     expect(at.get('@mo/web')?.onChain).toBe(true);
-    expect(at.get('@mo/ui')).toMatchObject({ name: 'ui', meta: '30 depend on it' });
+    expect(at.get('@mo/ui')).toMatchObject({ name: 'ui', meta: '30\u00a0dependents' });
   });
 
   it('gives a row a second line where a name runs past the 16 characters a line holds', () => {
@@ -134,7 +134,7 @@ describe('tasksFigure', () => {
     expect(figure?.of).toBe(300);
     expect(figure?.boxes.find((box) => box.id === '@pip/soil#build')).toMatchObject({
       name: 'soil#build',
-      meta: '1\u00a0task needs it',
+      meta: '1\u00a0dependent task',
       row: 0,
       onChain: true,
     });

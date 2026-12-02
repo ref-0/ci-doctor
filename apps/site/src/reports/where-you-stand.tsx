@@ -46,13 +46,12 @@ export function WhereYouStand({
           {capital(stands)}
         </h2>
         <p className="text-body-s text-muted-foreground">
-          How long half of PRs wait for CI in {repos}, in minutes. Yours is {minutesWords(wait.p50)}
-          .
+          Median PR wait (minutes) across {repos}. This repo: {minutesWords(wait.p50)}.
         </p>
       </div>
       <figure className="flex flex-col gap-2">
         <table className="sr-only">
-          <caption>PR wait p50 of {repos}, by minutes</caption>
+          <caption>PR wait p50 across {repos} (minutes)</caption>
           <tbody>
             {bins.map((bin, index) => (
               <tr key={bin.label}>

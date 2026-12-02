@@ -57,14 +57,14 @@ const FIRST_ROWS = 25;
 
 /** The page's meta description: what the board ranks, and how. */
 export const leaderboardWords = (scored: number) =>
-  `The ${countOf(scored, 'scored repo', 'scored repos')} ci-doctor has measured, each by its newest report, ranked by CI score among repos of its size, and filterable by main language. Equal scores share a rank, the shorter PR wait first.`;
+  `CI scores for ${countOf(scored, 'scored repo', 'scored repos')}, ranked by size class and filterable by language. Ties break by shorter PR wait.`;
 
 /** The language filter's value for every language. */
 const EVERY_LANGUAGE = '';
 
-/** A wait's change in words: "0.5 minutes longer", "0.1 minutes shorter", "Same wait". */
+/** A wait's change in words: "0.5 minutes longer", "0.1 minutes shorter", "No change". */
 const changeWords = ({ change }: Trend) => {
-  if (change === 0) return 'Same wait';
+  if (change === 0) return 'No change';
 
   return `${minutesWords(Math.abs(change))} ${change > 0 ? 'longer' : 'shorter'}`;
 };
@@ -81,7 +81,7 @@ function TrendWords({ trend }: { readonly trend: Trend | undefined }) {
     return (
       <span className="text-muted-foreground">
         <span aria-hidden>–</span>
-        <span className="sr-only">One report so far</span>
+        <span className="sr-only">No previous report</span>
       </span>
     );
 
@@ -354,14 +354,14 @@ function Controls({
           })
         }
       >
-        <SelectTrigger size="sm" aria-label="Main language">
+        <SelectTrigger size="sm" aria-label="Language">
           <SelectValue>
             {(value: string) =>
               value === EVERY_LANGUAGE ? 'All languages' : <LanguageChoice language={value} />
             }
           </SelectValue>
         </SelectTrigger>
-        <SelectContent aria-label="Main languages">
+        <SelectContent aria-label="Languages">
           <SelectItem value={EVERY_LANGUAGE}>All languages</SelectItem>
           {languages.map(({ language: name, count }) => (
             <SelectItem key={name} value={name}>
@@ -386,7 +386,7 @@ function Controls({
             )}
           </SelectValue>
         </SelectTrigger>
-        <SelectContent aria-label="Orders">
+        <SelectContent aria-label="Sort options">
           {sortKeys.map((key) => (
             <SelectItem key={key} value={key}>
               {sortWords.get(key)}
@@ -414,8 +414,8 @@ function BoardNotes({ board, cohort }: { readonly board: Board; readonly cohort:
       {ranked.length > 0 && (
         <li>
           {before === 0
-            ? 'None of these repos has a report from an earlier date yet, so there’s no trend to show.'
-            : `Trend is the PR wait p50’s change since a repo’s report on an earlier date: ${before} of these ${ranked.length} have one.`}
+            ? 'No previous reports yet, so trends aren’t available.'
+            : `Trend compares PR wait p50 against each repo’s previous report (${before} of ${ranked.length} have one).`}
         </li>
       )}
     </ul>
@@ -434,13 +434,13 @@ function NoneRanked({
 }) {
   return (
     <div className="flex flex-col items-start gap-3 py-6">
-      <p className="text-body-m">No {cohort} repo is ranked yet.</p>
+      <p className="text-body-m">No {cohort} repos ranked yet.</p>
       <p className="text-body-s text-muted-foreground">
-        A repo ranks once its newest report is scored.
+        Repos appear here once their latest report is scored.
       </p>
       {language !== undefined && (
         <Button variant="outline" size="sm" onClick={onEvery}>
-          Show every language
+          Show all languages
         </Button>
       )}
     </div>
@@ -504,7 +504,7 @@ export function LeaderboardPage({
                 CLI
               </h2>
               <p className="text-body-s text-muted-foreground">
-                Any repo on your machine, private ones too.
+                Score any local repo, including private ones.
               </p>
               <ScoreCommand />
               <p className="text-caption text-muted-foreground">
@@ -524,8 +524,8 @@ export function LeaderboardPage({
                 How it works
               </h2>
               <p className="max-w-[40rem] text-body-m text-muted-foreground">
-                Scored from a repo&rsquo;s recent GitHub Actions runs, with nothing cloned or
-                installed. 100 points across speed, reliability and efficiency.
+                Scored from recent GitHub Actions runs—nothing cloned or installed. 100 points
+                across speed, reliability and efficiency.
               </p>
               <div className="pt-2">
                 <LearnMore href="/scores/how-it-works" about="how it works" />
@@ -547,8 +547,8 @@ export function LeaderboardPage({
               <p className="max-w-[40rem] text-body-m text-muted-foreground">
                 ci-doctor scores public repos the same way it scores yours.{' '}
                 {tiles === null || tiles.scored === 0
-                  ? 'Once there are reports, they show where the worst tenth falls behind.'
-                  : `Across ${countOf(tiles.scored, 'repo', 'repos')}, here is where the worst tenth falls behind.`}
+                  ? 'Once reports are in, they show where the worst 10% fall behind.'
+                  : `Across ${countOf(tiles.scored, 'repo', 'repos')}, here’s where the worst 10% fall behind.`}
               </p>
               <div className="pt-2">
                 <LearnMore href="/scores/findings" about="findings" />
@@ -560,7 +560,7 @@ export function LeaderboardPage({
             <div className="flex flex-col gap-3">
               <h2 className="text-h2">Leaderboard</h2>
               <p className="max-w-[40rem] text-body-m text-muted-foreground">
-                Every public repo ci-doctor has scored, ranked against repos its size.
+                All scored public repos, ranked within their size class.
               </p>
             </div>
             <ReportCard

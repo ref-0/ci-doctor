@@ -218,13 +218,13 @@ describe('unscoredWhy', () => {
         unscored('mo/a', 'Only 0 PR pushes in the window ran the main workflows; 5 are needed.'),
         unscored('mo/b', 'Only 4 PR pushes in the window ran the main workflows; 5 are needed.'),
       ]),
-    ).toBe('fewer than 5 PR pushes in their window ran the main workflows, too few to score');
+    ).toBe('fewer than 5 PR pushes ran the main workflows (too few to score)');
   });
 
   it('gives one other reason in the scorer’s words, and many plainly', () => {
-    expect(unscoredWhy([unscored('mo/a', 'No workflows.')])).toBe('the scorer says: No workflows');
+    expect(unscoredWhy([unscored('mo/a', 'No workflows.')])).toBe('No workflows');
     expect(unscoredWhy([unscored('mo/a', 'No workflows.'), unscored('mo/b', 'Private.')])).toBe(
-      'their reports aren’t scored, each for its own reason on its page',
+      'unscored (see each repo’s page for details)',
     );
   });
 });

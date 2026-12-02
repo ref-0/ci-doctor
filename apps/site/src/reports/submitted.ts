@@ -34,6 +34,6 @@ export const submittedOf = ({ submitted }: StoredReport): Submitted | undefined 
   return { by, at, on: dayWords(new Date(time)) };
 };
 
-/** A submitted report's line: "Submitted by @pip on 24 Nov 2026. ci-doctor didn't measure this one itself." */
+/** A submitted report's line: "Submitted by @pip on 24 Nov 2026 (not measured by ci-doctor)." */
 export const submittedLine = ({ by, on }: Submitted) =>
-  `Submitted by @${by} on ${on}. ci-doctor didn't measure this one itself.`;
+  `Submitted by @${by} on ${on} (not measured by ci-doctor).`;

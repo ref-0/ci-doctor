@@ -67,80 +67,78 @@ export interface MeasureScale {
 /** Every measure's scale, by its key, each part's in the order the scorer weighs them. */
 const scales = {
   wait: {
-    name: 'Typical wait',
+    name: 'Median wait (p50)',
     within: 20,
-    about: 'How long half of PRs wait for CI, from the push to its last check: the p50.',
-    marks: 'Full marks take 3 minutes; 20 minutes scores 45.',
+    about: 'Median time PRs wait for CI, from push to last check.',
+    marks: '100 at ≤3 min; 45 at 20 min.',
   },
   forSize: {
-    name: 'Wait for its size',
+    name: 'Wait vs. repo size',
     within: 15,
-    about: "The p50 wait against what's usual for a repo with as many lines of code.",
-    marks: 'Full marks take half the usual; none at 2.5 times.',
+    about: 'Median wait relative to repos with similar lines of code.',
+    marks: '100 at 0.5× typical; 0 at 2.5×.',
   },
   tail: {
-    name: 'Slowest PRs',
+    name: 'Slowest PRs (p90)',
     within: 5,
-    about: 'The wait 1 PR in 10 goes over: the p90.',
-    marks: 'Full marks take 5 minutes; 40 minutes scores 40.',
+    about: 'Wait time exceeded by the slowest 10% of PRs.',
+    marks: '100 at ≤5 min; 40 at 40 min.',
   },
   flakes: {
-    name: 'Green only on a rerun',
+    name: 'Green on rerun',
     within: 14,
-    about: 'The share of PR heads that failed, then passed when rerun: a flake.',
-    marks: 'Full marks take 1% or less; none at 12%.',
+    about: 'Share of PR commits that failed, then passed on rerun.',
+    marks: '100 at ≤1%; 0 at 12%.',
   },
   mainRed: {
     name: 'Main red',
     within: 10,
-    about: "The share of the default branch's runs that failed.",
-    marks: 'Full marks take 5% or less; none at 40%.',
+    about: 'Share of default-branch runs that failed.',
+    marks: '100 at ≤5%; 0 at 40%.',
   },
   minutesPerPr: {
     name: 'CI per merged PR',
     within: 6,
-    about:
-      "vCPU-minutes of CI on PRs for each PR merged, each job's minutes times its runner's vCPUs, against what's usual for its size.",
-    marks: 'Full marks take half the usual; none at 4 times.',
+    about: 'PR vCPU-minutes per merged PR (job minutes × runner vCPUs), relative to repo size.',
+    marks: '100 at 0.5× typical; 0 at 4×.',
   },
   runsPerPr: {
     name: 'Runs per merged PR',
     within: 4,
-    about: 'PR runs for each PR merged.',
-    marks: 'Full marks take 5 or fewer; none at 60.',
+    about: 'PR workflow runs per merged PR.',
+    marks: '100 at ≤5 runs; 0 at 60.',
   },
   setup: {
     name: 'Setup',
     within: 4,
-    about:
-      "The time each of a sampled run's jobs spends in setup steps: checkout, installs and caches.",
-    marks: 'Full marks take 30 seconds a job; none at 4 minutes.',
+    about: 'Time each job spends on checkout, installs and caches.',
+    marks: '100 at ≤30 s per job; 0 at 4 min.',
   },
   queue: {
-    name: 'Waiting for a runner',
+    name: 'Runner queue',
     within: 3,
-    about: 'How long 1 job in 10 waits for a runner to start: the p90.',
-    marks: 'Full marks take 10 seconds; none at 5 minutes.',
+    about: 'Time the slowest 10% of jobs wait for a runner (p90).',
+    marks: '100 at ≤10 s; 0 at 5 min.',
   },
   shardIdle: {
     name: 'Idle shards',
     within: 3,
-    about: "The share of a sharded job's time its shards sit idle, waiting on the slowest.",
-    marks: 'Full marks take 10%; none at 40%.',
+    about: 'Share of sharded job time spent waiting on the slowest shard.',
+    marks: '100 at ≤10%; 0 at 40%.',
   },
   path: {
     name: 'Job graph',
     within: 3,
     about:
-      'The kinds of flag in how the jobs wait on each other: a job that holds up the rest, setup on the chain that sets the wait, and jobs left queued after their needs finish.',
-    marks: 'Full marks take no flags; each kind takes a third off.',
+      'Issues in job dependencies: blocking jobs, setup on the critical path, and jobs queued after dependencies finish.',
+    marks: '100 with no flags; each flag type deducts a third.',
   },
   graphs: {
-    name: 'Package and task graphs',
+    name: 'Package & task graphs',
     within: 3,
     about:
-      "The kinds of flag in the workspace's package and task graphs: package cycles, overloaded entries, root barrels, cached tasks with no inputs or with inputs over half the repo, deep task chains and task cycles.",
-    marks: 'Full marks take no flags; each kind takes a quarter off.',
+      'Issues in workspace graphs: package cycles, overloaded exports, root barrels, missing or wide cache inputs, deep task chains and task cycles.',
+    marks: '100 with no flags; each flag type deducts a quarter.',
   },
 } as const satisfies Readonly<Record<string, MeasureScale>>;
 
@@ -194,26 +192,26 @@ const speedOf = ({ wait, efficiency, profile, detail }: StoredReport): ReadingsO
       fact:
         p50 === undefined
           ? unmeasured('no PR run finished')
-          : `Half of PRs wait ${minutesWords(p50)} or less for CI. ${scales.wait.marks}`,
+          : `Median PR wait is ${minutesWords(p50)}. ${scales.wait.marks}`,
     },
     forSize: {
       points: detail?.speed?.forSize,
       value:
         p50 === undefined || efficiency.expectedWait <= 0
           ? null
-          : `${decimal(p50 / efficiency.expectedWait)}× the usual`,
+          : `${decimal(p50 / efficiency.expectedWait)}× typical`,
       fact:
         p50 === undefined
           ? unmeasured('no PR run finished')
-          : `About ${minutesWords(efficiency.expectedWait)} is usual for a repo of ${profile.linesOfCode.toLocaleString('en')} lines. ${scales.forSize.marks}`,
+          : `Typical for ${profile.linesOfCode.toLocaleString('en')} lines is ~${minutesWords(efficiency.expectedWait)}. ${scales.forSize.marks}`,
     },
     tail: {
       points: detail?.speed?.tail,
-      value: p90 === undefined ? null : `${minutesWords(p90)} at p90`,
+      value: p90 === undefined ? null : `${minutesWords(p90)} (p90)`,
       fact:
         p90 === undefined
           ? unmeasured('no PR run finished')
-          : `1 PR in 10 waits over ${minutesWords(p90)}. ${scales.tail.marks}`,
+          : `1 in 10 PRs waits over ${minutesWords(p90)}. ${scales.tail.marks}`,
     },
   };
 };
@@ -225,16 +223,16 @@ const reliabilityOf = ({ wait, main, detail }: StoredReport): ReadingsOf<'reliab
   return {
     flakes: {
       points: detail?.reliability?.flakes,
-      value: `${percent(wait.passedOnRerunRate)} of PR heads`,
-      fact: `${percent(wait.passedOnRerunRate)} of PR heads failed, then passed when rerun: a flake. ${scales.flakes.marks}`,
+      value: `${percent(wait.passedOnRerunRate)} of commits`,
+      fact: `${percent(wait.passedOnRerunRate)} of PR commits failed, then passed on rerun. ${scales.flakes.marks}`,
     },
     mainRed: {
       points: detail?.reliability?.mainRed,
       value: mainRed === undefined ? null : `${percent(mainRed)} of runs`,
       fact:
         mainRed === undefined
-          ? unmeasured('no runs on main in the window')
-          : `${percent(mainRed)} of main's runs failed. ${scales.mainRed.marks}`,
+          ? unmeasured('no runs on main in window')
+          : `${percent(mainRed)} of main runs failed. ${scales.mainRed.marks}`,
     },
   };
 };
@@ -245,8 +243,8 @@ const reliabilityOf = ({ wait, main, detail }: StoredReport): ReadingsOf<'reliab
  * the site had for them then. They go once no stored report lacks those fields.
  */
 const olderMarks = {
-  minutesPerPr: 'Full marks take half the usual.',
-  setup: 'Full marks take 20% or less; none at 70%.',
+  minutesPerPr: '100 at 0.5× typical.',
+  setup: '100 at ≤20%; 0 at 70%.',
 };
 
 /** CI per merged PR in job-minutes, for a report older than its vCPU-minutes. */
@@ -255,19 +253,19 @@ const olderMinutesPerPr = ({ efficiency, detail }: StoredReport): Reading => {
 
   return {
     points: detail?.efficiency?.minutesPerPr,
-    value: minutes === undefined ? null : `${Math.round(minutes).toLocaleString('en')} job-minutes`,
+    value: minutes === undefined ? null : `${Math.round(minutes).toLocaleString('en')} job-min`,
     fact:
       minutes === undefined
-        ? unmeasured('no PR merged in the window')
-        : `${decimal(minutes)} job-minutes of CI per merged PR, where about ${Math.round(efficiency.expectedMinutesPerMergedPr)} is usual for its size. ${olderMarks.minutesPerPr}`,
+        ? unmeasured('no PR merged in window')
+        : `${decimal(minutes)} job-min per merged PR (~${Math.round(efficiency.expectedMinutesPerMergedPr)} is typical for this size). ${olderMarks.minutesPerPr}`,
   };
 };
 
-/** Setup as its share of job time, for a report older than its minutes a job. */
+/** Setup as its share of job time, for a report older than its minutes per job. */
 const olderSetup = (setupShare: number, { detail }: StoredReport): Reading => ({
   points: detail?.efficiency?.setup,
   value: `${percent(setupShare)} of job time`,
-  fact: `Setup takes ${percent(setupShare)} of job time. ${olderMarks.setup}`,
+  fact: `Setup is ${percent(setupShare)} of job time. ${olderMarks.setup}`,
 });
 
 /**
@@ -275,19 +273,19 @@ const olderSetup = (setupShare: number, { detail }: StoredReport): Reading => ({
  * scorer's `PATH_FLAGS` and `GRAPH_FLAGS` in ci-doctor's `scorer/src/score.ts`, in their order.
  */
 const pathKinds = new Map([
-  ['top-blocker', 'a job that holds up the rest'],
-  ['setup-in-path', 'setup on the chain that sets the wait'],
-  ['hidden-wait', 'jobs left queued after their needs finish'],
+  ['top-blocker', 'blocking job'],
+  ['setup-in-path', 'setup on the critical path'],
+  ['hidden-wait', 'jobs queued after dependencies finish'],
 ]);
 
 const graphKinds = new Map([
-  ['package-cycle', 'a package cycle'],
-  ['overloaded-entry', 'an overloaded entry'],
-  ['root-barrel', 'a root barrel'],
-  ['no-inputs', 'cached tasks with no inputs'],
-  ['wide-inputs', 'cached tasks with inputs over half the repo'],
-  ['deep-chain', 'a deep task chain'],
-  ['task-cycle', 'a task cycle'],
+  ['package-cycle', 'package cycle'],
+  ['overloaded-entry', 'overloaded entry'],
+  ['root-barrel', 'root barrel'],
+  ['no-inputs', 'cached tasks without inputs'],
+  ['wide-inputs', 'cached tasks with wide inputs'],
+  ['deep-chain', 'deep task chain'],
+  ['task-cycle', 'task cycle'],
 ]);
 
 /** The words of each kind of `kinds` the graphs flag, once each, in `kinds`' order, as `flagCounts` counts them. */
@@ -302,34 +300,31 @@ const flaggedKinds = (
   return [...kinds].flatMap(([kind, words]) => (found.has(kind) ? [words] : []));
 };
 
-/** A count of kinds of flag: "1 kind", "2 kinds". */
-const kindsWords = (count: number) => `${count} kind${count === 1 ? '' : 's'}`;
+/** A count of kinds of flag: "1 flag type", "2 flag types". */
+const kindsWords = (count: number) => `${count} flag ${count === 1 ? 'type' : 'types'}`;
 
-/** How many kinds were flagged, in a few words: "Nothing flagged", "1 kind flagged". */
-const flaggedValue = (count: number) =>
-  count === 0 ? 'Nothing flagged' : `${kindsWords(count)} flagged`;
+/** How many kinds were flagged, in a few words: "No flags", "1 flag type". */
+const flaggedValue = (count: number) => (count === 0 ? 'No flags' : kindsWords(count));
 
 /** The job graph's flags, as the scorer weighs them: a third off for each kind. */
 const pathOf = ({ graphs, detail }: StoredReport): Reading => {
   const found = flaggedKinds([graphs?.jobs], pathKinds);
-  const where = 'in how the jobs wait on each other';
 
   return {
     points: detail?.efficiency?.path,
     value: flaggedValue(found.length),
     fact:
       known(detail?.efficiency?.path) === undefined
-        ? unmeasured("the job graph couldn't be read in full")
+        ? unmeasured('job graph incomplete')
         : found.length === 0
-          ? `Nothing flagged ${where}. ${scales.path.marks}`
-          : `${found.length} of ${pathKinds.size} kinds flagged ${where}: ${listWords(found)}. ${scales.path.marks}`,
+          ? `No job-graph flags. ${scales.path.marks}`
+          : `${found.length} of ${pathKinds.size} flag types triggered: ${listWords(found)}. ${scales.path.marks}`,
   };
 };
 
 /** The package and task graphs' flags, as the scorer weighs them: a quarter off for each kind. */
 const graphsOf = ({ graphs, detail }: StoredReport): Reading => {
   const found = flaggedKinds([graphs?.packages, graphs?.exports, graphs?.tasks], graphKinds);
-  const where = 'in its package and task graphs';
   const nothingToFlag =
     graphs !== undefined &&
     graphs !== null &&
@@ -342,13 +337,11 @@ const graphsOf = ({ graphs, detail }: StoredReport): Reading => {
     fact:
       known(detail?.efficiency?.graphs) === undefined
         ? unmeasured(
-            nothingToFlag
-              ? "one package and no cached task, so there's nothing to flag"
-              : "part of the graphs couldn't be read",
+            nothingToFlag ? 'single package with no cached tasks' : 'workspace graphs incomplete',
           )
         : found.length === 0
-          ? `Nothing flagged ${where}. ${scales.graphs.marks}`
-          : `${kindsWords(found.length)} flagged ${where}: ${listWords(found)}. ${scales.graphs.marks}`,
+          ? `No workspace-graph flags. ${scales.graphs.marks}`
+          : `${kindsWords(found.length)} triggered: ${listWords(found)}. ${scales.graphs.marks}`,
   };
 };
 
@@ -368,49 +361,46 @@ const efficiencyOf = (report: StoredReport): ReadingsOf<'efficiency'> => {
         : {
             points: detail?.efficiency?.minutesPerPr,
             value:
-              minutes === undefined
-                ? null
-                : `${Math.round(minutes).toLocaleString('en')} vCPU-minutes`,
+              minutes === undefined ? null : `${Math.round(minutes).toLocaleString('en')} vCPU-min`,
             fact:
               minutes === undefined
-                ? unmeasured('no PR merged in the window')
-                : `${grouped(minutes)} vCPU-minutes per merged PR, where about ${grouped(expectedVcpuMinutesPerMergedPr)} is usual for its size. ${scales.minutesPerPr.marks}`,
+                ? unmeasured('no PR merged in window')
+                : `${grouped(minutes)} vCPU-min per merged PR (~${grouped(expectedVcpuMinutesPerMergedPr)} is typical for this size). ${scales.minutesPerPr.marks}`,
           },
     runsPerPr: {
       points: detail?.efficiency?.runsPerPr,
       value: runs === undefined ? null : `${decimal(runs)} runs`,
       fact:
         runs === undefined
-          ? unmeasured('no PR merged in the window')
-          : `${decimal(runs)} PR runs for each PR merged. ${scales.runsPerPr.marks}`,
+          ? unmeasured('no PR merged in window')
+          : `${decimal(runs)} PR runs per merged PR. ${scales.runsPerPr.marks}`,
     },
     setup:
       jobs !== undefined && jobs !== null && jobs.setupMinPerJob === undefined
         ? olderSetup(jobs.setupShare, report)
         : {
             points: detail?.efficiency?.setup,
-            value: setup === undefined ? null : `${durationWords(setup)} a job`,
+            value: setup === undefined ? null : `${durationWords(setup)} per job`,
             fact:
               setup === undefined
-                ? unmeasured("no job's steps were read")
-                : `Each job spends ${durationWords(setup)} on setup. ${scales.setup.marks}`,
+                ? unmeasured('no job steps read')
+                : `${durationWords(setup)} per job on setup. ${scales.setup.marks}`,
           },
     queue: {
       points: detail?.efficiency?.queue,
-      value:
-        jobs === undefined || jobs === null ? null : `${secondsWords(jobs.queueP90Sec)} at p90`,
+      value: jobs === undefined || jobs === null ? null : `${secondsWords(jobs.queueP90Sec)} (p90)`,
       fact:
         jobs === undefined || jobs === null
-          ? unmeasured("no job's start was read")
-          : `1 job in 10 waits over ${secondsWords(jobs.queueP90Sec)} for a runner. ${scales.queue.marks}`,
+          ? unmeasured('no job start times read')
+          : `1 in 10 jobs waits over ${secondsWords(jobs.queueP90Sec)} for a runner. ${scales.queue.marks}`,
     },
     shardIdle: {
       points: detail?.efficiency?.shardIdle,
       value: shard === undefined || shard === null ? null : `${percent(shard.idleTail)} idle`,
       fact:
         shard === undefined || shard === null
-          ? unmeasured('no sharded job')
-          : `"${shard.name}" leaves ${percent(shard.idleTail)} of its shards' time idle, waiting on the slowest. ${scales.shardIdle.marks}`,
+          ? unmeasured('no sharded jobs')
+          : `"${shard.name}" leaves ${percent(shard.idleTail)} of shard time idle waiting on the slowest shard. ${scales.shardIdle.marks}`,
     },
     path: scoredSince(report, 'path') ? pathOf(report) : undefined,
     graphs: scoredSince(report, 'graphs') ? graphsOf(report) : undefined,
@@ -579,7 +569,7 @@ const page = (name: string) => {
 export const practiceList: ReadonlyArray<Practice> = [
   {
     name: 'Cancels superseded PR runs',
-    about: "A new push cancels the PR's older run, so runners stop on work nobody will read.",
+    about: "Cancels older runs on new pushes so runners don't waste work.",
     guide: page('04-run-only-what-a-change-can-reach'),
     part: 'efficiency',
     key: 'cancelInProgress',
@@ -587,15 +577,15 @@ export const practiceList: ReadonlyArray<Practice> = [
   },
   {
     name: 'Path filters on PR workflows',
-    about: 'A workflow runs only when files it checks change.',
+    about: 'Runs workflows only when relevant files change.',
     guide: page('04-run-only-what-a-change-can-reach'),
     part: 'efficiency',
     key: 'pathFilters',
     found: (p) => p.pathFilters,
   },
   {
-    name: 'Runs only what a change affects',
-    about: 'An affected mode runs the packages a change reaches, not the whole repo.',
+    name: 'Affected-only checks',
+    about: 'Runs only packages affected by a change, not the whole repo.',
     guide: page('04-run-only-what-a-change-can-reach'),
     part: 'speed',
     key: 'affected',
@@ -603,21 +593,21 @@ export const practiceList: ReadonlyArray<Practice> = [
   },
   {
     name: 'Skips draft PRs',
-    about: "A draft PR waits for the full suite until it's marked ready.",
+    about: 'Holds full checks until a draft PR is marked ready.',
     part: 'efficiency',
     key: 'draftSkip',
     found: (p) => p.draftSkip,
   },
   {
     name: 'Merge queue',
-    about: 'PRs merge through a queue that tests each on top of main, so main stays green.',
+    about: 'Tests PRs on top of main before merging to keep main green.',
     part: 'reliability',
     key: 'mergeQueue',
     found: (p) => p.mergeQueue,
   },
   {
-    name: 'Broad checks on a schedule',
-    about: 'Slow, broad suites run on a schedule, not on every PR.',
+    name: 'Scheduled broad checks',
+    about: 'Runs slow, broad suites on a schedule instead of every PR.',
     guide: page('05-tiers-what-runs-where'),
     part: 'speed',
     key: 'scheduled',
@@ -625,16 +615,15 @@ export const practiceList: ReadonlyArray<Practice> = [
   },
   {
     name: 'Caches dependencies',
-    about: 'Installs restore from a cache instead of downloading on every run.',
+    about: 'Restores dependencies from cache instead of downloading every run.',
     guide: page('06-reuse-work-by-its-real-inputs'),
     part: 'efficiency',
     key: 'depCache',
     found: (p) => p.depCache,
   },
   {
-    name: 'Shares a remote build cache',
-    about:
-      'Build and test results are shared across runs and machines, so unchanged work is skipped.',
+    name: 'Remote build cache',
+    about: 'Shares build and test cache across runs and machines to skip unchanged work.',
     guide: page('06-reuse-work-by-its-real-inputs'),
     part: 'efficiency',
     key: 'remoteCache',
@@ -642,16 +631,15 @@ export const practiceList: ReadonlyArray<Practice> = [
   },
   {
     name: 'Caches compiler output',
-    about: 'Compiled output is restored between runs instead of built again.',
+    about: 'Restores compiled output between runs instead of rebuilding.',
     guide: page('06-reuse-work-by-its-real-inputs'),
     part: 'efficiency',
     key: 'compilerCache',
     found: (p) => p.compilerCache,
   },
   {
-    name: 'Cache keys that can hit',
-    about:
-      'No cache is keyed on the commit or the run with nothing to fall back on, which misses every time.',
+    name: 'Stable cache keys',
+    about: 'Avoids per-commit or per-run cache keys without fallbacks.',
     guide: page('06-reuse-work-by-its-real-inputs'),
     part: 'efficiency',
     key: 'stableCacheKeys',
@@ -659,8 +647,8 @@ export const practiceList: ReadonlyArray<Practice> = [
     whereUsed: true,
   },
   {
-    name: 'Caches Docker layers',
-    about: 'An image build reuses the layers an earlier build made.',
+    name: 'Docker layer cache',
+    about: 'Reuses image layers from earlier builds.',
     guide: page('06-reuse-work-by-its-real-inputs'),
     part: 'efficiency',
     key: 'dockerLayerCache',
@@ -668,23 +656,23 @@ export const practiceList: ReadonlyArray<Practice> = [
     whereUsed: true,
   },
   {
-    name: 'Sets artifact retention',
-    about: 'Every uploaded artifact names its days, where the default keeps it for 90.',
+    name: 'Artifact retention limits',
+    about: 'Sets explicit retention days instead of the 90-day default.',
     part: 'efficiency',
     key: 'artifactRetention',
     found: (p) => p.artifactRetention,
     whereUsed: true,
   },
   {
-    name: 'Installs from the lockfile',
-    about: 'Installs take the lockfile exactly, so every run gets the same dependencies.',
+    name: 'Frozen lockfile installs',
+    about: 'Installs exact versions from the lockfile for reproducible builds.',
     part: 'reliability',
     key: 'frozenInstall',
     found: (p) => p.frozenInstall,
   },
   {
-    name: 'Shards its tests',
-    about: 'Long test jobs split across runners that run at once.',
+    name: 'Sharded tests',
+    about: 'Splits long test suites across parallel runners.',
     guide: page('07-shards-runners-and-billing'),
     part: 'speed',
     key: 'shardsConfigured',
@@ -692,53 +680,52 @@ export const practiceList: ReadonlyArray<Practice> = [
   },
   {
     name: 'Job timeouts',
-    about: 'A hung job fails at its limit instead of holding a runner for hours.',
+    about: 'Fails hung jobs at a limit instead of holding runners for hours.',
     guide: page('03-workflow-anatomy'),
     part: 'reliability',
     key: 'timeouts',
     found: (p) => p.timeouts,
   },
   {
-    name: 'A fast linter, Oxlint or Biome',
-    about: 'Linting takes seconds where ESLint takes minutes.',
+    name: 'Fast linter (Oxlint or Biome)',
+    about: 'Lints in seconds instead of minutes.',
     guide: page('09-workspace-tooling'),
     part: 'speed',
     key: 'fastLint',
     found: (p) => p.fastLint,
   },
   {
-    name: 'Reports test results',
-    about: 'Test results are uploaded, so a failure or a flake can be traced to its test.',
+    name: 'Uploads test results',
+    about: 'Uploads test reports so failures and flakes trace to specific tests.',
     guide: page('11-flakes'),
     part: 'reliability',
     key: 'testResults',
     found: (p) => p.testResults,
   },
   {
-    name: 'Batches dependency updates',
-    about: 'Dependency bots group their updates into fewer PRs and fewer runs.',
+    name: 'Batched dependency updates',
+    about: 'Groups dependency bot updates into fewer PRs and CI runs.',
     part: 'efficiency',
     key: 'depBotsBatched',
     found: (p) => p.depBotsBatched,
   },
   {
-    name: 'Instructions for agents',
-    about:
-      "An AGENTS.md gives coding agents the narrow test command, so they don't run everything.",
+    name: 'Agent instructions (AGENTS.md)',
+    about: "Gives coding agents targeted test commands so they don't run everything.",
     part: 'efficiency',
     key: 'agentsMd',
     found: (p) => (p.agentsMd === null || p.agentsMd === undefined ? null : p.agentsMd.length > 0),
   },
   {
     name: 'Agent rules or skills',
-    about: 'Rules or skills in the repo steer coding agents to its own way of working.',
+    about: 'Repo rules or skills that guide coding agents.',
     part: 'efficiency',
     key: 'agentRules',
     found: (p) => p.agentRules,
   },
   {
     name: 'Pre-commit hooks',
-    about: 'Hooks catch lint and format errors before a push reaches CI.',
+    about: 'Catches lint and format errors before code reaches CI.',
     part: 'reliability',
     key: 'preCommit',
     found: (p) => p.preCommit,

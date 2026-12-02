@@ -106,15 +106,15 @@ export const changesOf = (reports: ReadonlyArray<HistoryReport>) => {
 
   return ordered.map((report, i) => {
     const previous = ordered[i - 1];
-    if (previous === undefined) return { report, change: 'First check' };
+    if (previous === undefined) return { report, change: 'First report' };
 
     if (report.rescoredFrom !== null)
       return {
         report,
         change:
           report.scoreWas === report.score
-            ? `Rescored by a newer scorer: still ${report.score ?? 'unscored'}`
-            : `Rescored by a newer scorer, from ${report.scoreWas ?? '–'} to ${report.score ?? '–'}`,
+            ? `Rescored (unchanged: ${report.score ?? 'unscored'})`
+            : `Rescored (${report.scoreWas ?? '–'} → ${report.score ?? '–'})`,
       };
 
     const moves = [
@@ -131,7 +131,7 @@ export const changesOf = (reports: ReadonlyArray<HistoryReport>) => {
 
     return {
       report,
-      change: moves.length === 0 ? 'Checked again: no change' : `Checked again: ${words}`,
+      change: moves.length === 0 ? 'Re-measured: no change' : `Re-measured: ${words}`,
     };
   });
 };

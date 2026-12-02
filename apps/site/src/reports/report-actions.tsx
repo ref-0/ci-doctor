@@ -42,7 +42,7 @@ function useSaid() {
  * in 3.3 minutes, faster than 98% of large repos. How's yours?"
  */
 export const postWords = (report: StoredReport, standing: Standing) => {
-  if (report.score === null) return `ci-doctor measured ${report.repo}'s CI.`;
+  if (report.score === null) return `ci-doctor report for ${report.repo}.`;
 
   const stands = standingWords(standing, report.size);
   const wait =
@@ -59,7 +59,7 @@ export const badgeMarkdown = (repo: string) =>
 
 /** What Claude or ChatGPT is asked when the report opens in it. */
 const askWords = (repo: string) =>
-  `Read ${origin}/${repo}.md, ci-doctor's report on ${repo}'s CI, and help me fix what it says to fix first.`;
+  `Read ${origin}/${repo}.md (ci-doctor report for ${repo}) and help me fix the top issues.`;
 
 /**
  * Copy page, a split button: the page as Markdown at one press, and in its menu, the report as
@@ -92,14 +92,14 @@ function CopyPage({
             <Button
               variant="outline"
               size="icon"
-              aria-label="More ways to copy the page"
+              aria-label="More copy options"
               className="-ml-px rounded-l-none"
             />
           }
         >
           <ChevronDownIcon />
         </DropdownMenuTrigger>
-        <DropdownMenuContent aria-label="Copy the page" align="end">
+        <DropdownMenuContent aria-label="Copy options" align="end">
           <DropdownMenuItem
             onClick={() => copy(reportMarkdown(report, standing), 'Copied Markdown')}
           >
@@ -153,7 +153,7 @@ function Share({
         {said ?? 'Share'}
         <ChevronDownIcon data-icon="inline-end" />
       </DropdownMenuTrigger>
-      <DropdownMenuContent aria-label="Share the report" align="end">
+      <DropdownMenuContent aria-label="Share options" align="end">
         <DropdownMenuLinkItem
           href={`https://x.com/intent/post?${post.toString()}`}
           target="_blank"

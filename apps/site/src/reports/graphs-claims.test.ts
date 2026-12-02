@@ -117,7 +117,7 @@ describe('graphViews', () => {
       ],
     ]);
     expect(view('jobs')?.about).toBe(
-      'Each job sits under the jobs it waits for. Follow the marked chain: it sets the wait.',
+      'Jobs sit below their dependencies. The marked chain is the critical path.',
     );
     expect(graphGuide('jobs')).toBe(
       'https://github.com/ref-0/ci-doctor/blob/main/docs/pages/21-optimize-all-of-your-graphs.md#ci-jobs',
@@ -126,30 +126,26 @@ describe('graphViews', () => {
 
   it('says each flag as a claim with its numbers, the most costly kind first', () => {
     expect(view('exports')?.claims.map((claim) => plain(claimText(claim.pieces)))).toEqual([
-      '@pip/soil#. re-exports 40 modules to at least 6 packages, so an edit to any of them reaches all of those packages’ checks; 9 of 12 packages depend on it; 1 more entry over 20 modules × 3 packages',
-      '3 root barrels with export * that other packages import: @pip/soil#., …',
+      '@pip/soil#. re-exports 40 modules to at least 6 packages, so any edit triggers checks across all of them; 9 of 12 packages depend on it; 1 other entry exceeds 20 modules × 3 packages',
+      '3 root barrels with export * imported by other packages: @pip/soil#., …',
     ]);
     expect(view('packages')?.claims.map((claim) => plain(claimText(claim.pieces)))).toEqual([
-      'Packages depend on each other in a cycle, @pip/soil ↔ @pip/roots, 2 of 12 packages',
+      'Circular package dependency: @pip/soil ↔ @pip/roots (2 of 12 packages)',
     ]);
   });
 
   it('gives a job flag its minutes in words and its runs', () => {
     expect(view('jobs')?.claims.map((claim) => plain(claimText(claim.pieces)))).toEqual([
-      '“build” holds up 4 of 6 jobs, 18.2 minutes of job time past their other needs, in 5 of 6 runs',
-      'In 3 of 6 runs, jobs sat queued over 2 minutes after their needs finished: “lint, test”',
+      '“build” blocks 4 of 6 jobs (18.2 minutes of job time past other dependencies) in 5 of 6 runs',
+      'In 3 of 6 runs, jobs queued over 2 minutes after dependencies finished: “lint, test”',
     ]);
   });
 
   it('counts what was read, or says in one line why there is nothing to draw', () => {
-    expect(plain(view('packages')?.meta)).toBe(
-      '12 packages · 30 dependencies between them · depth 4',
-    );
-    expect(plain(view('jobs')?.meta)).toBe(
-      '6 jobs · the chain takes 12.4 minutes at p50 · 6 of 6 runs',
-    );
+    expect(plain(view('packages')?.meta)).toBe('12 packages · 30 internal dependencies · depth 4');
+    expect(plain(view('jobs')?.meta)).toBe('6 jobs · critical path 12.4 minutes p50 · 6 of 6 runs');
     expect(claimText(view('tasks')?.empty ?? [])).toBe(
-      'No tasks: no package scripts or task runner config.',
+      'No package scripts or task runner config found.',
     );
     expect(view('exports')?.unknown).toEqual(['2 entries of 14 unknown']);
   });
@@ -165,10 +161,10 @@ describe('graphViews', () => {
     expect(
       unread.map((each) => plain(each.empty === undefined ? '' : claimText(each.empty))),
     ).toEqual([
-      'No sampled runs, so no job graph.',
-      'The packages couldn’t be read.',
-      'The one npm package declares no exports, main or module.',
-      'No tasks: no package scripts or task runner config.',
+      'No sampled runs to build a job graph.',
+      'Could not read package manifests.',
+      'The single npm package declares no exports, main or module.',
+      'No package scripts or task runner config found.',
     ]);
     expect(unread[1]?.unknown).toEqual(['the manifests were cut short']);
   });
@@ -189,7 +185,7 @@ describe('chainLine', () => {
     const line = chainLine(['dev-root#lint', 'dev-root#lint:docs', 'dev-root#create-api-json']);
 
     expect(claimText(line)).toBe(
-      'Its longest chain, 3 tasks one after another in dev-root: create-api-json → lint:docs → lint.',
+      'Longest chain (3 sequential tasks in dev-root): create-api-json → lint:docs → lint.',
     );
     expect(line.filter((piece) => piece.code === true).map((piece) => piece.text)).toEqual([
       'dev-root',
@@ -211,7 +207,7 @@ describe('chainLine', () => {
     }).find((each) => each.key === 'tasks');
 
     expect(claimText(tasks?.line ?? [])).toBe(
-      'Its longest chain, 2 tasks one after another in dev-root: build → lint.',
+      'Longest chain (2 sequential tasks in dev-root): build → lint.',
     );
   });
 });

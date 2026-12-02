@@ -243,13 +243,12 @@ export const unscoredWhy = (unscored: ReadonlyArray<BoardRow>) => {
   const needed = new Set([...reasons].map((reason) => tooFewPushes.exec(reason)?.[1]));
   const [only] = needed;
   if (needed.size === 1 && only !== undefined)
-    return `fewer than ${only} PR pushes in their window ran the main workflows, too few to score`;
+    return `fewer than ${only} PR pushes ran the main workflows (too few to score)`;
 
   const [reason] = reasons;
-  if (reasons.size === 1 && reason !== undefined && reason !== '')
-    return `the scorer says: ${reason.replace(/\.$/, '')}`;
+  if (reasons.size === 1 && reason !== undefined && reason !== '') return reason.replace(/\.$/, '');
 
-  return 'their reports aren’t scored, each for its own reason on its page';
+  return 'unscored (see each repo’s page for details)';
 };
 
 /** A PR wait's change since the repo's earlier report, in tenths of a minute, or none to say. */
