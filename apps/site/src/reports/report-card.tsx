@@ -49,7 +49,7 @@ export function ReportCard({
       }
     >
       <div className="flex flex-col gap-3 border-b border-transparent bg-muted/60 px-(--card-spacing) py-3.5 has-data-panel-open:border-border md:flex-row md:items-center">
-        <div className="flex min-w-0 flex-1 items-center gap-1.5">
+        <div className="flex min-w-0 flex-1 items-center gap-1">
           <h2 id={id} className="min-w-0 text-h4">
             <CollapsibleTrigger className="-mx-1 flex items-center gap-2 rounded-sm px-1 text-left outline-none hover:text-foreground/80 focus-visible:outline-[1.5px] focus-visible:outline-ring focus-visible:outline-solid">
               <CollapsibleChevron side="start" />

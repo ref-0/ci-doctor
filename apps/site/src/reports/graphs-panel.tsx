@@ -527,7 +527,7 @@ function GraphRow({ view, graphs }: { readonly view: GraphView; readonly graphs:
       className="flex flex-col gap-4 border-t border-border pt-6 first:border-t-0 first:pt-0"
     >
       <header className="flex flex-col gap-1">
-        <div className="flex items-center gap-1.5">
+        <div className="flex items-center gap-1">
           <h3 id={`graph-${view.key}`} className="text-h4">
             {view.name}
           </h3>

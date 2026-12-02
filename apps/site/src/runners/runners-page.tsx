@@ -258,7 +258,7 @@ function SortHead({
       aria-sort={on ? (ascending ? 'ascending' : 'descending') : undefined}
       className={cn('align-bottom', on && 'text-foreground', className)}
     >
-      <span className="inline-flex items-center gap-0.5">
+      <span className="inline-flex items-center gap-1">
         <button
           type="button"
           onClick={() => onSort(sortAfter(sort, by))}
@@ -415,7 +415,7 @@ function GroupHead({ span, group }: { readonly span: number; readonly group: Nee
         groupStart,
       )}
     >
-      <span className="inline-flex items-center gap-0.5">
+      <span className="inline-flex items-center gap-1">
         {groupHeads[group]}
         <Info label={`About ${groupHeads[group]}`}>
           <GroupMeaning group={group} />

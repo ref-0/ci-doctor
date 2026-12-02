@@ -42,7 +42,7 @@ function Part({
 }) {
   return (
     <section className="flex flex-col gap-3 border-t border-border pt-5">
-      <div className="flex items-center gap-1.5">
+      <div className="flex items-center gap-1">
         <h3 className="text-body-m font-medium">{title}</h3>
         {about !== undefined && <Info label={`About ${title.toLowerCase()}`}>{about}</Info>}
       </div>
@@ -108,7 +108,7 @@ function Headline({ cost, stands }: { readonly cost: Cost; readonly stands: stri
         <span className="font-mono text-h2 font-medium tabular-nums">{usdWords(cost.usd)}</span>
         <span className="text-body-m text-muted-foreground">per merged PR</span>
       </p>
-      <p className="flex flex-wrap items-center gap-x-1.5 text-body-s text-muted-foreground">
+      <p className="flex flex-wrap items-center gap-x-1 text-body-s text-muted-foreground">
         <span>
           Estimated at list prices
           {cost.pricesDate !== undefined && (
