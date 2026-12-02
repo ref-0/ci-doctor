@@ -1,13 +1,16 @@
-import { Link, Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@ref0/ui';
-import { countOf } from '@ref0/ui/lib';
+import { Link, ToggleGroup, ToggleGroupItem } from '@ref0/ui';
+import { cn, countOf } from '@ref0/ui/lib';
 
 import { dateWords } from '../../reports/report-words';
+import { ReportCard } from '../../reports/report-card';
+import { RunnerLabel } from '../runner-label';
 import { perMinuteWords, type Runner, systemWords } from '../runners';
 import {
   againstGithub,
   BENCH,
   benchSystems,
   buildUsd,
+  githubOn,
   type Measured,
   measuredOf,
   medianOf,
@@ -17,137 +20,225 @@ import {
   timesWords,
 } from './bench';
 
-const dash = <span className="text-muted-foreground/60">–</span>;
-
 /** The system a measured runner is, in the words the prices use. */
-const systemOf = ({ system }: Measured) => {
+export const systemOf = ({ system }: Measured) => {
   const known = benchSystems.find((each) => each === system);
 
   return known === undefined ? system : systemWords[known];
 };
 
-/** One median, and beside it how it stands against GitHub's runner of the same system. */
-function Median({ runner, metric }: { readonly runner: Measured; readonly metric: Metric }) {
-  const value = medianOf(runner, metric.key);
-  if (value === null) return dash;
+/** The most times better or worse a bar draws, past which it stops at the end: 8×. */
+const SPAN = 3;
 
-  const times = againstGithub(runner, metric);
+/** How far from the middle a ratio's bar reaches, as a share of a half, on a doubling scale. */
+const reachOf = (times: number) => Math.min(Math.abs(Math.log2(times)), SPAN) / SPAN;
+
+/** A ratio in a reader's words: "2.1× faster", "1.7× slower", a queue's "shorter" and "longer". */
+const ratioWords = (times: number, key: string) => {
+  const better = times >= 1;
+  const words = timesWords(better ? times : 1 / times);
+  if (key === 'queueSec') return `${words} ${better ? 'shorter' : 'longer'}`;
+
+  if (key === 'cost') return `${words} ${better ? 'less' : 'more'}`;
+
+  return `${words} ${better ? 'faster' : 'slower'}`;
+};
+
+/**
+ * One measure's row: its name and both medians, then a bar from the middle, GitHub's runner of
+ * the same system, rightwards in blue where the provider's is better and leftwards in gray where
+ * it's worse, its length on a doubling scale; and the ratio in words, which say the same.
+ */
+function VersusRow({
+  name,
+  unit,
+  ours,
+  theirs,
+  times,
+  keyed,
+}: {
+  readonly name: string;
+  readonly unit: string | undefined;
+  readonly ours: string;
+  readonly theirs: string | undefined;
+  readonly times: number | null;
+  readonly keyed: string;
+}) {
+  const reach = times === null ? 0 : reachOf(times);
+  const better = times !== null && times >= 1;
 
   return (
-    <span className="inline-flex items-baseline gap-2">
-      {medianWords(value)}
+    <li className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-4 gap-y-1.5 border-b py-2.5 last:border-b-0 md:grid-cols-[minmax(0,15rem)_minmax(0,1fr)_7.5rem]">
+      <span className="flex min-w-0 flex-col">
+        <span className="text-body-s font-medium">
+          {name}
+          {unit !== undefined && (
+            <span className="font-normal text-muted-foreground">, {unit}</span>
+          )}
+        </span>
+        <span className="font-mono text-caption text-muted-foreground tabular-nums">
+          <span className="text-foreground">{ours}</span>
+          {theirs !== undefined && <> · GitHub {theirs}</>}
+        </span>
+      </span>
       {times !== null && (
-        <span className="w-[2.75rem] text-left text-muted-foreground">{timesWords(times)}</span>
+        <span
+          aria-hidden="true"
+          className="relative col-span-2 row-start-2 h-2 md:col-span-1 md:row-start-auto"
+        >
+          <span className="absolute inset-y-0 left-1/2 w-px -translate-x-1/2 bg-foreground/40" />
+          <span
+            className={cn(
+              'absolute inset-y-0.5 rounded-full',
+              better ? 'left-1/2 bg-primary' : 'right-1/2 bg-foreground/30',
+            )}
+            style={{ width: `${Math.max(1, reach * 50).toFixed(1)}%` }}
+          />
+        </span>
       )}
-    </span>
+      <span
+        className={cn(
+          'text-right font-mono text-mono-s tabular-nums',
+          times === null && 'md:col-start-3',
+          better ? 'text-foreground' : 'text-muted-foreground',
+        )}
+      >
+        {times === null ? '' : ratioWords(times, keyed)}
+      </span>
+    </li>
+  );
+}
+
+/** One measured runner: what it is, then its medians, each against GitHub's where there's one. */
+function MeasuredRunner({ each }: { readonly each: Measured }) {
+  const github = githubOn(each.system);
+  const own = github === each;
+  const cost = buildUsd(each);
+  const githubCost = github === undefined || own ? null : buildUsd(github);
+
+  return (
+    <div className="flex flex-col gap-4">
+      <div className="flex flex-col gap-2">
+        <p className="text-body-s">
+          {[
+            systemOf(each),
+            countOf(each.vcpus, 'vCPU', 'vCPUs'),
+            each.memoryGib === null ? undefined : `${each.memoryGib} GiB`,
+            each.cpu ?? undefined,
+            each.location ?? undefined,
+          ]
+            .flatMap((part) => (part === undefined ? [] : [part]))
+            .join(' · ')}
+        </p>
+        <p className="flex flex-wrap items-center gap-x-3 gap-y-1.5 text-caption text-muted-foreground">
+          <RunnerLabel label={each.label} />
+          <span>
+            {countOf(each.samples, 'run', 'runs')}, {dateWords(each.measuredOn)} ·{' '}
+            <Link href={each.run}>The runs</Link>
+          </span>
+        </p>
+      </div>
+      <ul className="m-0 flex list-none flex-col p-0">
+        {shownMetrics.map((metric: Metric) => {
+          const value = medianOf(each, metric.key);
+          const theirs = github === undefined || own ? null : medianOf(github, metric.key);
+
+          return value === null ? null : (
+            <VersusRow
+              key={metric.key}
+              name={metric.name}
+              unit={metric.unit}
+              ours={medianWords(value)}
+              theirs={theirs === null ? undefined : medianWords(theirs)}
+              times={againstGithub(each, metric)}
+              keyed={metric.key}
+            />
+          );
+        })}
+        {cost !== null && (
+          <VersusRow
+            name="That Redis build, at list price"
+            unit={undefined}
+            ours={perMinuteWords(cost)}
+            theirs={githubCost === null ? undefined : perMinuteWords(githubCost)}
+            times={githubCost === null || cost === 0 ? null : githubCost / cost}
+            keyed="cost"
+          />
+        )}
+      </ul>
+    </div>
   );
 }
 
 /**
- * What runnersbench measured of a provider: a column a runner, a row a median, each beside how many
- * times better than GitHub's own runner of the same system it is. The numbers are runnersbench's.
+ * What runnersbench measured of a provider, credited and linked: the runner, picked from a row of
+ * them where it measured more than one, then each median as a bar against GitHub's runner of the
+ * same system. The pick is the page's query. GitHub's own page shows its medians alone.
  */
-export function MeasuredPart({ runner }: { readonly runner: Runner }) {
+export function MeasuredPart({
+  runner,
+  measured,
+  onMeasured,
+}: {
+  readonly runner: Runner;
+  readonly measured: string | undefined;
+  readonly onMeasured: (label: string) => void;
+}) {
   const rows = measuredOf(runner.id);
-  const [first] = rows;
+  const shown = rows.find((each) => each.label === measured) ?? rows[0];
   const own = runner.id === 'github';
 
   return (
-    <section aria-labelledby="measured" className="flex flex-col gap-3">
-      <h2 id="measured" className="text-h4">
-        How it measured
-      </h2>
-      {first === undefined ? (
-        <p className="max-w-[44rem] text-body-s text-muted-foreground">
-          <Link href={BENCH.site}>{BENCH.name}</Link> runs the same jobs on each provider&rsquo;s
-          runner. It hasn&rsquo;t measured {runner.name}.
+    <ReportCard
+      id="measured"
+      title="How it measured"
+      description={
+        <>
+          Measured by <Link href={BENCH.site}>{BENCH.name}</Link>, not by ci-doctor: the median of a
+          few runs of the same jobs on each runner, as of{' '}
+          <time dateTime={BENCH.generatedOn}>{dateWords(BENCH.generatedOn)}</time>. A few runs on a
+          day say how a runner did then, not how it always does.
+        </>
+      }
+      about="About How it measured"
+      action={
+        rows.length > 1 && shown !== undefined ? (
+          <ToggleGroup
+            aria-label="Runner measured"
+            variant="segmented"
+            size="sm"
+            value={[shown.label]}
+            onValueChange={(value: ReadonlyArray<string>) => {
+              const [label] = value;
+              if (label !== undefined) onMeasured(label);
+            }}
+          >
+            {rows.map((each) => (
+              <ToggleGroupItem key={each.label} value={each.label}>
+                {systemOf(each)}, {countOf(each.vcpus, 'vCPU', 'vCPUs')}
+              </ToggleGroupItem>
+            ))}
+          </ToggleGroup>
+        ) : undefined
+      }
+    >
+      {shown === undefined ? (
+        <p className="text-body-s text-muted-foreground">
+          <Link href={BENCH.site}>{BENCH.name}</Link> hasn&rsquo;t measured {runner.name}&rsquo;s
+          runners yet.
         </p>
       ) : (
         <>
-          <Table>
-            <TableHeader>
-              <TableRow>
-                <TableHead>
-                  <span className="sr-only">Measure</span>
-                </TableHead>
-                {rows.map((each) => (
-                  <TableHead key={each.label} className="text-right normal-case">
-                    <span className="block font-mono text-mono-s tracking-normal text-foreground">
-                      {each.label}
-                    </span>
-                  </TableHead>
-                ))}
-              </TableRow>
-            </TableHeader>
-            <TableBody>
-              <TableRow>
-                <th scope="row" className="px-3 py-2.5 text-left font-normal">
-                  Runner
-                </th>
-                {rows.map((each) => (
-                  <TableCell
-                    key={each.label}
-                    className="text-right whitespace-normal text-muted-foreground"
-                  >
-                    {systemOf(each)}, {countOf(each.vcpus, 'vCPU', 'vCPUs')}
-                    {each.cpu !== null && <span className="block text-body-s">{each.cpu}</span>}
-                    {each.location !== null && (
-                      <span className="block text-body-s">{each.location}</span>
-                    )}
-                  </TableCell>
-                ))}
-              </TableRow>
-              {shownMetrics.map((metric) => (
-                <TableRow key={metric.key}>
-                  <th scope="row" className="px-3 py-2.5 text-left font-normal">
-                    {metric.name}
-                    <span className="text-muted-foreground">, {metric.unit}</span>
-                  </th>
-                  {rows.map((each) => (
-                    <TableCell
-                      key={each.label}
-                      className="text-right font-mono text-mono-s tabular-nums"
-                    >
-                      <Median runner={each} metric={metric} />
-                    </TableCell>
-                  ))}
-                </TableRow>
-              ))}
-              <TableRow>
-                <th scope="row" className="px-3 py-2.5 text-left font-normal">
-                  That Redis build, at list price
-                </th>
-                {rows.map((each) => {
-                  const usd = buildUsd(each);
-
-                  return (
-                    <TableCell
-                      key={each.label}
-                      className="text-right font-mono text-mono-s tabular-nums"
-                    >
-                      {usd === null ? dash : perMinuteWords(usd)}
-                    </TableCell>
-                  );
-                })}
-              </TableRow>
-            </TableBody>
-          </Table>
-          <p className="max-w-[44rem] text-body-s text-muted-foreground">
-            Measured by <Link href={BENCH.site}>{BENCH.name}</Link>, not by ci-doctor: the median of{' '}
-            {countOf(first.samples, 'run', 'runs')} of the same jobs on each runner, as of{' '}
-            <time dateTime={BENCH.generatedOn}>{dateWords(BENCH.generatedOn)}</time>.
-            {!own && (
-              <>
-                {' '}
-                The figure beside each is against GitHub&rsquo;s own runner of the same system: 2×
-                is twice as good, 0.5× half.
-              </>
-            )}{' '}
-            A few runs on one day say how a runner did then, not how it always does. Every median is
-            in <Link href="/runners.json">/runners.json</Link>.
+          <MeasuredRunner each={shown} />
+          <p className="text-caption text-muted-foreground">
+            By <Link href={BENCH.site}>{BENCH.name}</Link>
+            {own
+              ? '. '
+              : '. Right of the line, better than GitHub’s runner of the same system; on a doubling scale. '}
+            Every median is in <Link href="/runners.json">/runners.json</Link>.
           </p>
         </>
       )}
-    </section>
+    </ReportCard>
   );
 }
