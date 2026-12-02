@@ -15,6 +15,7 @@ import { type HistoryRead, historyRepo } from './history/history';
 import { readHistory } from './history/history-file';
 import type { LeaderboardRead } from './leaderboard/leaderboard';
 import { isLeaderboardPath, readLeaderboard } from './leaderboard/leaderboard-store';
+import { cardAt, cardFile, isCardPath } from './cards/card-file';
 import type { ReportRead } from './reports/report';
 import {
   badgeFile,
@@ -129,6 +130,12 @@ export default createServerEntry({
 
     const onGitHub = docsOnGitHub(url.pathname);
     if (onGitHub !== undefined) return Response.redirect(onGitHub, 308);
+
+    if (isCardPath(url.pathname)) {
+      const card = cardAt(url.pathname, url.searchParams);
+
+      return card === undefined ? await render(request) : await cardFile(card);
+    }
 
     const runnersFile = runnersFilePath(url.pathname);
     if (runnersFile === 'json') return text(runnersJson(), 'application/json');

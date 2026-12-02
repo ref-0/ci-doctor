@@ -14,11 +14,14 @@
     "@fontsource/host-grotesk": "catalog:",
     "@fontsource/ibm-plex-mono": "catalog:",
     "@ref0/ui": "catalog:",
+    "@resvg/resvg-wasm": "catalog:",
     "@tanstack/react-router": "catalog:",
     "@tanstack/react-start": "catalog:",
     "react": "catalog:",
     "react-dom": "catalog:",
-    "three": "catalog:"
+    "satori": "catalog:",
+    "three": "catalog:",
+    "yoga-wasm-web": "catalog:"
   },
   "devDependencies": {
     "@cloudflare/vite-plugin": "catalog:",

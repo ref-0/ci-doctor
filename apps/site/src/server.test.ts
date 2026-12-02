@@ -31,6 +31,9 @@ const statement = {
   first: async () => null,
 };
 
+/** The renderer's WebAssembly doesn't load in a test: a card's bytes stand in for it. */
+vi.mock('./cards/png', () => ({ pngOf: async () => new TextEncoder().encode('png').buffer }));
+
 vi.mock('cloudflare:workers', () => ({
   env: { GUIDE: { fetch: guide }, DB: { prepare: () => statement } },
 }));
@@ -172,6 +175,25 @@ describe('the rest', () => {
 });
 
 describe('the runners', () => {
+  it.each(['/runners.png', '/runners.png?with=github,depot', '/runners/checklane.png'])(
+    'answers %s with a card, kept a day',
+    async (path) => {
+      const response = await get(path);
+
+      expect(response.status).toBe(200);
+      expect(response.headers.get('content-type')).toBe('image/png');
+      expect(response.headers.get('cache-control')).toBe('public, max-age=86400, s-maxage=86400');
+      expect(await response.text()).toBe('png');
+      expect(render).not.toHaveBeenCalled();
+    },
+  );
+
+  it("leaves a card of a provider the catalogue doesn't hold to the pages, which answer 404", async () => {
+    await get('/runners/nope.png');
+
+    expect(render).toHaveBeenCalledOnce();
+  });
+
   it('draws /runners with how many repos are on each provider', async () => {
     await get('/runners?need=macos');
 

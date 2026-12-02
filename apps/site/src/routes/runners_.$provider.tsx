@@ -1,5 +1,6 @@
 import { createFileRoute, notFound } from '@tanstack/react-router';
 
+import { runnerCard } from '../cards/runner-card-links';
 import { pageHead } from '../head';
 import { readRunnerPage } from '../runners/read-runners';
 import { RunnerPage, runnerWords } from '../runners/runner-page';
@@ -28,6 +29,7 @@ export const Route = createFileRoute('/runners_/$provider')({
           description: runnerWords(runner),
           url: `${origin}/runners/${runner.id}`,
           type: 'article',
+          image: runnerCard(runner.id, runner.name),
         });
   },
   component: Provider,

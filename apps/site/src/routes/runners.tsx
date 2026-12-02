@@ -1,5 +1,6 @@
 import { createFileRoute, useNavigate } from '@tanstack/react-router';
 
+import { runnersCard } from '../cards/runner-card-links';
 import { pageHead } from '../head';
 import { readRunnersPage } from '../runners/read-runners';
 import { needsOf, picksOf, sortOf, viewOf } from '../runners/runners';
@@ -15,13 +16,17 @@ export const Route = createFileRoute('/runners')({
   validateSearch: viewOf,
   loader: async () => await readRunnersPage(),
   shouldReload: false,
-  head: () =>
-    pageHead({
+  head: ({ match }) => {
+    const picked = match.search.side === 1 ? picksOf(match.search.with) : [];
+
+    return pageHead({
       title: 'Runners',
       description: runnersWords,
       url: `${origin}/runners`,
       type: 'website',
-    }),
+      image: runnersCard(picked),
+    });
+  },
   component: Runners,
 });
 
