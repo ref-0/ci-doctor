@@ -12,26 +12,27 @@ export const heldCell = cn(
 );
 
 /**
- * A row's provider, held at the table's left: a box that picks it to compare, then its mark and
- * name, leading to its page, GitHub's own named as what the others are set against. `quiet` draws
- * its name in the muted ink, for a provider listed without numbers. `beside` follows the name on
- * its line, quietly, and `detail` is a second line under the mark and name, in the Baseline's
- * place: such as the size and label of the runner a row is of.
+ * A row's provider, held at the table's left: a box that picks it to compare, where it can be,
+ * then its mark and name, leading to its page, GitHub's own named as what the others are set
+ * against. `quiet` draws its name in the muted ink, for a provider listed without numbers.
+ * `beside` follows the name on its line, quietly, and `detail` is a second line under the mark
+ * and name, in the Baseline's place: such as the size and label of the runner a row is of.
  */
 export function ProviderCell({
   runner,
-  picked,
-  full,
+  picked = false,
+  full = false,
   onPick,
   quiet = false,
   beside,
   detail,
 }: {
   readonly runner: Runner;
-  readonly picked: boolean;
+  readonly picked?: boolean;
   /** True once as many are picked as go side by side, so no more can be. */
-  readonly full: boolean;
-  readonly onPick: (picked: boolean) => void;
+  readonly full?: boolean;
+  /** Where a row can be picked to compare, what a press on its box does; without it, no box. */
+  readonly onPick?: ((picked: boolean) => void) | undefined;
   readonly quiet?: boolean;
   readonly beside?: ReactNode;
   readonly detail?: ReactNode;
@@ -64,17 +65,19 @@ export function ProviderCell({
       )}
     >
       <span className={cn('flex gap-2.5', detail === undefined ? 'items-center' : 'items-start')}>
-        <input
-          type="checkbox"
-          aria-label={`Compare ${runner.name}`}
-          checked={picked}
-          disabled={full && !picked}
-          onChange={(event) => onPick(event.currentTarget.checked)}
-          className={cn(
-            'size-3.5 shrink-0 cursor-pointer accent-foreground disabled:cursor-default disabled:opacity-40',
-            detail !== undefined && 'mt-[3px]',
-          )}
-        />
+        {onPick !== undefined && (
+          <input
+            type="checkbox"
+            aria-label={`Compare ${runner.name}`}
+            checked={picked}
+            disabled={full && !picked}
+            onChange={(event) => onPick(event.currentTarget.checked)}
+            className={cn(
+              'size-3.5 shrink-0 cursor-pointer accent-foreground disabled:cursor-default disabled:opacity-40',
+              detail !== undefined && 'mt-[3px]',
+            )}
+          />
+        )}
         {detail === undefined ? (
           link
         ) : (

@@ -5,6 +5,7 @@ import { guidesHref, repo } from '../site';
 import { SitePage } from '../site-page';
 import { AgentPrompt } from './agent-prompt';
 import { WatchFix } from './checks-card';
+import { RunnersGlance } from './runners-glance';
 import { ScoreBlock } from './score-command';
 import { ScoreCards } from './score-cards';
 import { SkillGrid } from './skill-grid';
@@ -26,7 +27,8 @@ const more = [
  * the skills' grid. Then the Quickstart prompt that installs them, picked by agent, every skill as
  * a card in a grid, on every screen, and a short pitch for scores, marked experimental: what one
  * is, a link to the Scores page, the command that scores a repo on the visitor's machine, and an
- * example repo's score before and after the skills. What CI costs the stored reports' repos is on Findings. The
+ * example repo's score before and after the skills; then the Runners pages at a glance, leading
+ * to them. What CI costs the stored reports' repos is on Findings. The
  * workshop treats the hero's headline, subtitle and buttons, marked `data-ledge` and
  * `data-ledges`, as ledges things thrown up over the page land on, reads the headline, marked
  * `data-scan`, with its scanner drone, and now and then sends a robot down to sit on the
@@ -104,6 +106,19 @@ export function LandingPage({ play }: { readonly play?: boolean | undefined }) {
           </div>
           <div className="pt-4">
             <ScoreCards />
+          </div>
+        </section>
+
+        <section aria-labelledby="runners" className="flex flex-col gap-3">
+          <h2 id="runners" className="text-h2">
+            Runners
+          </h2>
+          <p className="text-body-s text-muted-foreground">
+            Prices, features and benchmarks for GitHub Actions runner providers, side by side.{' '}
+            <Link href="/runners">Compare runners</Link>
+          </p>
+          <div className="pt-2">
+            <RunnersGlance />
           </div>
         </section>
 

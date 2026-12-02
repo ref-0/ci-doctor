@@ -63,7 +63,7 @@ function SizeOf({ measured }: { readonly measured: Measured }) {
  * the table fits and cut short on a phone, then whole in a hint. Its provider's page has
  * it with a button that copies it.
  */
-function LabelOf({ measured }: { readonly measured: Measured }) {
+export function LabelOf({ measured }: { readonly measured: Measured }) {
   return (
     <Tooltip>
       <TooltipTrigger
