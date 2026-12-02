@@ -121,9 +121,9 @@ describe('the providers', () => {
   });
 
   it('say how each bills, where its pages do', () => {
-    expect(billedWords(named('checklane'))).toBe('by the second');
-    expect(billedWords(named('blacksmith'))).toBe('by the whole minute');
-    expect(billedWords(named('namespace'))).toBe('by the whole minute, past 15 s');
+    expect(billedWords(named('checklane'))).toBe('per second');
+    expect(billedWords(named('blacksmith'))).toBe('per minute');
+    expect(billedWords(named('namespace'))).toBe('per minute, 15 s grace');
     expect(billedWords(named('monk-ci'))).toBeUndefined();
   });
 });

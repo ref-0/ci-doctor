@@ -189,14 +189,15 @@ export function Compared({
         <>
           <AnswerLegend />
           <p>
-            The best of a row in ink
-            {alike ? '' : ', but not among measured runners of different systems or sizes'}. List
-            prices a minute, in US dollars, before included minutes or discounts; a dash is a price
-            not listed or a runner not measured.
+            Best value in each row is highlighted
+            {alike ? '' : ' (omitted when comparing runners of different platforms or sizes)'}. List
+            prices are per minute in USD, before free minutes or discounts; a dash means not listed
+            or not measured.
           </p>
           <p>
-            Measured by <Link href={BENCH.site}>{BENCH.name}</Link>, not ci-doctor: the median of a
-            few runs on <time dateTime={BENCH.generatedOn}>{dateWords(BENCH.generatedOn)}</time>.
+            Benchmarks by <Link href={BENCH.site}>{BENCH.name}</Link>, not ci-doctor: median of a
+            few runs per runner, as of{' '}
+            <time dateTime={BENCH.generatedOn}>{dateWords(BENCH.generatedOn)}</time>.
           </p>
         </>
       }
@@ -211,7 +212,7 @@ export function Compared({
             <TableHead
               className={cn(stickyFirst, 'z-30 w-[9.5rem] border-r bg-muted sm:w-[13rem]')}
             >
-              <span className="sr-only">What</span>
+              <span className="sr-only">Feature</span>
             </TableHead>
             {picked.map((runner) => (
               <TableHead key={runner.id} className="h-12 bg-card tracking-normal normal-case">
@@ -229,18 +230,18 @@ export function Compared({
           </TableRow>
         </TableHeader>
         <TableBody>
-          <Group span={span}>{COMPARED_VCPUS} vCPUs</Group>
+          <Group span={span}>Pricing (USD/min) &amp; billing</Group>
           {SYSTEMS.filter((system) => system !== 'macos').map((system) => (
             <Numbers
               key={system}
-              name={systemWords[system]}
+              name={`${systemWords[system]} (${COMPARED_VCPUS} vCPUs)`}
               values={picked.map((runner) => runner.at4[system])}
               better="lower"
               words={perMinuteWords}
             />
           ))}
           <Row
-            name="macOS, its lowest price"
+            name="macOS (lowest)"
             cells={picked.map((runner) => {
               const line = cheapestMac(runner);
 
@@ -254,7 +255,7 @@ export function Compared({
               );
             })}
           />
-          <Row name="A job is billed" cells={picked.map((runner) => billedWords(runner) ?? dash)} />
+          <Row name="Billing" cells={picked.map((runner) => billedWords(runner) ?? dash)} />
 
           {needGroups.flatMap(({ key, words }) => {
             const rows = needs.filter((need) => need.group === key && need.key !== 'second');
@@ -267,7 +268,7 @@ export function Compared({
               ...rows.map((need) => (
                 <Row
                   key={need.key}
-                  name={need.words}
+                  name={need.key === 'cap' ? 'Spend limit' : need.words}
                   cells={picked.map((runner) => (
                     <AnswerMark key={runner.id} answer={answerTo(runner, need.key)} />
                   ))}
@@ -308,7 +309,7 @@ export function Compared({
             />
           ))}
           <Numbers
-            name="That Redis build, at list price"
+            name="Redis build cost (list)"
             values={runs.map((each) => (each === undefined ? null : buildUsd(each)))}
             better="lower"
             words={perMinuteWords}
@@ -317,7 +318,7 @@ export function Compared({
 
           <Group span={span}>On ci-doctor</Group>
           <Numbers
-            name="Scored repos on it"
+            name="Scored repos"
             values={picked.map((runner) => counts[runner.name] ?? 0)}
             better="higher"
             words={String}

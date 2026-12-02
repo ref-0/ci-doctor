@@ -134,7 +134,7 @@ function MeasuredRunner({ each }: { readonly each: Measured }) {
           <RunnerLabel label={each.label} />
           <span>
             {countOf(each.samples, 'run', 'runs')}, {dateWords(each.measuredOn)} ·{' '}
-            <Link href={each.run}>The runs</Link>
+            <Link href={each.run}>View runs</Link>
           </span>
         </p>
       </div>
@@ -157,7 +157,7 @@ function MeasuredRunner({ each }: { readonly each: Measured }) {
         })}
         {cost !== null && (
           <VersusRow
-            name="That Redis build, at list price"
+            name="Redis build cost (list)"
             unit={undefined}
             ours={perMinuteWords(cost)}
             theirs={githubCost === null ? undefined : perMinuteWords(githubCost)}
@@ -191,20 +191,20 @@ export function MeasuredPart({
   return (
     <ReportCard
       id="measured"
-      title="How it measured"
+      title="Benchmarks"
       description={
         <>
-          Measured by <Link href={BENCH.site}>{BENCH.name}</Link>, not by ci-doctor: the median of a
-          few runs of the same jobs on each runner, as of{' '}
-          <time dateTime={BENCH.generatedOn}>{dateWords(BENCH.generatedOn)}</time>. A few runs on a
-          day say how a runner did then, not how it always does.
+          Measured by <Link href={BENCH.site}>{BENCH.name}</Link>, not ci-doctor: median of a few
+          runs per runner as of{' '}
+          <time dateTime={BENCH.generatedOn}>{dateWords(BENCH.generatedOn)}</time>. A snapshot from
+          one day, not a long-term average.
         </>
       }
-      about="About How it measured"
+      about="About Benchmarks"
       action={
         rows.length > 1 && shown !== undefined ? (
           <ToggleGroup
-            aria-label="Runner measured"
+            aria-label="Benchmarked runner"
             variant="segmented"
             size="sm"
             value={[shown.label]}
@@ -224,18 +224,15 @@ export function MeasuredPart({
     >
       {shown === undefined ? (
         <p className="text-body-s text-muted-foreground">
-          <Link href={BENCH.site}>{BENCH.name}</Link> hasn&rsquo;t measured {runner.name}&rsquo;s
-          runners yet.
+          <Link href={BENCH.site}>{BENCH.name}</Link> hasn&rsquo;t benchmarked {runner.name} yet.
         </p>
       ) : (
         <>
           <MeasuredRunner each={shown} />
           <p className="text-caption text-muted-foreground">
-            By <Link href={BENCH.site}>{BENCH.name}</Link>
-            {own
-              ? '. '
-              : '. Right of the line, better than GitHub’s runner of the same system; on a doubling scale. '}
-            Every median is in <Link href="/runners.json">/runners.json</Link>.
+            Data from <Link href={BENCH.site}>{BENCH.name}</Link>
+            {own ? '. ' : '. Bars right of center beat GitHub’s matching runner (doubling scale). '}
+            All metrics in <Link href="/runners.json">/runners.json</Link>.
           </p>
         </>
       )}

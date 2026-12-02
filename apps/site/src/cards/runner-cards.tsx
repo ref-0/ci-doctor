@@ -93,7 +93,7 @@ export function RunnersCard() {
         right={
           <>
             {COMPARED_VCPUS} vCPUs from&nbsp;<Strong>{perMinuteWords(Math.min(...priced))}</Strong>
-            &nbsp;to&nbsp;<Strong>{perMinuteWords(Math.max(...priced))}</Strong>&nbsp;a minute
+            &nbsp;to&nbsp;<Strong>{perMinuteWords(Math.max(...priced))}</Strong>&nbsp;per min
           </>
         }
       />
@@ -197,12 +197,10 @@ export function RunnerCard({ runner }: { readonly runner: Runner }) {
           {runner.usdAt4 !== null && (
             <Figure
               value={perMinuteWords(runner.usdAt4)}
-              words={`a minute, ${COMPARED_VCPUS} vCPUs of Linux${runner.armOnly ? ' arm64' : ''}`}
+              words={`per min, ${COMPARED_VCPUS}-vCPU Linux${runner.armOnly ? ' arm64' : ''}`}
             />
           )}
-          {times !== null && (
-            <Figure value={`${times.toFixed(1)}×`} words="GitHub’s speed on a build" />
-          )}
+          {times !== null && <Figure value={`${times.toFixed(1)}×`} words="GitHub’s build speed" />}
         </Box>
         {has.length > 0 && (
           <Box style={{ flexWrap: 'wrap', gap: 12 }}>
@@ -292,8 +290,8 @@ export function ComparedCard({ picked }: { readonly picked: ReadonlyArray<Runner
                     {runner.usdAt4 === null
                       ? 'no list price'
                       : runner.billedBy === undefined
-                        ? 'a minute'
-                        : `billed by the ${runner.billedBy}`}
+                        ? 'per minute'
+                        : `billed per ${runner.billedBy}`}
                   </Box>
                 </Box>
                 <Box style={{ flexDirection: 'column', gap: 10 }}>
@@ -308,8 +306,8 @@ export function ComparedCard({ picked }: { readonly picked: ReadonlyArray<Runner
         </Box>
       </Box>
       <Footer
-        left={`${COMPARED_VCPUS} vCPUs of Linux, a minute at list price`}
-        right={`Builds measured by ${BENCH.name}`}
+        left={`${COMPARED_VCPUS}-vCPU Linux, list price per min`}
+        right={`Benchmarks by ${BENCH.name}`}
       />
     </Frame>
   );

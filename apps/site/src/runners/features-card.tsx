@@ -22,10 +22,10 @@ import type { Answer, Runner } from './runners';
 
 /** The questions by the groups the Runners table puts them in. */
 const groups: ReadonlyArray<{ readonly name: string; readonly keys: ReadonlyArray<FeatureKey> }> = [
-  { name: 'Keeps between jobs', keys: ['dockerLayerCache', 'persistentDisks', 'cacheBackend'] },
+  { name: 'Caching & storage', keys: ['dockerLayerCache', 'persistentDisks', 'cacheBackend'] },
   { name: 'Access', keys: ['staticIps', 'sshDebug'] },
   { name: 'Control', keys: ['jobMetrics', 'spendLimit', 'ownCloud'] },
-  { name: 'For agents', keys: ['mcp', 'cli', 'api'] },
+  { name: 'Agents', keys: ['mcp', 'cli', 'api'] },
 ];
 
 const meanings: ReadonlyMap<FeatureKey, { readonly name: string; readonly means: string }> =
@@ -39,15 +39,15 @@ function Answered({ answer }: { readonly answer: Answer }) {
     return (
       <span className="inline-flex items-center gap-1.5">
         <CheckIcon aria-hidden="true" className="size-4 text-done" />
-        <span className="text-body-s">A cap</span>
+        <span className="text-body-s">Hard cap</span>
       </span>
     );
 
   if (answer === 'alert')
-    return <span className="text-body-s text-muted-foreground">An alert, no cap</span>;
+    return <span className="text-body-s text-muted-foreground">Alerts only</span>;
 
   if (answer === 'soon')
-    return <span className="text-body-s text-muted-foreground">Announced, not out</span>;
+    return <span className="text-body-s text-muted-foreground">Coming soon</span>;
 
   return <AnswerMark answer={answer} spelled />;
 }
@@ -77,13 +77,13 @@ function FeatureRow({ runner, at }: { readonly runner: Runner; readonly at: Feat
           {fact?.how !== undefined && <p>{fact.how}</p>}
           {meaning !== undefined && (
             <p className="text-muted-foreground">
-              <span className="font-medium">Counts as yes:</span> {meaning.means}
+              <span className="font-medium">Criteria:</span> {meaning.means}
             </p>
           )}
           {fact !== undefined && (
             <p className="flex flex-wrap gap-x-4 gap-y-1">
               {fact.url !== undefined && <Link href={fact.url}>{fact.url}</Link>}
-              <Link href={fact.source}>Where its pages say so</Link>
+              <Link href={fact.source}>Source</Link>
             </p>
           )}
         </div>
@@ -136,7 +136,7 @@ const statedOf = (runner: Runner) => {
 
   return [
     { name: 'Free tier', said: freeTier },
-    { name: 'Jobs at once', said: concurrency },
+    { name: 'Concurrency', said: concurrency },
     { name: 'Regions', said: regions },
     { name: 'Isolation', said: isolation },
     { name: 'SOC 2', said: soc2 },
@@ -171,9 +171,9 @@ export function FeaturesCard({ runner }: { readonly runner: Runner }) {
       title="Features"
       description={
         <>
-          Read from {runner.name}&rsquo;s own pages on{' '}
-          <time dateTime={FEATURES_READ}>{dateWords(FEATURES_READ)}</time>. Where they don&rsquo;t
-          say, the answer is left open, which isn&rsquo;t a no.
+          Read from {runner.name}&rsquo;s docs on{' '}
+          <time dateTime={FEATURES_READ}>{dateWords(FEATURES_READ)}</time>. &ldquo;Not stated&rdquo;
+          means their docs don&rsquo;t mention it, not that it&rsquo;s missing.
         </>
       }
       about="About Features"
@@ -185,7 +185,7 @@ export function FeaturesCard({ runner }: { readonly runner: Runner }) {
       }
     >
       <div className="grid grid-cols-1 gap-x-12 gap-y-6 md:grid-cols-2">
-        <Group name="Runs">
+        <Group name="Platforms">
           {systemRows(runner).map(({ name, runs }) => (
             <PlainRow key={name} name={name}>
               <AnswerMark answer={ranOf(runs)} spelled />
@@ -200,7 +200,7 @@ export function FeaturesCard({ runner }: { readonly runner: Runner }) {
           </Group>
         ))}
         {stated.length > 0 && (
-          <Group name="In its own words">
+          <Group name="Details">
             {stated.map(({ name, said }) => (
               <li key={name} className="flex flex-col gap-0.5 border-b py-2.5 last:border-b-0">
                 <span className="text-body-s font-medium">{name}</span>

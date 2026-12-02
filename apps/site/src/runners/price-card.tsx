@@ -44,10 +44,10 @@ import { RunnerLabel } from './runner-label';
 import { billedWords, GITHUB, perMinuteWords, type Runner, systemWords } from './runners';
 import { priceRatioWords, VersusBars } from './versus-bars';
 
-/** A size's name in the size picker: its words, or "Any size" for a price a vCPU. */
+/** A size's name in the size picker: its words, or "Custom size (per vCPU)" for a per-vCPU rate. */
 const choiceWords = ({ line, perVcpu }: SizeChoice) =>
   perVcpu
-    ? 'Any size, a vCPU'
+    ? 'Custom size (per vCPU)'
     : line.label === undefined
       ? line.size
       : `${line.size} · ${line.label}`;
@@ -114,7 +114,7 @@ function Amount({
         <span className="font-mono text-h3 font-medium tabular-nums">{dollarsWords(ours)}</span>
         {theirs !== undefined && (
           <span className="text-body-s text-muted-foreground">
-            {priceRatioWords(ours, theirs)} than GitHub
+            {priceRatioWords(ours, theirs)} GitHub
           </span>
         )}
       </p>
@@ -135,7 +135,7 @@ function EveryPrice({ runner }: { readonly runner: Runner }) {
     <Collapsible className="flex flex-col gap-3">
       <CollapsibleTrigger className="-mx-1 flex w-fit items-center gap-2 rounded-sm px-1 text-body-s font-medium outline-none hover:text-foreground/80 focus-visible:outline-[1.5px] focus-visible:outline-ring focus-visible:outline-solid">
         <CollapsibleChevron side="start" />
-        Every list price
+        All list prices
         <span className="font-mono text-mono-s font-normal text-muted-foreground tabular-nums">
           {runner.prices.length}
         </span>
@@ -144,10 +144,10 @@ function EveryPrice({ runner }: { readonly runner: Runner }) {
         <Table>
           <TableHeader>
             <TableRow className="hover:bg-transparent">
-              <TableHead className="pl-0">System</TableHead>
+              <TableHead className="pl-0">Platform</TableHead>
               <TableHead>Size</TableHead>
               <TableHead>Label</TableHead>
-              <TableHead className="pr-0 text-right">A minute</TableHead>
+              <TableHead className="pr-0 text-right">Per minute</TableHead>
             </TableRow>
           </TableHeader>
           <TableBody>
@@ -197,7 +197,7 @@ function Pickers({
     <>
       <div className="flex flex-col gap-1.5">
         <span id="price-system" className="text-body-s font-medium">
-          System
+          Platform
         </span>
         <ToggleGroup
           aria-labelledby="price-system"
@@ -293,13 +293,13 @@ export function PriceCard({
   return (
     <ReportCard
       id="price"
-      title="Price"
-      description="List prices in US dollars, before a plan's included minutes, a discount or a monthly fee."
-      about="About Price"
+      title="Pricing"
+      description="List prices in USD, before free minutes, discounts or monthly fees."
+      about="About Pricing"
     >
       {priced === undefined ? (
         <p className="text-body-s text-muted-foreground">
-          {runner.name}&rsquo;s pages list no price a job&rsquo;s minutes can be priced with.
+          {runner.name} doesn&rsquo;t list per-minute job prices.
         </p>
       ) : (
         <>
@@ -317,7 +317,7 @@ export function PriceCard({
               </div>
               <div className="w-32">
                 <NumberField
-                  label="Runs a month"
+                  label="Runs per month"
                   value={runs}
                   step={100}
                   whole
@@ -329,23 +329,23 @@ export function PriceCard({
 
           <div aria-live="polite" className="grid grid-cols-1 gap-3 md:grid-cols-3">
             <Amount
-              label="A minute"
+              label="Per minute"
               ours={priced.usd}
               theirs={github?.usd}
               runner={runner}
               detail={
                 github === undefined
                   ? undefined
-                  : `GitHub’s ${github.same ? '' : 'nearest, '}${countOf(github.vcpus, 'vCPU', 'vCPUs')}: ${github.label}`
+                  : `vs. GitHub${github.same ? '' : ' nearest'} (${countOf(github.vcpus, 'vCPU', 'vCPUs')}: ${github.label})`
               }
             />
             <Amount
-              label={`A ${minutesWords(minutes)} job`}
+              label={`Per job (${minutesWords(minutes)})`}
               ours={monthOf(runner, priced.usd, minutes, 1)}
               theirs={github === undefined ? undefined : githubMonthOf(github.usd, minutes, 1)}
               runner={runner}
               detail={[
-                `Billed ${minutesWords(billedMinutes(runner, minutes))}${billed === undefined ? ', as its pages don’t say' : ` ${billed}`}`,
+                `Billed ${minutesWords(billedMinutes(runner, minutes))} (${billed ?? 'increment not stated'})`,
                 github === undefined
                   ? undefined
                   : `${minutesWords(githubMonthOf(1, minutes, 1))} on GitHub`,
@@ -354,7 +354,7 @@ export function PriceCard({
                 .join('; ')}
             />
             <Amount
-              label={`${runs.toLocaleString('en-US')} runs a month`}
+              label={`${runs.toLocaleString('en-US')} runs per month`}
               ours={monthOf(runner, priced.usd, minutes, runs)}
               theirs={github === undefined ? undefined : githubMonthOf(github.usd, minutes, runs)}
               runner={runner}
@@ -363,7 +363,7 @@ export function PriceCard({
 
           {priced.choice.line.label !== undefined && (
             <p className="flex flex-wrap items-center gap-2 text-body-s text-muted-foreground">
-              Ask for it with <RunnerLabel label={priced.choice.line.label} />
+              Runner label: <RunnerLabel label={priced.choice.line.label} />
             </p>
           )}
         </>
@@ -373,8 +373,8 @@ export function PriceCard({
 
       <p className="max-w-[44rem] text-caption text-muted-foreground">
         {runner.note !== undefined && <>{runner.note} </>}
-        Read <time dateTime={runner.read}>{dateWords(runner.read)}</time> from{' '}
-        <Link href={runner.pricePage}>its pricing page</Link>.
+        Read <time dateTime={runner.read}>{dateWords(runner.read)}</time> from the{' '}
+        <Link href={runner.pricePage}>pricing page</Link>.
       </p>
     </ReportCard>
   );

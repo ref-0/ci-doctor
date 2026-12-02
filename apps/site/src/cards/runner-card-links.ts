@@ -12,19 +12,19 @@ export const runnersCard = (picked: ReadonlyArray<string> = []): Card => {
   if (picked.length < MIN_COMPARED)
     return {
       url: `${origin}/runners.png`,
-      alt: `ci-doctor by ref0: “Runners for GitHub Actions” over the marks of ${runners.length} runner providers.`,
+      alt: `ci-doctor by ref0: “Runners for GitHub Actions” over logos of ${runners.length} runner providers.`,
     };
 
   const names = runners.flatMap(({ id, name }) => (picked.includes(id) ? [name] : []));
 
   return {
     url: `${origin}/runners.png?with=${picked.join(',')}`,
-    alt: `ci-doctor by ref0: ${names.join(', ')} side by side, each with what 4 vCPUs of Linux cost a minute and how long its runner took a build.`,
+    alt: `ci-doctor by ref0: ${names.join(', ')} side by side, comparing 4-vCPU Linux per-minute price and Redis build time.`,
   };
 };
 
 /** One provider's card. */
 export const runnerCard = (id: string, name: string): Card => ({
   url: `${origin}/runners/${id}.png`,
-  alt: `ci-doctor by ref0: ${name}, with what 4 vCPUs of Linux cost a minute on its runners and what it has beside the machine.`,
+  alt: `ci-doctor by ref0: ${name} runners — 4-vCPU Linux per-minute price and key features.`,
 });

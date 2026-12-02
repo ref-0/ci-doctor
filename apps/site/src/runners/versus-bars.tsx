@@ -37,12 +37,12 @@ export function VersusBars({ ours, theirs }: { readonly ours: Side; readonly the
   );
 }
 
-/** How many times one price is another, as a reader compares them: "3× less", "1.5× more", "the same". */
+/** How many times one price is another, as a reader compares them: "3× less than", "1.5× more than", "same as". */
 export const priceRatioWords = (ours: number, theirs: number) => {
-  if (ours === theirs || theirs === 0 || ours === 0) return 'the same';
+  if (ours === theirs || theirs === 0 || ours === 0) return 'same as';
 
   const times = ours < theirs ? theirs / ours : ours / theirs;
   const words = `${Number(times.toFixed(times >= 10 ? 0 : 1))}×`;
 
-  return ours < theirs ? `${words} less` : `${words} more`;
+  return ours < theirs ? `${words} less than` : `${words} more than`;
 };

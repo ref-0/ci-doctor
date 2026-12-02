@@ -28,7 +28,7 @@ export const Route = createFileRoute('/runners_/$provider')({
     return runner === undefined
       ? {}
       : pageHead({
-          title: `${runner.name}'s runners`,
+          title: `${runner.name} runners`,
           description: runnerWords(runner),
           url: `${origin}/runners/${runner.id}`,
           type: 'article',

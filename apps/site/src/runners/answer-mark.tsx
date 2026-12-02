@@ -53,7 +53,7 @@ export function AnswerMark({
         <span aria-hidden="true" className="inline-flex w-4 justify-center text-faint">
           ·
         </span>
-        <span className="font-sans text-body-s text-muted-foreground">Its pages don’t say</span>
+        <span className="font-sans text-body-s text-muted-foreground">{answerWords.unknown}</span>
       </span>
     ) : (
       <span className="text-faint">
@@ -79,10 +79,10 @@ export function AnswerLegend({ arm = false }: { readonly arm?: boolean }) {
   const marks: ReadonlyArray<readonly [Answer, string]> = [
     ['yes', 'Yes'],
     ['no', 'No'],
-    ['unknown', 'Its pages don’t say'],
-    ['soon', 'Announced'],
-    ['cap', 'Stops the spend'],
-    ['alert', 'Warns only'],
+    ['unknown', 'Not stated'],
+    ['soon', 'Coming soon'],
+    ['cap', 'Stops jobs at limit'],
+    ['alert', 'Alerts only'],
   ];
 
   return (
@@ -100,7 +100,7 @@ export function AnswerLegend({ arm = false }: { readonly arm?: boolean }) {
           <span aria-hidden="true" className="font-mono text-foreground">
             *
           </span>
-          arm64’s price, its only Linux
+          Linux arm64 price (no x64)
         </li>
       )}
     </ul>

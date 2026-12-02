@@ -17,7 +17,7 @@ import { RepoName } from '../reports/similar-repos';
 import { SitePage } from '../site-page';
 import { AnswerMark } from './answer-mark';
 import { againstGithub, githubOn, measuredOf, medianOf, medianWords, metrics } from './bench/bench';
-import { MeasuredPart } from './bench/measured-part';
+import { MeasuredPart, systemOf } from './bench/measured-part';
 import { COMPARED_VCPUS } from './catalogue';
 import { FeaturesCard } from './features-card';
 import { PriceCard } from './price-card';
@@ -38,23 +38,24 @@ import { BackLink } from './table-card';
 import { priceRatioWords, VersusBars } from './versus-bars';
 
 /** What a provider's page says of it to search engines and link previews. */
-export const runnerWords = (runner: Runner) =>
-  [
-    `${runner.name}'s runners for GitHub Actions`,
+export const runnerWords = (runner: Runner) => {
+  const details = [
     runner.usdAt4 === null
       ? undefined
-      : `${perMinuteWords(runner.usdAt4)} a minute for ${COMPARED_VCPUS} vCPUs of Linux${runner.armOnly ? ' arm64' : ''}`,
+      : `${perMinuteWords(runner.usdAt4)}/min for ${COMPARED_VCPUS}-vCPU Linux${runner.armOnly ? ' arm64' : ''}`,
     billedWords(runner) === undefined ? undefined : `billed ${billedWords(runner)}`,
-    'what it keeps between jobs, and the scored repos on it.',
-  ]
-    .flatMap((each) => (each === undefined ? [] : [each]))
-    .join(', ');
+  ].flatMap((each) => (each === undefined ? [] : [each]));
+
+  return details.length === 0
+    ? `${runner.name} runners for GitHub Actions: features and scored repos.`
+    : `${runner.name} runners for GitHub Actions: ${details.join(', ')}, plus features and scored repos.`;
+};
 
 /** The provider's own pages, each a link: its site, its prices, its docs and its `llms.txt`. */
 function Pages({ runner }: { readonly runner: Runner }) {
   const pages = [
     { words: 'Site', href: runner.site },
-    { words: 'Prices', href: runner.pricePage },
+    { words: 'Pricing', href: runner.pricePage },
     { words: 'Docs', href: runner.features.docs },
     { words: 'llms.txt', href: runner.features.llmsTxt },
   ].flatMap(({ words, href }) => (href === undefined ? [] : [{ words, href }]));
@@ -112,31 +113,32 @@ function Fact({
 
 const github = runnerById('github');
 
-/** What 4 vCPUs of Linux cost a minute, against GitHub's own. */
+/** What 4 vCPUs of Linux cost per minute, against GitHub's own. */
 function PriceFact({ runner }: { readonly runner: Runner }) {
-  const label = `${COMPARED_VCPUS} vCPUs of Linux${runner.armOnly ? ' arm64' : ''}`;
+  const label = `${COMPARED_VCPUS}-vCPU Linux${runner.armOnly ? ' arm64' : ''}`;
   const theirs = runner.armOnly ? github?.at4.linuxArm : github?.usdAt4;
-  const more = { href: '#price', words: 'Work out a price' };
-  if (runner.usdAt4 === null)
-    return <Fact label={label} value="–" line="Its pages list no price for it." />;
+  const more = { href: '#price', words: 'Price calculator' };
+  if (runner.usdAt4 === null) return <Fact label={label} value="–" line="No public list price." />;
 
   if (runner.name === GITHUB || theirs === undefined || theirs === null)
     return (
       <Fact
         label={label}
         value={perMinuteWords(runner.usdAt4)}
-        unit="a minute"
-        line="What every other provider is set against."
+        unit="per minute"
+        line="Baseline for price comparisons."
         more={more}
       />
     );
+
+  const ratio = priceRatioWords(runner.usdAt4, theirs).replace(/^./, (char) => char.toUpperCase());
 
   return (
     <Fact
       label={label}
       value={perMinuteWords(runner.usdAt4)}
-      unit="a minute"
-      line={`${priceRatioWords(runner.usdAt4, theirs)} than GitHub’s ${perMinuteWords(theirs)}.`}
+      unit="per minute"
+      line={`${ratio} GitHub’s ${perMinuteWords(theirs)}.`}
       more={more}
     >
       <VersusBars
@@ -150,25 +152,19 @@ function PriceFact({ runner }: { readonly runner: Runner }) {
 /** How a job's time is billed, and what that does to a short job. */
 function BillingFact({ runner }: { readonly runner: Runner }) {
   if (runner.billedBy === undefined)
-    return <Fact label="Billed" value="–" line="Its pages don’t say how a job’s time is billed." />;
+    return <Fact label="Billing" value="–" line="Billing increment not stated." />;
 
   if (runner.billedBy === 'second')
-    return (
-      <Fact
-        label="Billed"
-        value="By the second"
-        line="A 20-second job pays for 20 seconds, so short jobs cost what they ran."
-      />
-    );
+    return <Fact label="Billing" value="Per second" line="A 20-second job bills for 20 seconds." />;
 
   return (
     <Fact
-      label="Billed"
-      value="By the minute"
+      label="Billing"
+      value="Per minute"
       line={
         runner.graceSeconds === undefined
-          ? 'A 20-second job pays for a whole minute, and a 61-second one for two.'
-          : `A 20-second job pays for a whole minute; up to ${runner.graceSeconds} s past a minute is free.`
+          ? 'A 20-second job bills 1 minute; a 61-second job bills 2.'
+          : `Minimum 1 minute; up to ${runner.graceSeconds} s past a minute isn’t billed.`
       }
     />
   );
@@ -179,17 +175,16 @@ const redis = metrics.find(({ key }) => key === 'redisBuildSec');
 /** How its runner did on runnersbench's Redis build, a build that uses every core, against GitHub's. */
 function MeasuredFact({ runner }: { readonly runner: Runner }) {
   const [first] = measuredOf(runner.id);
-  const label = 'Redis build, measured';
-  const more = { href: '#measured', words: 'Every measure' };
+  const label = 'Redis build';
+  const more = { href: '#measured', words: 'All benchmarks' };
   if (first === undefined || redis === undefined)
-    return <Fact label={label} value="–" line="runnersbench hasn’t measured its runners." />;
+    return <Fact label={label} value="–" line="Not measured by runnersbench." />;
 
   const ours = medianOf(first, 'redisBuildSec');
   const theirs = githubOn(first.system);
   const theirsSec = theirs === undefined ? null : medianOf(theirs, 'redisBuildSec');
   const times = againstGithub(first, redis);
-  if (ours === null)
-    return <Fact label={label} value="–" line="runnersbench has no Redis build for it." />;
+  if (ours === null) return <Fact label={label} value="–" line="No Redis build benchmark yet." />;
 
   if (times === null || theirsSec === null)
     return (
@@ -197,17 +192,22 @@ function MeasuredFact({ runner }: { readonly runner: Runner }) {
         label={label}
         value={medianWords(ours)}
         unit="s"
-        line={`On ${first.label}, the runner the others are set against.`}
+        line={`Baseline on ${first.label}.`}
         more={more}
       />
     );
+
+  const line =
+    theirs !== undefined && first.vcpus !== theirs.vcpus
+      ? `${medianWords(ours)} s (${first.vcpus} vCPUs) vs. GitHub’s ${medianWords(theirsSec)} s (${theirs.vcpus} vCPUs).`
+      : `${medianWords(ours)} s vs. GitHub’s ${medianWords(theirsSec)} s (${first.vcpus}-vCPU ${systemOf(first)}).`;
 
   return (
     <Fact
       label={label}
       value={`${Number(times.toFixed(1))}×`}
       unit={times >= 1 ? 'faster' : 'slower'}
-      line={`${medianWords(ours)} s against GitHub’s ${medianWords(theirsSec)} s, on ${COMPARED_VCPUS === first.vcpus ? '' : `${first.vcpus} `}its ${first.system === 'linuxArm' ? 'arm64 ' : ''}runner.`}
+      line={line}
       more={more}
     >
       <VersusBars
@@ -228,7 +228,7 @@ function SystemsFact({ runner }: { readonly runner: Runner }) {
 
   const systems = [
     { name: 'Linux x64', runs: runner.runs.linux },
-    { name: 'arm64', runs: runner.runs.linuxArm },
+    { name: 'Linux arm64', runs: runner.runs.linuxArm },
     { name: 'Windows', runs: runner.runs.windows },
     { name: 'macOS', runs: runner.runs.macos },
     { name: 'GPU', runs: runner.runs.gpu },
@@ -237,10 +237,10 @@ function SystemsFact({ runner }: { readonly runner: Runner }) {
 
   return (
     <Card render={<li />} size="sm" className="gap-3 px-(--card-spacing)">
-      <h2 className="text-body-s text-muted-foreground">Runs</h2>
+      <h2 className="text-body-s text-muted-foreground">Platforms</h2>
       <p className="flex items-baseline gap-1.5">
         <span className="font-mono text-h2 font-medium tabular-nums">{count}</span>
-        <span className="text-body-m text-muted-foreground">of 5 systems</span>
+        <span className="text-body-m text-muted-foreground">of 5 platforms</span>
       </p>
       <ul className="m-0 grid list-none grid-cols-2 gap-x-3 gap-y-1.5 p-0">
         {systems.map(({ name, runs }) => (
@@ -258,7 +258,7 @@ function SystemsFact({ runner }: { readonly runner: Runner }) {
         href="#features"
         className="mt-auto w-fit text-caption text-muted-foreground underline decoration-border underline-offset-[0.2em] hover:text-foreground"
       >
-        Every feature
+        All features
       </a>
     </Card>
   );
@@ -304,18 +304,16 @@ function Repos({ runner, read }: { readonly runner: Runner; readonly read: Runne
   return (
     <ReportCard
       id="repos"
-      title="Scored repos on it"
+      title="Scored repos"
       description={
         <>
-          The repos <Link href="/scores">ci-doctor has scored</Link> whose PR jobs ran on{' '}
-          {runner.name}, in each one&rsquo;s newest report
-          {read.count > read.repos.length &&
-            `; the ${read.repos.length} with the most of their job minutes on it`}
-          . The queue is how long a job waited for a runner there, which a repo&rsquo;s own limits
-          and GitHub&rsquo;s dispatch add to.
+          Public repos <Link href="/scores">scored by ci-doctor</Link> that ran PR jobs on{' '}
+          {runner.name} in their latest report
+          {read.count > read.repos.length && ` (top ${read.repos.length} by share of job minutes)`}.
+          Queue times include GitHub dispatch and the repo&rsquo;s own limits.
         </>
       }
-      about="About Scored repos on it"
+      about="About Scored repos"
       action={
         <span className="font-mono text-mono-s text-muted-foreground tabular-nums">
           {countOf(read.count, 'repo', 'repos')}
@@ -324,8 +322,8 @@ function Repos({ runner, read }: { readonly runner: Runner; readonly read: Runne
     >
       {read.count === 0 ? (
         <p className="text-body-s text-muted-foreground">
-          None of the repos <Link href="/scores">ci-doctor has scored</Link> ran a PR job on{' '}
-          {runner.name} in its newest report.
+          No repos <Link href="/scores">scored by ci-doctor</Link> ran PR jobs on {runner.name} in
+          their latest report.
         </p>
       ) : (
         <Table>
@@ -333,10 +331,10 @@ function Repos({ runner, read }: { readonly runner: Runner; readonly read: Runne
             <TableRow className="hover:bg-transparent">
               <TableHead className="pl-0">Repo</TableHead>
               <TableHead className="text-right">Score</TableHead>
-              <TableHead className="text-right">Job minutes on it</TableHead>
-              <TableHead>Most-used label</TableHead>
-              <TableHead className="text-right">Queue, half under</TableHead>
-              <TableHead className="pr-0 text-right">9 in 10 under</TableHead>
+              <TableHead className="text-right">Job-minute share</TableHead>
+              <TableHead>Top label</TableHead>
+              <TableHead className="text-right">Queue p50</TableHead>
+              <TableHead className="pr-0 text-right">Queue p90</TableHead>
             </TableRow>
           </TableHeader>
           <TableBody>
@@ -382,7 +380,7 @@ export function RunnerPage({
             </div>
             <p className="max-w-[44rem] text-body-m text-muted-foreground">
               {runner.name === GITHUB
-                ? 'GitHub’s own runners, the ones every other provider is set against.'
+                ? 'GitHub-hosted runners, the baseline every other provider is compared against.'
                 : 'Runners for GitHub Actions.'}
             </p>
             <Pages runner={runner} />
@@ -409,8 +407,8 @@ export function RunnerPage({
         <Repos runner={runner} read={read} />
 
         <p className="text-caption text-muted-foreground">
-          All of it, every provider, for an agent: <Link href="/runners.json">/runners.json</Link>{' '}
-          and <Link href="/runners.md">/runners.md</Link>.
+          Full provider data for agents: <Link href="/runners.json">/runners.json</Link> ·{' '}
+          <Link href="/runners.md">/runners.md</Link>
         </p>
       </div>
     </SitePage>

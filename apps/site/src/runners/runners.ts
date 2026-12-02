@@ -208,12 +208,12 @@ const secondAnswer = ({ billedBy }: Runner): Answer => {
 
 /** The groups the table's columns and the page's filters are in, in the table's order. */
 export const needGroups = [
-  { key: 'bills', words: 'Bills' },
+  { key: 'bills', words: 'Billing' },
   { key: 'runs', words: 'Also runs' },
-  { key: 'keeps', words: 'Keeps between jobs' },
+  { key: 'keeps', words: 'Caching & storage' },
   { key: 'access', words: 'Access' },
   { key: 'control', words: 'Control' },
-  { key: 'agents', words: 'For agents' },
+  { key: 'agents', words: 'Agents' },
 ] as const;
 
 export type NeedGroup = (typeof needGroups)[number]['key'];
@@ -238,12 +238,12 @@ interface Asked {
  * isn't one: every provider but one runs it, and that one's price says so.
  */
 export const needs = [
-  { key: 'second', group: 'bills', head: 'Billed', words: 'By the second', answer: secondAnswer },
+  { key: 'second', group: 'bills', head: 'Billed', words: 'Per-second', answer: secondAnswer },
   {
     key: 'arm64',
     group: 'runs',
     head: 'arm64',
-    words: 'arm64',
+    words: 'Linux arm64',
     answer: ({ runs }) => ranAnswer(runs.linuxArm),
   },
   {
@@ -271,21 +271,21 @@ export const needs = [
     key: 'docker',
     group: 'keeps',
     head: 'Docker',
-    words: 'Docker layers',
+    words: 'Docker layer cache',
     answer: ({ answers }) => answers.dockerLayerCache,
   },
   {
     key: 'disks',
     group: 'keeps',
     head: 'Disks',
-    words: 'Disks',
+    words: 'Persistent disks',
     answer: ({ answers }) => answers.persistentDisks,
   },
   {
     key: 'cache',
     group: 'keeps',
     head: 'Cache',
-    words: 'Its own cache',
+    words: 'Built-in cache',
     answer: ({ answers }) => answers.cacheBackend,
   },
   {
@@ -321,7 +321,7 @@ export const needs = [
     key: 'own',
     group: 'control',
     head: 'Own cloud',
-    words: 'Your own cloud',
+    words: 'Own cloud',
     answer: ({ answers }) => answers.ownCloud,
   },
   { key: 'mcp', group: 'agents', head: 'MCP', words: 'MCP', answer: ({ answers }) => answers.mcp },
@@ -641,9 +641,9 @@ export const perMinuteWords = (usd: number) => {
 export const billedWords = (runner: Runner) => {
   if (runner.billedBy === undefined) return undefined;
 
-  if (runner.billedBy === 'second') return 'by the second';
+  if (runner.billedBy === 'second') return 'per second';
 
   return runner.graceSeconds === undefined
-    ? 'by the whole minute'
-    : `by the whole minute, past ${runner.graceSeconds} s`;
+    ? 'per minute'
+    : `per minute, ${runner.graceSeconds} s grace`;
 };

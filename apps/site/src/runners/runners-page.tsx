@@ -47,7 +47,7 @@ import {
 import { BackLink, stickyFirst, stickyFrame, stickyHead, TableCard } from './table-card';
 
 /** What the page says of itself, for search and link previews. */
-export const runnersWords = `${runners.length} runner providers for GitHub Actions side by side: what a minute costs, how each bills, the systems it runs, what it keeps between jobs, and what an agent can read from it.`;
+export const runnersWords = `Compare ${runners.length} GitHub Actions runner providers: per-minute pricing, billing, platforms, caching and agent tooling.`;
 
 /** The page's view: the needs asked, the table's order, the providers picked, and whether they're side by side. */
 interface View {
@@ -59,12 +59,12 @@ interface View {
 
 /** A group's name over its columns, where the table's differs from the filters'. */
 const groupHeads: Readonly<Record<NeedGroup, string>> = {
-  bills: `${COMPARED_VCPUS} vCPUs of Linux`,
+  bills: `${COMPARED_VCPUS}-vCPU Linux`,
   runs: 'Also runs',
-  keeps: 'Keeps between jobs',
+  keeps: 'Caching & storage',
   access: 'Access',
   control: 'Control',
-  agents: 'For agents',
+  agents: 'Agents',
 };
 
 /** The catalogue's question each feature column answers, by the column. */
@@ -94,16 +94,17 @@ function GroupMeaning({ group }: { readonly group: NeedGroup }) {
     return (
       <>
         <p>
-          The list price of {COMPARED_VCPUS} vCPUs of x64 Linux for a minute, in US dollars, before
-          included minutes, discounts or fees.
+          List price per minute for {COMPARED_VCPUS}-vCPU Linux x64 in USD, before free minutes,
+          discounts or fees.
         </p>
         <p className="text-muted-foreground">
-          Billed by the minute, a 10-second job pays for a whole one; by the second, for 10 seconds.
+          Per-minute billing rounds up to whole minutes (a 10-second job pays for 1 minute);
+          per-second bills exact runtime.
         </p>
       </>
     );
 
-  if (group === 'runs') return <p>The systems it rents beside x64 Linux.</p>;
+  if (group === 'runs') return <p>Additional platforms available alongside Linux x64.</p>;
 
   return (
     <dl className="m-0 flex flex-col gap-2">
@@ -162,7 +163,7 @@ function Needs({
   return (
     <section aria-labelledby="needs" className="flex flex-col gap-3">
       <h2 id="needs" className="text-body-s font-medium">
-        What you need
+        Filters
       </h2>
       <div className="flex flex-wrap gap-x-7 gap-y-4">
         {needGroups.map((group) => {
@@ -340,9 +341,7 @@ function RunnerLine({
                 {runner.name}
               </span>
               {runner.name === GITHUB && (
-                <span className="text-caption font-normal text-muted-foreground">
-                  The reference
-                </span>
+                <span className="text-caption font-normal text-muted-foreground">Baseline</span>
               )}
             </span>
           </a>
@@ -411,12 +410,12 @@ function GroupHead({ span, group }: { readonly span: number; readonly group: Nee
 function Sources() {
   return (
     <p>
-      Read from each provider’s pricing page and docs on{' '}
-      <time dateTime={FEATURES_READ}>{dateWords(FEATURES_READ)}</time>, the{' '}
-      <Link href={repoFile('scorer/src/providers.ts')}>catalogue</Link> that prices every report.
-      Each source is on its provider’s page; marks are the providers’ own.{' '}
-      <Link href="https://github.com/ref-0/ci-doctor/issues">Report a mistake</Link> · All of it as{' '}
-      <Link href="/runners.json">JSON</Link> or <Link href="/runners.md">Markdown</Link>
+      Prices and features read from provider pages as of{' '}
+      <time dateTime={FEATURES_READ}>{dateWords(FEATURES_READ)}</time>, using the same{' '}
+      <Link href={repoFile('scorer/src/providers.ts')}>catalogue</Link> as ci-doctor reports.
+      Sources are linked on each provider’s page; logos belong to their providers.{' '}
+      <Link href="https://github.com/ref-0/ci-doctor/issues">Report a mistake</Link> ·{' '}
+      <Link href="/runners.json">JSON</Link> · <Link href="/runners.md">Markdown</Link>
     </p>
   );
 }
@@ -441,10 +440,10 @@ function TableAction({
       {picked.length > 0 && (
         <>
           <span className="px-1 text-body-s text-muted-foreground">
-            {picked.length} of {MAX_PICKED} picked
+            {picked.length} of {MAX_PICKED} selected
           </span>
           <Button variant="ghost" size="sm" onClick={() => onView({ ...view, picked: [] })}>
-            Unpick
+            Clear selection
           </Button>
           <Button
             size="sm"
@@ -457,7 +456,7 @@ function TableAction({
       )}
       {picked.length === 0 && (
         <span className="text-body-s text-muted-foreground">
-          Tick up to {MAX_PICKED} to compare
+          Select up to {MAX_PICKED} to compare
         </span>
       )}
     </span>
@@ -515,8 +514,8 @@ export function RunnersPage({
             <ExperimentalBadge />
           </div>
           <p className="max-w-[44rem] text-body-m text-muted-foreground">
-            The machines a GitHub Actions job can run on, by who rents them: what a minute costs,
-            how it&rsquo;s billed, and what each provider has beside the machine.
+            Compare GitHub Actions runner providers: per-minute prices, billing, platforms, caching
+            and tooling.
           </p>
         </header>
 
@@ -541,7 +540,7 @@ export function RunnersPage({
         >
           {shown.length === 0 ? (
             <p className="px-(--card-spacing) py-6 text-body-s text-muted-foreground">
-              No provider&rsquo;s pages say yes to all of these.
+              No providers match all selected filters.
             </p>
           ) : (
             <Table containerClassName={stickyFrame}>
@@ -566,8 +565,8 @@ export function RunnersPage({
                     className={cn('pr-3 text-right', groupStart)}
                     info={
                       <p>
-                        The repos <Link href="/scores">ci-doctor has scored</Link> whose PR jobs ran
-                        on it, in each one&rsquo;s newest report.
+                        Public repos <Link href="/scores">scored by ci-doctor</Link> that ran PR
+                        jobs on this provider in their latest report.
                       </p>
                     }
                   >
@@ -581,7 +580,7 @@ export function RunnersPage({
                     onSort={onSort}
                     className={cn('pr-2', groupStart)}
                   >
-                    List
+                    $/min
                   </SortHead>
                   <TableHead className={cn('px-2', asked.includes('second') && 'text-foreground')}>
                     Billed
