@@ -18,7 +18,6 @@ import {
 import { CheckIcon } from '@ref0/ui/icons';
 import { cn } from '@ref0/ui/lib';
 
-import { ExperimentalBadge } from '../experimental-badge';
 import { Info } from '../info';
 import { dateWords } from '../reports/report-words';
 import { repoFile } from '../site';
@@ -486,10 +485,7 @@ export function RunnersPage({
     <SitePage width="report">
       <div className="flex flex-col gap-6 pt-8">
         <header className="flex flex-col gap-2">
-          <div className="flex flex-wrap items-center gap-3">
-            <h1 className="text-h2">Runners</h1>
-            <ExperimentalBadge />
-          </div>
+          <h1 className="text-h2">Runners</h1>
           <p className="max-w-[44rem] text-body-m text-muted-foreground">
             Compare GitHub Actions runner providers: per-minute prices, billing, platforms, caching
             and tooling.
