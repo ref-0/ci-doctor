@@ -71,7 +71,7 @@ const tiles: ReadonlyArray<Tile> = [
     key: 'flakes',
     name: 'Green on rerun',
     shown: percent,
-    means: 'PR commits that failed, then passed on rerun (flakes).',
+    means: 'PR pushes that failed, then passed on rerun (flakes).',
     skill: 'fix-flaky-test',
   },
 ];

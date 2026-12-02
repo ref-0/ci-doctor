@@ -87,7 +87,7 @@ const scales = {
   flakes: {
     name: 'Green on rerun',
     within: 14,
-    about: 'Share of PR commits that failed, then passed on rerun.',
+    about: 'Share of PR pushes that failed, then passed on rerun.',
     marks: '100 at ≤1%; 0 at 12%.',
   },
   mainRed: {
@@ -223,8 +223,8 @@ const reliabilityOf = ({ wait, main, detail }: StoredReport): ReadingsOf<'reliab
   return {
     flakes: {
       points: detail?.reliability?.flakes,
-      value: `${percent(wait.passedOnRerunRate)} of commits`,
-      fact: `${percent(wait.passedOnRerunRate)} of PR commits failed, then passed on rerun. ${scales.flakes.marks}`,
+      value: `${percent(wait.passedOnRerunRate)} of PR pushes`,
+      fact: `${percent(wait.passedOnRerunRate)} of PR pushes failed, then passed on rerun. ${scales.flakes.marks}`,
     },
     mainRed: {
       points: detail?.reliability?.mainRed,

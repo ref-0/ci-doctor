@@ -153,7 +153,7 @@ function KeyNumbers({ report }: { readonly report: StoredReport }) {
       <Figure
         label="Green on rerun"
         value={percentOf(report.wait.passedOnRerunRate)}
-        unit="of commits"
+        unit="of PR pushes"
         about="Failed, then passed on rerun (flakes)."
       />
     </div>
