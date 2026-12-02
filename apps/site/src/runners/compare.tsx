@@ -26,7 +26,7 @@ import {
 } from './runners';
 import { AnswerLegend, AnswerMark } from './answer-mark';
 import { RunnerLabel } from './runner-label';
-import { stickyFirst, stickyFrame, stickyHead, TableCard } from './table-card';
+import { bestCell, stickyFirst, stickyFrame, stickyHead, TableCard } from './table-card';
 
 const dash = <span className="text-muted-foreground/60">–</span>;
 
@@ -65,15 +65,17 @@ function Group({ span, children }: { readonly span: number; readonly children: R
   );
 }
 
-/** One row: what it's of, then a cell a provider. */
+/** One row: what it's of, then a cell a provider, the best of them drawn selected where there's one. */
 function Row({
   name,
   cells,
   mono = false,
+  best,
 }: {
   readonly name: ReactNode;
   readonly cells: ReadonlyArray<ReactNode>;
   readonly mono?: boolean;
+  readonly best?: number | undefined;
 }) {
   return (
     <TableRow className="hover:bg-transparent">
@@ -83,9 +85,11 @@ function Row({
       {cells.map((cell, at) => (
         <TableCell
           key={at}
+          data-selected={at === best ? '' : undefined}
           className={cn(
             'align-top whitespace-normal',
             mono && 'font-mono text-mono-s tabular-nums',
+            at === best && bestCell,
           )}
         >
           {cell}
@@ -95,7 +99,7 @@ function Row({
   );
 }
 
-/** A row of numbers, the best of them in ink and the rest quieter. */
+/** A row of numbers, its best cell drawn selected and said "best" to a screen reader. */
 function Numbers({
   name,
   values,
@@ -116,18 +120,15 @@ function Numbers({
     <Row
       mono
       name={name}
+      best={best}
       cells={values.map((value, at) =>
         value === null ? (
           dash
         ) : (
-          <span
-            className={cn(
-              at === best && 'font-medium text-foreground',
-              ranked && at !== best && 'text-muted-foreground',
-            )}
-          >
+          <>
             {words(value)}
-          </span>
+            {at === best && <span className="sr-only"> best</span>}
+          </>
         ),
       )}
     />
@@ -164,8 +165,8 @@ const measuredFor = (runner: Runner): Measured | undefined => {
 /**
  * The picked providers side by side, in a card, a column each under a head that holds as the page
  * scrolls: what 4 vCPUs cost on each system and how a job is billed, every answer, what
- * runnersbench measured, and the scored repos on it. The best of a row of numbers is in ink, and
- * the row names hold at the left on the inset ground.
+ * runnersbench measured, and the scored repos on it. The best of a row of numbers is drawn as a
+ * selected cell, and the row names hold at the left on the inset ground.
  */
 export function Compared({
   picked,

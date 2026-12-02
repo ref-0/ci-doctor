@@ -22,7 +22,7 @@ import { repoFile } from '../site';
 import { SitePage } from '../site-page';
 import { COMPARED_VCPUS, FEATURE_MEANINGS, type FeatureKey, FEATURES_READ } from './catalogue';
 import { AnswerLegend, AnswerMark } from './answer-mark';
-import { Compared } from './compare';
+import { bestOf, Compared } from './compare';
 import { RunnerMark } from './runner-mark';
 import {
   answerTo,
@@ -44,7 +44,7 @@ import {
   sortAfter,
   sortBy,
 } from './runners';
-import { BackLink, stickyFirst, stickyFrame, stickyHead, TableCard } from './table-card';
+import { BackLink, bestCell, stickyFirst, stickyFrame, stickyHead, TableCard } from './table-card';
 
 /** What the page says of itself, for search and link previews. */
 export const runnersWords = `Compare ${runners.length} GitHub Actions runner providers: per-minute pricing, billing, platforms, caching and agent tooling.`;
@@ -301,12 +301,14 @@ const heldCell = cn(
  * One provider's row: a box that picks it to compare; its mark and name, leading to its page, and
  * GitHub's own named as what the others are set against; its price over a bar against the
  * dearest, and how it bills; a mark for each answer; and the scored repos on it. A column a
- * filter asks for is tinted down the table.
+ * filter asks for is tinted down the table. The lowest price and the most repos among the rows
+ * shown are drawn as selected cells.
  */
 function RunnerLine({
   runner,
   repos,
   asked,
+  best,
   picked,
   full,
   onPick,
@@ -314,6 +316,8 @@ function RunnerLine({
   readonly runner: Runner;
   readonly repos: number;
   readonly asked: ReadonlyArray<Need>;
+  /** Which of its numbers is the best of the rows shown. */
+  readonly best: { readonly price: boolean; readonly repos: boolean };
   readonly picked: boolean;
   /** True once as many are picked as go side by side, so no more can be. */
   readonly full: boolean;
@@ -347,11 +351,18 @@ function RunnerLine({
           </a>
         </span>
       </th>
-      <TableCell className={cn('py-2 pr-2 font-mono text-mono-s', groupStart)}>
+      <TableCell
+        data-selected={best.price ? '' : undefined}
+        className={cn('py-2 pr-2 font-mono text-mono-s', groupStart, best.price && bestCell)}
+      >
         {runner.usdAt4 === null ? (
           <span className="text-muted-foreground">not listed</span>
         ) : (
-          <CellMeasure share={runner.usdAt4 / dearest} className="w-[4.75rem]">
+          <CellMeasure
+            share={runner.usdAt4 / dearest}
+            said={best.price ? 'best' : undefined}
+            className="w-[4.75rem]"
+          >
             {`${perMinuteWords(runner.usdAt4)}${runner.armOnly ? '*' : ''}`}
           </CellMeasure>
         )}
@@ -378,8 +389,16 @@ function RunnerLine({
           </TableCell>
         )),
       )}
-      <TableCell className={cn('py-2 text-right font-mono text-mono-s tabular-nums', groupStart)}>
+      <TableCell
+        data-selected={best.repos ? '' : undefined}
+        className={cn(
+          'py-2 text-right font-mono text-mono-s tabular-nums',
+          groupStart,
+          best.repos && bestCell,
+        )}
+      >
         {repos === 0 ? <span className="text-muted-foreground">0</span> : repos}
+        {best.repos && <span className="sr-only"> best</span>}
       </TableCell>
     </TableRow>
   );
@@ -488,6 +507,15 @@ export function RunnersPage({
 }) {
   const view = { asked, sort, picked, side };
   const shown = inOrder(meeting(asked), sort, counts);
+  const bestPrice = bestOf(
+    shown.map(({ usdAt4 }) => usdAt4),
+    'lower',
+  );
+  const bestRepos = bestOf(
+    shown.map(({ name }) => counts[name] ?? 0),
+    'higher',
+  );
+
   const onSort = (next: Sort) => onView({ ...view, sort: next });
   const compared = runners.filter(({ id }) => picked.includes(id));
   if (side)
@@ -603,12 +631,13 @@ export function RunnersPage({
                 </TableRow>
               </TableHeader>
               <TableBody>
-                {shown.map((runner) => (
+                {shown.map((runner, at) => (
                   <RunnerLine
                     key={runner.id}
                     runner={runner}
                     repos={counts[runner.name] ?? 0}
                     asked={asked}
+                    best={{ price: at === bestPrice, repos: at === bestRepos }}
                     picked={picked.includes(runner.id)}
                     full={picked.length >= MAX_PICKED}
                     onPick={(on) =>

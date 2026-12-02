@@ -19,6 +19,13 @@ export const stickyHead =
 export const stickyFirst = 'sticky left-0 z-10';
 
 /**
+ * The best number in a row or a column, as the design system draws a selected table row but on
+ * its one cell: the subject's corners in the reference ink over the quiet tint, its number in
+ * medium ink. The cell takes `data-selected` with it, and says "best" to a screen reader.
+ */
+export const bestCell = 'ref0-subject bg-muted well-deep font-medium text-foreground';
+
+/**
  * A table as the Scores page draws one: inside a card, under a bar that names it, with what it
  * holds or what to do on the bar's right and a line of notes at its foot. It clips rather than
  * hides what spills, so a sticky head inside still holds against the window.
