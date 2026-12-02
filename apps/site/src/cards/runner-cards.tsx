@@ -255,51 +255,55 @@ export function ComparedCard({ picked }: { readonly picked: ReadonlyArray<Runner
 
   return (
     <Frame path="/runners">
-      <Box style={{ flexGrow: 1, alignItems: 'center', gap: 20 }}>
-        {picked.map((runner, at) => {
-          const build = builds[at] ?? null;
+      <Box style={{ flexGrow: 1, alignItems: 'center' }}>
+        <Box style={{ flexGrow: 1, alignItems: 'stretch', gap: 20 }}>
+          {picked.map((runner, at) => {
+            const build = builds[at] ?? null;
 
-          return (
-            <Box
-              key={runner.id}
-              style={{
-                flex: 1,
-                flexDirection: 'column',
-                gap: 22,
-                padding: 26,
-                borderRadius: 16,
-                border: `1px solid ${C.line}`,
-                background: C.raised,
-              }}
-            >
-              <Box style={{ alignItems: 'center', gap: 14 }}>
-                <Mark id={runner.id} size={wide ? 56 : 44} />
-                <Box style={{ fontSize: wide ? 44 : 30, fontWeight: 700 }}>{runner.name}</Box>
-              </Box>
-              <Box style={{ flexDirection: 'column', gap: 4 }}>
-                <Box
-                  style={{
-                    fontFamily: MONO,
-                    fontSize: wide ? 60 : 40,
-                    letterSpacing: -1,
-                    color: runner.usdAt4 === cheapest ? C.ink : C.muted,
-                  }}
-                >
-                  {runner.usdAt4 === null ? '–' : perMinuteWords(runner.usdAt4)}
+            return (
+              <Box
+                key={runner.id}
+                style={{
+                  flex: 1,
+                  flexDirection: 'column',
+                  gap: 22,
+                  padding: 26,
+                  borderRadius: 16,
+                  border: `1px solid ${C.line}`,
+                  background: C.raised,
+                }}
+              >
+                <Box style={{ alignItems: 'center', gap: 14 }}>
+                  <Mark id={runner.id} size={wide ? 56 : 44} />
+                  <Box style={{ fontSize: wide ? 44 : 30, fontWeight: 700 }}>{runner.name}</Box>
                 </Box>
-                <Box style={{ fontSize: 22, color: C.faint }}>
-                  {runner.billedBy === undefined ? 'a minute' : `billed by the ${runner.billedBy}`}
+                <Box style={{ flexDirection: 'column', gap: 4 }}>
+                  <Box
+                    style={{
+                      fontFamily: MONO,
+                      fontSize: wide ? 60 : 40,
+                      letterSpacing: -1,
+                      color: runner.usdAt4 === cheapest ? C.ink : C.muted,
+                    }}
+                  >
+                    {runner.usdAt4 === null ? '–' : perMinuteWords(runner.usdAt4)}
+                  </Box>
+                  <Box style={{ fontSize: 22, color: C.faint, whiteSpace: 'nowrap' }}>
+                    {runner.billedBy === undefined
+                      ? 'a minute'
+                      : `billed by the ${runner.billedBy}`}
+                  </Box>
+                </Box>
+                <Box style={{ flexDirection: 'column', gap: 10 }}>
+                  <Box style={{ fontSize: 22, color: C.muted }}>
+                    {build === null ? 'Build not measured' : `Build in ${medianWords(build)} s`}
+                  </Box>
+                  <Bar share={build === null ? 0 : quickest / build} />
                 </Box>
               </Box>
-              <Box style={{ flexDirection: 'column', gap: 10 }}>
-                <Box style={{ fontSize: 22, color: C.muted }}>
-                  {build === null ? 'Build not measured' : `Build in ${medianWords(build)} s`}
-                </Box>
-                <Bar share={build === null ? 0 : quickest / build} />
-              </Box>
-            </Box>
-          );
-        })}
+            );
+          })}
+        </Box>
       </Box>
       <Footer
         left={`${COMPARED_VCPUS} vCPUs of Linux, a minute at list price`}
