@@ -48,16 +48,15 @@ const use = (repo: string, rest: Partial<StoredUse> = {}): StoredUse => ({
 });
 
 describe('the providers', () => {
-  it('are GitHub, then every provider in the catalogue, each with its answers', () => {
-    expect(runners[0]?.name).toBe(GITHUB);
+  it('are GitHub and every provider in the catalogue, each with its answers', () => {
     expect(runners.map(({ name }) => name).toSorted()).toEqual(
       [GITHUB, ...PROVIDERS.map(({ name }) => name)].toSorted(),
     );
     expect(Object.keys(FEATURES).toSorted()).toEqual(runners.map(({ name }) => name).toSorted());
   });
 
-  it('run cheapest first after GitHub, those with no list price last', () => {
-    const prices = runners.slice(1).map(({ usdAt4 }) => usdAt4 ?? Infinity);
+  it('run cheapest first, GitHub among them, those with no list price last', () => {
+    const prices = runners.map(({ usdAt4 }) => usdAt4 ?? Infinity);
 
     expect(prices).toEqual(prices.toSorted((a, b) => a - b));
     expect(prices.at(-1)).toBe(Infinity);
@@ -238,9 +237,13 @@ describe('the table’s order', () => {
     expect(sortAfter('-repos', 'name')).toBe('name');
   });
 
-  it('leads with GitHub’s own by price, and is the catalogue’s', () => {
+  it('puts GitHub’s own where its price falls, and is the catalogue’s', () => {
+    const github = runnerById('github')?.usdAt4 ?? Infinity;
+    const before = ids('price').slice(0, ids('price').indexOf('github'));
+
     expect(ids('price')).toEqual(runners.map(({ id }) => id));
-    expect(ids('price')[0]).toBe('github');
+    expect(before.length).toBeGreaterThan(0);
+    expect(before.every((id) => (named(id).usdAt4 ?? Infinity) <= github)).toBe(true);
   });
 
   it('keeps a provider with no list price last, the dearest first too', () => {
@@ -269,13 +272,13 @@ describe('the table’s order', () => {
 
 describe('the providers picked to compare', () => {
   it('are a query’s known ids, once each, in the catalogue’s order, four at most', () => {
-    expect(picksOf('depot,github,nope,depot')).toEqual(['github', 'depot']);
+    expect(picksOf('github,depot,nope,github')).toEqual(['depot', 'github']);
     expect(picksOf(runners.map(({ id }) => id).join(','))).toHaveLength(MAX_PICKED);
     expect(picksOf(undefined)).toEqual([]);
   });
 
   it('are side by side only where there are two, and in the query only when picked', () => {
-    expect(viewOf({ with: 'depot,github', side: 1 })).toEqual({ with: 'github,depot', side: 1 });
+    expect(viewOf({ with: 'github,depot', side: 1 })).toEqual({ with: 'depot,github', side: 1 });
     expect(viewOf({ with: 'depot', side: 1 })).toEqual({ with: 'depot' });
     expect(viewOf({ side: 1 })).toEqual({});
     expect(viewOf({ with: ['depot'] })).toEqual({});

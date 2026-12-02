@@ -15,7 +15,7 @@ describe('a runners page names its card', () => {
     const card = runnersCard(['depot', 'github']);
 
     expect(card.url).toBe(`${site}/runners.png?with=depot,github`);
-    expect(card.alt).toContain('GitHub, Depot side by side');
+    expect(card.alt).toContain('Depot, GitHub side by side');
   });
 
   it('one provider', () => {

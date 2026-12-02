@@ -181,13 +181,13 @@ const github = (): Runner => {
   };
 };
 
-/** Every provider, GitHub first, then the cheapest at 4 vCPUs of Linux, those with no list price last. */
-export const runners: ReadonlyArray<Runner> = [
-  github(),
-  ...PROVIDERS.map(runnerOf).toSorted(
-    (a, b) => (a.usdAt4 ?? Infinity) - (b.usdAt4 ?? Infinity) || a.name.localeCompare(b.name),
-  ),
-];
+/**
+ * Every provider, GitHub's own among them, the cheapest at 4 vCPUs of Linux first, those with no
+ * list price last, and a tie by name.
+ */
+export const runners: ReadonlyArray<Runner> = [github(), ...PROVIDERS.map(runnerOf)].toSorted(
+  (a, b) => (a.usdAt4 ?? Infinity) - (b.usdAt4 ?? Infinity) || a.name.localeCompare(b.name),
+);
 
 /** The provider a path's id names, or undefined. */
 export const runnerById = (id: string) => runners.find((runner) => runner.id === id);
@@ -368,7 +368,7 @@ export const leftWith = (asked: ReadonlyArray<Need>): ReadonlyMap<Need, number> 
 export const sorts = ['price', '-price', 'repos', '-repos', 'name', '-name'] as const;
 
 /**
- * The table's order: `price`, the cheapest first with GitHub's own leading, as the catalogue is;
+ * The table's order: `price`, the cheapest first, GitHub's own among the rest, as `runners` is;
  * `repos`, the most scored repos first; `name`, by the alphabet; and each one's reverse, with a
  * hyphen before it.
  */
