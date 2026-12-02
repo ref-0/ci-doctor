@@ -1,0 +1,42 @@
+import { createFileRoute, notFound } from '@tanstack/react-router';
+
+import { pageHead } from '../head';
+import { readRunnerPage } from '../runners/read-runners';
+import { RunnerPage, runnerWords } from '../runners/runner-page';
+import { runnerById } from '../runners/runners';
+import { origin } from '../site';
+
+/**
+ * One provider's page, by its id in the path: its prices and answers from the scorer's catalogue,
+ * and the scored repos on it, which `server.ts` read for this path. An id that names no provider is
+ * a not-found, a 404.
+ */
+export const Route = createFileRoute('/runners_/$provider')({
+  loader: async ({ params }) => {
+    if (runnerById(params.provider) === undefined) throw notFound();
+
+    return { id: params.provider, read: await readRunnerPage() };
+  },
+  shouldReload: false,
+  head: ({ loaderData }) => {
+    const runner = loaderData === undefined ? undefined : runnerById(loaderData.id);
+
+    return runner === undefined
+      ? {}
+      : pageHead({
+          title: `${runner.name}'s runners`,
+          description: runnerWords(runner),
+          url: `${origin}/runners/${runner.id}`,
+          type: 'article',
+        });
+  },
+  component: Provider,
+});
+
+function Provider() {
+  const { id, read } = Route.useLoaderData();
+  const runner = runnerById(id);
+  if (runner === undefined) return null;
+
+  return <RunnerPage runner={runner} read={read} />;
+}

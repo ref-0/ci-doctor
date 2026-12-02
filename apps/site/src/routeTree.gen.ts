@@ -10,9 +10,11 @@
 
 import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
+import { Route as RunnersRouteImport } from './routes/runners'
 import { Route as ScoresRouteImport } from './routes/scores'
 import { Route as OwnerRepoRouteImport } from './routes/$owner.$repo'
 import { Route as CompareSplatRouteImport } from './routes/compare.$'
+import { Route as RunnersProviderRouteImport } from './routes/runners_.$provider'
 import { Route as ScoresFindingsRouteImport } from './routes/scores_.findings'
 import { Route as ScoresHowItWorksRouteImport } from './routes/scores_.how-it-works'
 import { Route as OwnerRepoHistoryRouteImport } from './routes/$owner.$repo_.history'
@@ -20,6 +22,11 @@ import { Route as OwnerRepoHistoryRouteImport } from './routes/$owner.$repo_.his
 const IndexRoute = IndexRouteImport.update({
   id: '/',
   path: '/',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const RunnersRoute = RunnersRouteImport.update({
+  id: '/runners',
+  path: '/runners',
   getParentRoute: () => rootRouteImport,
 } as any)
 const ScoresRoute = ScoresRouteImport.update({
@@ -35,6 +42,11 @@ const OwnerRepoRoute = OwnerRepoRouteImport.update({
 const CompareSplatRoute = CompareSplatRouteImport.update({
   id: '/compare/$',
   path: '/compare/$',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const RunnersProviderRoute = RunnersProviderRouteImport.update({
+  id: '/runners_/$provider',
+  path: '/runners/$provider',
   getParentRoute: () => rootRouteImport,
 } as any)
 const ScoresFindingsRoute = ScoresFindingsRouteImport.update({
@@ -55,18 +67,22 @@ const OwnerRepoHistoryRoute = OwnerRepoHistoryRouteImport.update({
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
+  '/runners': typeof RunnersRoute
   '/scores': typeof ScoresRoute
   '/$owner/$repo': typeof OwnerRepoRoute
   '/compare/$': typeof CompareSplatRoute
+  '/runners/$provider': typeof RunnersProviderRoute
   '/scores/findings': typeof ScoresFindingsRoute
   '/scores/how-it-works': typeof ScoresHowItWorksRoute
   '/$owner/$repo/history': typeof OwnerRepoHistoryRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
+  '/runners': typeof RunnersRoute
   '/scores': typeof ScoresRoute
   '/$owner/$repo': typeof OwnerRepoRoute
   '/compare/$': typeof CompareSplatRoute
+  '/runners/$provider': typeof RunnersProviderRoute
   '/scores/findings': typeof ScoresFindingsRoute
   '/scores/how-it-works': typeof ScoresHowItWorksRoute
   '/$owner/$repo/history': typeof OwnerRepoHistoryRoute
@@ -74,9 +90,11 @@ export interface FileRoutesByTo {
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/': typeof IndexRoute
+  '/runners': typeof RunnersRoute
   '/scores': typeof ScoresRoute
   '/$owner/$repo': typeof OwnerRepoRoute
   '/compare/$': typeof CompareSplatRoute
+  '/runners_/$provider': typeof RunnersProviderRoute
   '/scores_/findings': typeof ScoresFindingsRoute
   '/scores_/how-it-works': typeof ScoresHowItWorksRoute
   '/$owner/$repo_/history': typeof OwnerRepoHistoryRoute
@@ -85,27 +103,33 @@ export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
   fullPaths:
     | '/'
+    | '/runners'
     | '/scores'
     | '/$owner/$repo'
     | '/compare/$'
+    | '/runners/$provider'
     | '/scores/findings'
     | '/scores/how-it-works'
     | '/$owner/$repo/history'
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
+    | '/runners'
     | '/scores'
     | '/$owner/$repo'
     | '/compare/$'
+    | '/runners/$provider'
     | '/scores/findings'
     | '/scores/how-it-works'
     | '/$owner/$repo/history'
   id:
     | '__root__'
     | '/'
+    | '/runners'
     | '/scores'
     | '/$owner/$repo'
     | '/compare/$'
+    | '/runners_/$provider'
     | '/scores_/findings'
     | '/scores_/how-it-works'
     | '/$owner/$repo_/history'
@@ -113,9 +137,11 @@ export interface FileRouteTypes {
 }
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
+  RunnersRoute: typeof RunnersRoute
   ScoresRoute: typeof ScoresRoute
   OwnerRepoRoute: typeof OwnerRepoRoute
   CompareSplatRoute: typeof CompareSplatRoute
+  RunnersProviderRoute: typeof RunnersProviderRoute
   ScoresFindingsRoute: typeof ScoresFindingsRoute
   ScoresHowItWorksRoute: typeof ScoresHowItWorksRoute
   OwnerRepoHistoryRoute: typeof OwnerRepoHistoryRoute
@@ -128,6 +154,13 @@ declare module '@tanstack/react-router' {
       path: '/'
       fullPath: '/'
       preLoaderRoute: typeof IndexRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/runners': {
+      id: '/runners'
+      path: '/runners'
+      fullPath: '/runners'
+      preLoaderRoute: typeof RunnersRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/scores': {
@@ -149,6 +182,13 @@ declare module '@tanstack/react-router' {
       path: '/compare/$'
       fullPath: '/compare/$'
       preLoaderRoute: typeof CompareSplatRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/runners_/$provider': {
+      id: '/runners_/$provider'
+      path: '/runners/$provider'
+      fullPath: '/runners/$provider'
+      preLoaderRoute: typeof RunnersProviderRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/scores_/findings': {
@@ -177,9 +217,11 @@ declare module '@tanstack/react-router' {
 
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
+  RunnersRoute: RunnersRoute,
   ScoresRoute: ScoresRoute,
   OwnerRepoRoute: OwnerRepoRoute,
   CompareSplatRoute: CompareSplatRoute,
+  RunnersProviderRoute: RunnersProviderRoute,
   ScoresFindingsRoute: ScoresFindingsRoute,
   ScoresHowItWorksRoute: ScoresHowItWorksRoute,
   OwnerRepoHistoryRoute: OwnerRepoHistoryRoute,

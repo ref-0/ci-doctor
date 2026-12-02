@@ -12,13 +12,14 @@ import { ThemeMenu } from './theme-menu';
  */
 const pages = [
   { href: '/scores', words: 'Scores', away: false },
+  { href: '/runners', words: 'Runners', away: false },
   { href: skillsHref, words: 'Skills', away: true },
   { href: guidesHref, words: 'Guides', away: true },
 ] as const;
 
 /**
  * Every page's header: the "ref0 ci-doctor" lockup, home, on the left, as `DocsLayoutSidebar`
- * draws a site's name on the wordmark's baseline; Scores, Skills and Guides; and ci-doctor's repo on GitHub
+ * draws a site's name on the wordmark's baseline; Scores, Runners, Skills and Guides; and ci-doctor's repo on GitHub
  * on the right, named, since the mark alone reads faint at its size, then the theme menu. On a phone the pages take a
  * row of their own under the lockup. Each item sits on the lockup's baseline, so the links' words line up
  * with "ci-doctor", raised a pixel beside it where they share its row, as the eye reads them. The current page's link is lit, and marked for screen readers.
