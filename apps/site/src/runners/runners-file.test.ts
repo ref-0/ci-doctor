@@ -44,4 +44,25 @@ describe('the catalogue for an agent', () => {
 
     for (const { name } of FEATURE_MEANINGS) expect(markdown).toContain(`- **${name}**: `);
   });
+
+  it('holds what runnersbench measured of each provider, with whose numbers they are', () => {
+    const { providers, measured } = JSON.parse(runnersJson());
+    const [checklane] = providers.find(({ id }: { id: string }) => id === 'checklane').measured;
+
+    expect(measured).toMatchObject({ by: 'runnersbench', site: 'https://runnersbench.com' });
+    expect(measured.metrics).toHaveLength(16);
+    expect(checklane).toMatchObject({ label: 'checklane-4vcpu-ubuntu-2404', system: 'linux' });
+    expect(checklane.medians.redisBuildSec).toBeGreaterThan(0);
+    expect(checklane.timesGithub.redisBuildSec).toBeGreaterThan(0);
+    expect(providers.find(({ id }: { id: string }) => id === 'jog').measured).toEqual([]);
+  });
+
+  it('has a Markdown table of the measured runners a system, credited', () => {
+    const markdown = runnersMarkdown();
+
+    for (const system of ['Linux x64', 'Linux arm64', 'macOS'])
+      expect(markdown).toContain(`## Measured: ${system}`);
+    expect(markdown).toMatch(/\| Checklane \| `checklane-4vcpu-ubuntu-2404` \| 4 \| /);
+    expect(markdown).toContain('Measured by [runnersbench](https://runnersbench.com), not by');
+  });
 });

@@ -9,12 +9,14 @@ import {
   inOrder,
   isRunnersPath,
   leftWith,
+  MAX_PICKED,
   meeting,
   meets,
   needGroups,
   needs,
   needsOf,
   perMinuteWords,
+  picksOf,
   reposOn,
   REPOS_SHOWN,
   runnerById,
@@ -262,6 +264,32 @@ describe('the table’s order', () => {
 
     expect(names).toEqual(names.toSorted((a, b) => a.localeCompare(b)));
     expect(ids('-name')).toEqual(ids('name').toReversed());
+  });
+});
+
+describe('the providers picked to compare', () => {
+  it('are a query’s known ids, once each, in the catalogue’s order, four at most', () => {
+    expect(picksOf('depot,github,nope,depot')).toEqual(['github', 'depot']);
+    expect(picksOf(runners.map(({ id }) => id).join(','))).toHaveLength(MAX_PICKED);
+    expect(picksOf(undefined)).toEqual([]);
+  });
+
+  it('are side by side only where there are two, and in the query only when picked', () => {
+    expect(viewOf({ with: 'depot,github', side: 1 })).toEqual({ with: 'github,depot', side: 1 });
+    expect(viewOf({ with: 'depot', side: 1 })).toEqual({ with: 'depot' });
+    expect(viewOf({ side: 1 })).toEqual({});
+    expect(viewOf({ with: ['depot'] })).toEqual({});
+    expect(viewOf({ with: ['x,github,depot,y'], side: 1 })).toEqual({});
+    expect(viewOf({ need: ['x,macos,y'] })).toEqual({});
+  });
+
+  it('have a price at 4 vCPUs a system, an arm-only provider’s under arm64', () => {
+    const flamewill = runnerById('flamewill');
+    const github = runnerById('github');
+
+    expect(flamewill?.at4).toMatchObject({ linux: null, linuxArm: flamewill?.usdAt4 });
+    expect(github?.at4.linux).toBe(github?.usdAt4);
+    expect(github?.at4.windows).toBeGreaterThan(github?.at4.linux ?? Infinity);
   });
 });
 
