@@ -1,6 +1,7 @@
 import { Link, Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@ref0/ui';
 import { GitHubIcon } from '@ref0/ui/icons';
 
+import { Fold } from '../fold';
 import { PeerBars } from './peer-bars';
 import { toneOf } from './peer-tone';
 import { linesWords, type Peer, type Peers, type StoredReport } from './report';
@@ -9,6 +10,9 @@ import { LanguageIcon } from './language-marks';
 import { ReportCard } from './report-card';
 import { SIMILAR } from './similar';
 import { ToolChip } from './tool-marks';
+
+/** The table's rows shown before Show more. */
+const SHOWN = 3;
 
 /** How many stack items a row's chips show before the rest are counted. */
 const CHIPS = 4;
@@ -175,22 +179,25 @@ export function SimilarRepos({
         words={minutesWords}
         score={score}
       />
-      <Table>
-        <TableHeader>
-          <TableRow>
-            <TableHead>Repo</TableHead>
-            <TableHead className="text-right max-sm:hidden">Lines</TableHead>
-            <TableHead className="text-right">PR wait p50</TableHead>
-            <TableHead className="text-right max-sm:hidden">CI min / merged PR</TableHead>
-            <TableHead className="text-right">Score</TableHead>
-          </TableRow>
-        </TableHeader>
-        <TableBody>
-          {rows.map((row) => (
-            <RepoRow key={row.repo} row={row} of={report.repo} />
-          ))}
-        </TableBody>
-      </Table>
+      <Fold rows={SHOWN}>
+        {/* Its frame scrolls across, so it would shrink to the fold and hide what overflows. */}
+        <Table containerClassName="shrink-0">
+          <TableHeader>
+            <TableRow>
+              <TableHead>Repo</TableHead>
+              <TableHead className="text-right max-sm:hidden">Lines</TableHead>
+              <TableHead className="text-right">PR wait p50</TableHead>
+              <TableHead className="text-right max-sm:hidden">CI min / merged PR</TableHead>
+              <TableHead className="text-right">Score</TableHead>
+            </TableRow>
+          </TableHeader>
+          <TableBody>
+            {rows.map((row) => (
+              <RepoRow key={row.repo} row={row} of={report.repo} />
+            ))}
+          </TableBody>
+        </Table>
+      </Fold>
     </ReportCard>
   );
 }

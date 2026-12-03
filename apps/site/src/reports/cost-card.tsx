@@ -8,7 +8,7 @@ import {
   TableHeader,
   TableRow,
 } from '@ref0/ui';
-import { countOf } from '@ref0/ui/lib';
+import { cn, countOf } from '@ref0/ui/lib';
 import type { ReactNode } from 'react';
 
 import { Plot } from '../history/history-chart';
@@ -16,6 +16,7 @@ import { Info } from '../info';
 import { BENCH, medianOf } from '../runners/bench/bench';
 import { BuildAbout } from '../runners/bench/build-about';
 import { RunnerMark } from '../runners/runner-mark';
+import { bestCell } from '../runners/table-card';
 import { needs } from '../runners/runners';
 import {
   type Cost,
@@ -243,18 +244,74 @@ const againstWords = (times: number) => {
 /** A need's words, as the Runners page's filters name it. */
 const needWords = (key: string) => needs.find((need) => need.key === key)?.words ?? key;
 
+/** What a row shows in each column the list draws a best in, or the lowest of each across the rows. */
+interface Measures {
+  /** A merged PR's cost, to the cent: 0 where it's free now. */
+  readonly usd: number | null;
+  readonly queue: number | null;
+  readonly build: number | null;
+}
+
+/** Seconds as `secondsWords` rounds them, so two that read alike tie: to the second, or past two minutes the tenth of one. */
+const shownSeconds = (seconds: number | null) =>
+  seconds === null ? null : seconds < 120 ? Math.round(seconds) : Math.round(seconds / 6) * 6;
+
+/** A row's measures as it shows them: what a merged PR costs on it, and its benchmark runner's queue and build. */
+const measuresOf = (row: OtherRunner, now: boolean, free: boolean): Measures => ({
+  usd: now && free ? 0 : Math.round(row.usd * 100) / 100,
+  queue: shownSeconds(row.bench === undefined ? null : medianOf(row.bench, 'queueSec')),
+  build: shownSeconds(row.bench === undefined ? null : medianOf(row.bench, 'redisBuildSec')),
+});
+
+/** The lowest of each measure across the rows, now's among them; a column with no number has none. */
+const bestsOf = (rows: ReadonlyArray<Measures>): Measures => {
+  const lowest = (values: ReadonlyArray<number | null>) => {
+    const numbers = values.flatMap((value) => (value === null ? [] : [value]));
+
+    return numbers.length < 2 ? null : Math.min(...numbers);
+  };
+
+  return {
+    usd: lowest(rows.map(({ usd }) => usd)),
+    queue: lowest(rows.map(({ queue }) => queue)),
+    build: lowest(rows.map(({ build }) => build)),
+  };
+};
+
+/** A number cell, drawn selected and said "best" to a screen reader where it's its column's lowest. */
+function BestCell({
+  best,
+  className,
+  children,
+}: {
+  readonly best: boolean;
+  readonly className?: string;
+  readonly children: ReactNode;
+}) {
+  return (
+    <TableCell
+      data-selected={best ? '' : undefined}
+      className={cn('text-right font-mono text-mono-s tabular-nums', best && bestCell, className)}
+    >
+      {children}
+      {best && <span className="sr-only"> best</span>}
+    </TableCell>
+  );
+}
+
 /** One provider's row: its mark and name, leading to its page, and its estimate and benchmark. */
 function OtherLine({
   row,
   now = false,
   free,
+  bests,
 }: {
   readonly row: OtherRunner;
   readonly now?: boolean;
   readonly free: boolean;
+  readonly bests: Measures;
 }) {
-  const queue = row.bench === undefined ? null : medianOf(row.bench, 'queueSec');
-  const build = row.bench === undefined ? null : medianOf(row.bench, 'redisBuildSec');
+  const { usd, queue, build } = measuresOf(row, now, free);
 
   return (
     <TableRow className={now ? 'bg-muted/50 hover:bg-muted/50' : undefined}>
@@ -280,20 +337,20 @@ function OtherLine({
           </span>
         </a>
       </TableCell>
-      <TableCell className="text-right font-mono text-mono-s tabular-nums">
+      <BestCell best={usd !== null && usd === bests.usd}>
         {now && free ? 'Free' : usdWords(row.usd)}
-      </TableCell>
+      </BestCell>
       {!free && (
         <TableCell className="text-right font-mono text-mono-s tabular-nums max-sm:hidden">
           {now ? '–' : againstWords(row.times)}
         </TableCell>
       )}
-      <TableCell className="text-right font-mono text-mono-s tabular-nums max-sm:hidden">
+      <BestCell best={queue !== null && queue === bests.queue} className="max-sm:hidden">
         {orDash(queue, secondsWords)}
-      </TableCell>
-      <TableCell className="text-right font-mono text-mono-s tabular-nums">
+      </BestCell>
+      <BestCell best={build !== null && build === bests.build}>
         {orDash(build, secondsWords)}
-      </TableCell>
+      </BestCell>
     </TableRow>
   );
 }
@@ -307,6 +364,11 @@ function OtherLine({
 function OtherRunners({ report }: { readonly report: StoredReport }) {
   const other = otherRunnersOf(report);
   if (other === undefined || other.others.length === 0) return null;
+
+  const bests = bestsOf([
+    measuresOf(other.now, true, other.free),
+    ...other.others.map((row) => measuresOf(row, false, other.free)),
+  ]);
 
   return (
     <Part
@@ -360,9 +422,9 @@ function OtherRunners({ report }: { readonly report: StoredReport }) {
           </TableRow>
         </TableHeader>
         <TableBody>
-          <OtherLine row={other.now} now free={other.free} />
+          <OtherLine row={other.now} now free={other.free} bests={bests} />
           {other.others.map((row) => (
-            <OtherLine key={row.runner.id} row={row} free={other.free} />
+            <OtherLine key={row.runner.id} row={row} free={other.free} bests={bests} />
           ))}
         </TableBody>
       </Table>
