@@ -256,7 +256,7 @@ function PriceAndBuild({
     `${runner.name} ${countOf(measured.vcpus, 'vCPU', 'vCPUs')}`;
 
   return (
-    <div className="border-b px-(--card-spacing) pt-5 pb-10">
+    <div className="px-(--card-spacing) pt-5 pb-10">
       <Scatter
         label={`List price per minute against Redis build time: ${both
           .map(({ row, x, y }) => `${nameOf(row)} ${perMinuteWords(x)}, ${medianWords(y)} s`)
