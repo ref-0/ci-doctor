@@ -157,7 +157,7 @@ function MeasuredRunner({ each }: { readonly each: Measured }) {
         })}
         {cost !== null && (
           <VersusRow
-            name="Redis build cost (list)"
+            name="Build cost (list)"
             unit={undefined}
             ours={perMinuteWords(cost)}
             theirs={githubCost === null ? undefined : perMinuteWords(githubCost)}

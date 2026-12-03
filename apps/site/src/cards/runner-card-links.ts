@@ -19,7 +19,7 @@ export const runnersCard = (picked: ReadonlyArray<string> = []): Card => {
 
   return {
     url: `${origin}/runners.png?with=${picked.join(',')}`,
-    alt: `ci-doctor by ref0: ${names.join(', ')} side by side, comparing 4-vCPU Linux per-minute price and Redis build time.`,
+    alt: `ci-doctor by ref0: ${names.join(', ')} side by side, comparing 4-vCPU Linux per-minute price and build time.`,
   };
 };
 

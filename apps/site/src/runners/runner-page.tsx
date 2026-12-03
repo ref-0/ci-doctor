@@ -17,15 +17,8 @@ import { RepoName } from '../reports/similar-repos';
 import { Info } from '../info';
 import { SitePage } from '../site-page';
 import { AnswerMark } from './answer-mark';
-import {
-  againstGithub,
-  BENCH,
-  githubOn,
-  measuredOf,
-  medianOf,
-  medianWords,
-  metrics,
-} from './bench/bench';
+import { againstGithub, githubOn, measuredOf, medianOf, medianWords, metrics } from './bench/bench';
+import { BuildAbout } from './bench/build-about';
 import { MeasuredPart, systemOf } from './bench/measured-part';
 import { COMPARED_VCPUS } from './catalogue';
 import { FeaturesCard } from './features-card';
@@ -188,19 +181,7 @@ function BillingFact({ runner }: { readonly runner: Runner }) {
 const redis = metrics.find(({ key }) => key === 'redisBuildSec');
 
 /** What the Build tile measures, behind its information button. */
-const buildInfo = (
-  <>
-    <p>
-      How long the runner took to compile Redis from source with every core, the median of{' '}
-      <Link href={BENCH.site}>{BENCH.name}</Link>’s runs. It stands in for a CPU-heavy build step:
-      lower is faster.
-    </p>
-    <p className="text-muted-foreground">
-      Compared with GitHub’s runner on the same system. Your own build’s speed also depends on its
-      cache, disk and how much of it runs in parallel.
-    </p>
-  </>
-);
+const buildInfo = <BuildAbout />;
 
 /** How its runner did on runnersbench's Redis build, a build that uses every core, against GitHub's. */
 function MeasuredFact({ runner }: { readonly runner: Runner }) {

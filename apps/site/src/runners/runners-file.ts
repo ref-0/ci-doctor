@@ -151,7 +151,7 @@ const measuredTable = (system: (typeof benchSystems)[number]) => {
       'Label',
       'vCPUs',
       ...shownMetrics.map(({ name, unit }) => `${name}, ${unit}`),
-      'Redis build cost, $',
+      'Build cost, $',
     ]),
     row(['---', '---', '---:', ...shownMetrics.map(() => '---:'), '---:']),
     ...rows.map((each) => {
@@ -210,7 +210,7 @@ export const runnersMarkdown = () =>
     ...FEATURE_MEANINGS.map(({ name, means }) => `- **${name}**: ${means}`),
     '',
     ...benchSystems.flatMap(measuredTable),
-    `Measured by [${BENCH.name}](${BENCH.site}), not ci-doctor, as of ${BENCH.generatedOn}: median of a few runs per runner (a point-in-time snapshot, not a long-term average). Lower is better for seconds and cost; higher is better for the rest. The Redis build compiles Redis across all cores, priced at list rate using the provider's billing increment. All metrics are in [/runners.json](${origin}/runners.json).`,
+    `Measured by [${BENCH.name}](${BENCH.site}), not ci-doctor, as of ${BENCH.generatedOn}: median of a few runs per runner (a point-in-time snapshot, not a long-term average). Lower is better for seconds and cost; higher is better for the rest. Build is compiling Redis across all cores, priced at list rate using the provider's billing increment. All metrics are in [/runners.json](${origin}/runners.json).`,
     '',
     'You don’t need one provider for every job: run most jobs on the lowest-cost fit and route macOS, arm64 or persistent-disk jobs to a provider that supports them.',
     '',

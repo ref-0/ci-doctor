@@ -14,6 +14,7 @@ import type { ReactNode } from 'react';
 import { Plot } from '../history/history-chart';
 import { Info } from '../info';
 import { BENCH, medianOf } from '../runners/bench/bench';
+import { BuildAbout } from '../runners/bench/build-about';
 import { RunnerMark } from '../runners/runner-mark';
 import { needs } from '../runners/runners';
 import {
@@ -300,7 +301,7 @@ function OtherLine({
 /**
  * The repo's CI priced on other providers that run what it needs, beside the one it's on now:
  * cheapest first, or for a public repo that pays nothing now, fastest first, each with how long a
- * job waited and Redis took to build on its runner in runnersbench. Under them, the Runners page
+ * job waited and its runner took to build Redis in runnersbench. Under them, the Runners page
  * narrowed to the repo's needs, and its benchmarks.
  */
 function OtherRunners({ report }: { readonly report: StoredReport }) {
@@ -319,7 +320,7 @@ function OtherRunners({ report }: { readonly report: StoredReport }) {
             the Linux rate, so treat those as rough.
           </p>
           <p>
-            Queue and Redis build are medians from <Link href={BENCH.site}>{BENCH.name}</Link>
+            Queue and build are medians from <Link href={BENCH.site}>{BENCH.name}</Link>
             &rsquo;s 4-vCPU Linux runners, not this repo&rsquo;s jobs. Runners whose jobs took over
             a minute to start there are left out.
           </p>
@@ -328,7 +329,7 @@ function OtherRunners({ report }: { readonly report: StoredReport }) {
     >
       <p className="text-body-s text-muted-foreground">
         {other.by === 'speed'
-          ? 'GitHub’s standard runners are free for public repos, so any of these would cost more. Listed by how fast each built Redis.'
+          ? 'GitHub’s standard runners are free for public repos, so any of these would cost more. Listed by how fast each one builds.'
           : 'The same job minutes at each provider’s list price, cheapest first.'}
         {other.needs.length > 0 && (
           <>
@@ -348,7 +349,14 @@ function OtherRunners({ report }: { readonly report: StoredReport }) {
             </TableHead>
             {!other.free && <TableHead className="text-right max-sm:hidden">vs now</TableHead>}
             <TableHead className="text-right max-sm:hidden">Queue</TableHead>
-            <TableHead className="text-right">Redis build</TableHead>
+            <TableHead className="text-right">
+              <span className="inline-flex items-center gap-1">
+                Build
+                <Info label="About Build" className="normal-case">
+                  <BuildAbout />
+                </Info>
+              </span>
+            </TableHead>
           </TableRow>
         </TableHeader>
         <TableBody>

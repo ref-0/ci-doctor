@@ -297,7 +297,7 @@ export function Compared({
             />
           ))}
           <Numbers
-            name="Redis build cost (list)"
+            name="Build cost (list)"
             values={runs.map((each) => (each === undefined ? null : buildUsd(each)))}
             better="lower"
             words={perMinuteWords}

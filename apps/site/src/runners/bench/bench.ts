@@ -123,7 +123,7 @@ export const metrics = [
   },
   {
     key: 'redisBuildSec',
-    name: 'Redis build',
+    name: 'Build',
     unit: 's',
     better: 'lower',
     means: 'Seconds to compile Redis from source across all cores.',
