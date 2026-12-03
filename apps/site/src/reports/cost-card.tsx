@@ -1,9 +1,21 @@
-import { Link, Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@ref0/ui';
+import {
+  buttonVariants,
+  Link,
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from '@ref0/ui';
 import { countOf } from '@ref0/ui/lib';
 import type { ReactNode } from 'react';
 
 import { Plot } from '../history/history-chart';
 import { Info } from '../info';
+import { BENCH, medianOf } from '../runners/bench/bench';
+import { RunnerMark } from '../runners/runner-mark';
+import { needs } from '../runners/runners';
 import {
   type Cost,
   costOf,
@@ -20,6 +32,7 @@ import {
   usdTick,
   usdWords,
 } from './cost';
+import { type OtherRunner, otherRunnersOf, runnersHref } from './other-runners';
 import { PeerBars } from './peer-bars';
 import type { Peers, StoredReport } from './report';
 import { ReportCard } from './report-card';
@@ -219,6 +232,144 @@ function Runners({
   );
 }
 
+/** How a cost sets against the cost now: "3.1× less", "1.4× more", or "Same". */
+const againstWords = (times: number) => {
+  if (Math.abs(times - 1) < 0.05) return 'Same';
+
+  return times < 1 ? `${(1 / times).toFixed(1)}× less` : `${times.toFixed(1)}× more`;
+};
+
+/** A need's words, as the Runners page's filters name it. */
+const needWords = (key: string) => needs.find((need) => need.key === key)?.words ?? key;
+
+/** One provider's row: its mark and name, leading to its page, and its estimate and benchmark. */
+function OtherLine({
+  row,
+  now = false,
+  free,
+}: {
+  readonly row: OtherRunner;
+  readonly now?: boolean;
+  readonly free: boolean;
+}) {
+  const queue = row.bench === undefined ? null : medianOf(row.bench, 'queueSec');
+  const build = row.bench === undefined ? null : medianOf(row.bench, 'redisBuildSec');
+
+  return (
+    <TableRow className={now ? 'bg-muted/50 hover:bg-muted/50' : undefined}>
+      <TableCell className="whitespace-normal">
+        <a
+          href={`/runners/${row.runner.id}`}
+          className="group/name flex w-fit items-center gap-2.5 font-medium"
+        >
+          <RunnerMark id={row.runner.id} />
+          <span className="flex flex-col">
+            <span className="underline-offset-[0.15em] group-hover/name:underline">
+              {row.runner.name}
+            </span>
+            {now ? (
+              <span className="text-caption font-normal text-muted-foreground">Now</span>
+            ) : (
+              row.unknown.length > 0 && (
+                <span className="text-caption font-normal text-muted-foreground">
+                  {row.unknown.map(needWords).join(', ')} unknown
+                </span>
+              )
+            )}
+          </span>
+        </a>
+      </TableCell>
+      <TableCell className="text-right font-mono text-mono-s tabular-nums">
+        {now && free ? 'Free' : usdWords(row.usd)}
+      </TableCell>
+      {!free && (
+        <TableCell className="text-right font-mono text-mono-s tabular-nums max-sm:hidden">
+          {now ? '–' : againstWords(row.times)}
+        </TableCell>
+      )}
+      <TableCell className="text-right font-mono text-mono-s tabular-nums max-sm:hidden">
+        {orDash(queue, secondsWords)}
+      </TableCell>
+      <TableCell className="text-right font-mono text-mono-s tabular-nums">
+        {orDash(build, secondsWords)}
+      </TableCell>
+    </TableRow>
+  );
+}
+
+/**
+ * The repo's CI priced on other providers that run what it needs, beside the one it's on now:
+ * cheapest first, or for a public repo that pays nothing now, fastest first, each with how long a
+ * job waited and Redis took to build on its runner in runnersbench. Under them, the Runners page
+ * narrowed to the repo's needs, and its benchmarks.
+ */
+function OtherRunners({ report }: { readonly report: StoredReport }) {
+  const other = otherRunnersOf(report);
+  if (other === undefined || other.others.length === 0) return null;
+
+  return (
+    <Part
+      title="On other runners"
+      about={
+        <>
+          <p>
+            Each estimate is this repo&rsquo;s cost now, scaled by the provider&rsquo;s list price
+            for 4 vCPUs of Linux against {other.now.runner.name}&rsquo;s. Providers that bill by the
+            second drop the whole-minute rounding paid now. macOS and Windows minutes are scaled at
+            the Linux rate, so treat those as rough.
+          </p>
+          <p>
+            Queue and Redis build are medians from <Link href={BENCH.site}>{BENCH.name}</Link>
+            &rsquo;s 4-vCPU Linux runners, not this repo&rsquo;s jobs. Runners whose jobs took over
+            a minute to start there are left out.
+          </p>
+        </>
+      }
+    >
+      <p className="text-body-s text-muted-foreground">
+        {other.by === 'speed'
+          ? 'GitHub’s standard runners are free for public repos, so any of these would cost more. Listed by how fast each built Redis.'
+          : 'The same job minutes at each provider’s list price, cheapest first.'}
+        {other.needs.length > 0 && (
+          <>
+            {' '}
+            Only providers that run what this repo needs:{' '}
+            <span className="text-foreground">{other.needs.map(needWords).join(' · ')}</span>.
+          </>
+        )}
+      </p>
+      <Table>
+        <TableHeader>
+          <TableRow>
+            <TableHead>Provider</TableHead>
+            <TableHead className="text-right">
+              <span className="sm:hidden">Per PR</span>
+              <span className="max-sm:hidden">Per merged PR</span>
+            </TableHead>
+            {!other.free && <TableHead className="text-right max-sm:hidden">vs now</TableHead>}
+            <TableHead className="text-right max-sm:hidden">Queue</TableHead>
+            <TableHead className="text-right">Redis build</TableHead>
+          </TableRow>
+        </TableHeader>
+        <TableBody>
+          <OtherLine row={other.now} now free={other.free} />
+          {other.others.map((row) => (
+            <OtherLine key={row.runner.id} row={row} free={other.free} />
+          ))}
+        </TableBody>
+      </Table>
+      <div className="flex flex-wrap gap-2">
+        <a href={runnersHref(other.needs)} className={buttonVariants({ variant: 'outline' })}>
+          Compare runners for this repo
+        </a>
+        <a href="/runners?tab=bench" className={buttonVariants({ variant: 'ghost' })}>
+          See benchmarks
+        </a>
+      </div>
+    </Part>
+  );
+}
+
 /**
  * What the bill holds beside the work: rounding, the runs that were cancelled or failed, and an OS
  * matrix's other legs, a line each. Nothing for a report that holds none of them.
@@ -385,6 +536,7 @@ function Compared({
 /**
  * Cost: what a merged PR's CI costs at list prices and the day they were read; the runners it ran
  * on, with their jobs, shares, queue and setup, and each provider's queue across the scored repos;
+ * what it would cost on other providers that run what it needs;
  * what the bill holds beside the work; the slowest steps; the cost by date; and the cost beside similar repos'. An estimate, and no part of the score: what
  * it counts and its prices' pages are behind its information button. A report from a scorer before
  * it wrote a cost draws nothing.
@@ -413,6 +565,7 @@ export function CostCard({
         stands={cost.usd === null ? undefined : costStanding(cost.usd, read.peers, report.size)}
       />
       <Runners cost={cost} providers={read.providers} />
+      <OtherRunners report={report} />
       <Beside cost={cost} />
       <Steps cost={cost} />
       {cost.usd !== null && <OverTime history={read.history} />}
