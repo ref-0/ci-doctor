@@ -14,6 +14,7 @@ import {
   secondsWords,
   shareWords,
   spreadWords,
+  unsteadyBy,
   usdScale,
   usdTick,
   usdWords,
@@ -223,4 +224,11 @@ it("writes the cost and its runners into the report's Markdown, and nothing with
     '- Blacksmith (`blacksmith-4vcpu-ubuntu-2404`), 98% of job minutes, queue p90 8 s',
     '- GitHub-hosted (`ubuntu-latest`), 2% of job minutes, queue p90 8 s',
   ]);
+});
+
+it("says how many times its median a step's p90 is only where it's three or more", () => {
+  expect(unsteadyBy({ p50Sec: 606, p90Sec: 3348 })).toBeCloseTo(5.52, 2);
+  expect(unsteadyBy({ p50Sec: 100, p90Sec: 300 })).toBe(3);
+  expect(unsteadyBy({ p50Sec: 100, p90Sec: 299 })).toBeUndefined();
+  expect(unsteadyBy({ p50Sec: 0, p90Sec: 40 })).toBeUndefined();
 });

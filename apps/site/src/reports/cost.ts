@@ -85,6 +85,16 @@ export interface Overhead {
   readonly words: string;
 }
 
+/** A step whose p90 is this many times its median or more is unsteady. */
+export const UNSTEADY = 3;
+
+/**
+ * How many times its median a step's p90 is, where that's `UNSTEADY` or more: a step that some
+ * runs take far longer over, from retries, contention or missed caches. None for a steady one.
+ */
+export const unsteadyBy = ({ p50Sec, p90Sec }: Pick<SlowStep, 'p50Sec' | 'p90Sec'>) =>
+  p50Sec > 0 && p90Sec >= UNSTEADY * p50Sec ? p90Sec / p50Sec : undefined;
+
 /** An overhead as a line: "21% of cost from whole-minute billing rounding". */
 export const overheadWords = ({ share, words }: Overhead) => `${shareWords(share)} ${words}`;
 
