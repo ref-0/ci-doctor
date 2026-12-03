@@ -1,20 +1,19 @@
-import { Readout } from '@ref0/ui';
 import { cn } from '@ref0/ui/lib';
-import { type CSSProperties, useLayoutEffect, useRef, useState } from 'react';
+import { type CSSProperties, type ReactNode, useLayoutEffect, useRef, useState } from 'react';
 
 import { amountAxis, isDecade, type LogAxis, placeOn, tickShift } from './reports/peer-scales';
 import { placeNames, type Side } from './scatter-places';
 
-/** One dot: whose it is, its two amounts, whether it's the page's own and whether its name shows unpointed. */
+/** One dot: whose it is, its two amounts and whether it's the page's own, whose name shows unpointed. */
 export interface ScatterPoint {
   readonly key: string;
   readonly name: string;
   readonly x: number;
   readonly y: number;
-  /** The page's own, drawn larger in `tone`'s colour, or the site's blue without one. */
+  /** The page's own, drawn larger in `tone`'s colour, or the site's blue without one, in a halo of it. */
   readonly marked: boolean;
-  /** Its name shows beside it before it's pointed at, where it has room. */
-  readonly labeled: boolean;
+  /** What's drawn in place of the dot, such as a provider's logo, ringed in `tone` where marked. */
+  readonly mark?: ReactNode;
 }
 
 /** One of a scatter's axes: what it measures, an amount in words and an amount as its ticks say it. */
@@ -40,6 +39,13 @@ const nameAt: Record<Exclude<Side, 'none'>, string> = {
 
 /** Past this share of the way across, a name reads best on its dot's left. */
 const LEFT_FROM = 0.75;
+
+/** Where the pointed dot's tooltip sits: under it near the top, and kept inside the plot at either side. */
+const tipAt = (across: number, up: number) =>
+  cn(
+    up > 0.7 ? 'top-full mt-1' : 'bottom-full mb-1',
+    across < 0.25 ? 'left-0' : across > 0.75 ? 'right-0' : 'left-1/2 -translate-x-1/2',
+  );
 
 /** The ticks under the plot, as `MinuteTicks` lays them: the first reads on from its mark, the last up to it. */
 function XTicks({
@@ -75,25 +81,22 @@ function XTicks({
 
 /**
  * Two amounts of each point as a dot, both on log scales, less of each toward the bottom left:
- * round values ruled faintly, the page's own dot larger and coloured, and the names of `labeled`
- * dots beside them, the own one's first, each where it covers no other name or dot, or left out.
- * Pointing at a dot names it and gives both amounts under the plot. For the eye: `label` and the
- * table beside it say the same for a screen reader. Fewer than two points draw nothing.
+ * round values ruled faintly, the page's own dot larger and coloured in a halo, its name beside it
+ * where it covers the fewest dots. A point with a `mark` draws it in place of its dot. Pointing at one names it and gives both
+ * amounts in a tooltip beside it. For the eye: `label` and the table beside it say the same for a
+ * screen reader. Fewer than two points draw nothing.
  */
 export function Scatter({
   label,
   points,
   x,
   y,
-  hint,
   tone,
 }: {
   readonly label: string;
   readonly points: ReadonlyArray<ScatterPoint>;
   readonly x: ScatterAxis;
   readonly y: ScatterAxis;
-  /** What the caption says while nothing is pointed at. */
-  readonly hint: string;
   readonly tone?: CSSProperties;
 }) {
   const [pointed, setPointed] = useState<ScatterPoint | undefined>(undefined);
@@ -103,10 +106,21 @@ export function Scatter({
 
   const xAxis = amountAxis(points.map((point) => point.x));
   const yAxis = amountAxis(points.map((point) => point.y));
+  /** The tick column fits its longest tick shown, so the plot starts as far left as it can. */
+  const widest = (ticks: ReadonlyArray<number>) =>
+    `${Math.max(0, ...ticks.map((tick) => y.tick(tick).length))}ch`;
+  const phoneTicks = yAxis.ticks.filter((tick) => isDecade(tick) || yAxis.ticks.length <= 4);
+  const tickWidths: CSSProperties & {
+    readonly '--ticks': string;
+    readonly '--ticks-phone': string;
+  } = {
+    '--ticks': widest(yAxis.ticks),
+    '--ticks-phone': widest(phoneTicks),
+  };
   const drawn = points.toSorted((a, b) => Number(a.marked) - Number(b.marked));
   /** What the names' places hang on, so a caller's new array of the same points places nothing again. */
   const layout = drawn
-    .map((point) => [point.key, point.x, point.y, point.marked, point.labeled].join(' '))
+    .map((point) => [point.key, point.x, point.y, point.marked].join(' '))
     .join('\n');
   const placed = (point: ScatterPoint) => ({
     across: placeOn(xAxis, point.x),
@@ -121,14 +135,14 @@ export function Scatter({
       const { width, height } = box.getBoundingClientRect();
       const spots = drawn.toReversed().map((point) => {
         const { across, up } = placed(point);
-        const shown = point.marked || point.labeled;
 
         return {
           key: point.key,
           cx: across * width,
           cy: (1 - up) * height,
-          width: shown ? names.current.get(point.key)?.offsetWidth : undefined,
+          width: point.marked ? names.current.get(point.key)?.offsetWidth : undefined,
           prefers: across > LEFT_FROM ? ('left' as const) : ('right' as const),
+          kept: point.marked,
         };
       });
 
@@ -146,13 +160,13 @@ export function Scatter({
   if (points.length < 2) return null;
 
   return (
-    <figure
-      className="m-0 flex flex-col gap-2 [--tone:var(--primary)]"
-      style={tone}
-      aria-label={label}
-    >
-      <div aria-hidden className="grid grid-cols-[3.5rem_minmax(0,1fr)] gap-x-2">
-        <div className="relative h-56 font-mono text-mono-s text-muted-foreground tabular-nums sm:h-72">
+    <figure className="m-0 [--tone:var(--primary)]" style={tone} aria-label={label}>
+      <div
+        aria-hidden
+        className="grid grid-cols-[var(--ticks-phone)_minmax(0,1fr)] gap-x-2 font-mono text-mono-s sm:grid-cols-[var(--ticks)_minmax(0,1fr)]"
+        style={tickWidths}
+      >
+        <div className="relative h-56 text-muted-foreground tabular-nums sm:h-72">
           {yAxis.ticks.map((tick) => (
             <span
               key={tick}
@@ -190,7 +204,6 @@ export function Scatter({
             const isPointed = pointed === point;
             const prefers = across > LEFT_FROM ? 'left' : 'right';
             const side = sides.get(point.key) ?? 'none';
-            const shown = side !== 'none' || isPointed;
 
             return (
               <span
@@ -202,31 +215,57 @@ export function Scatter({
                 style={{ left: along(across), top: along(1 - up) }}
                 onPointerEnter={() => setPointed(point)}
               >
-                <span
-                  className={cn(
-                    'rounded-full ring-2 ring-card transition-[width,height] duration-150',
-                    point.marked ? 'size-3 bg-(--tone)' : 'size-2.5 bg-foreground/40',
-                    isPointed && 'size-3.5 bg-foreground',
-                    isPointed && point.marked && 'bg-(--tone)',
-                  )}
-                />
-                {(point.labeled || point.marked || isPointed) && (
+                {point.mark === undefined ? (
+                  <span
+                    className={cn(
+                      'rounded-full ring-2 ring-card transition-[width,height] duration-150',
+                      point.marked
+                        ? 'size-3 bg-(--tone) shadow-[0_0_0_6px_color-mix(in_oklab,var(--tone)_25%,transparent)]'
+                        : 'size-2.5 bg-foreground/40',
+                      isPointed && 'size-3.5 bg-foreground',
+                      isPointed && point.marked && 'bg-(--tone)',
+                    )}
+                  />
+                ) : (
+                  <span
+                    className={cn(
+                      'flex rounded-md ring-2 transition-transform duration-150',
+                      point.marked ? 'ring-(--tone)' : 'ring-card',
+                      isPointed && 'scale-125',
+                    )}
+                  >
+                    {point.mark}
+                  </span>
+                )}
+                {point.marked && (
                   <span
                     ref={(name) => {
                       if (name === null) names.current.delete(point.key);
                       else names.current.set(point.key, name);
                     }}
                     className={cn(
-                      'pointer-events-none absolute rounded-sm px-0.5 whitespace-nowrap font-mono text-mono-s leading-4',
+                      'pointer-events-none absolute rounded-sm px-0.5 whitespace-nowrap leading-4',
                       nameAt[side === 'none' ? prefers : side],
-                      !shown && 'invisible',
-                      isPointed && 'bg-card',
-                      point.marked || isPointed
-                        ? 'font-medium text-foreground'
+                      (side === 'none' || isPointed) && 'invisible',
+                      point.marked
+                        ? 'bg-card font-medium text-foreground'
                         : 'text-muted-foreground',
                     )}
                   >
                     {point.name}
+                  </span>
+                )}
+                {isPointed && (
+                  <span
+                    className={cn(
+                      'pointer-events-none absolute z-20 flex flex-col rounded-md border bg-popover px-2 py-1 whitespace-nowrap text-popover-foreground tabular-nums shadow-md',
+                      tipAt(across, up),
+                    )}
+                  >
+                    <span className="font-medium">{point.name}</span>
+                    <span className="text-muted-foreground">
+                      {x.name} {x.words(point.x)} · {y.name} {y.words(point.y)}
+                    </span>
                   </span>
                 )}
               </span>
@@ -236,21 +275,6 @@ export function Scatter({
         <span />
         <XTicks axis={xAxis} words={x.tick} />
       </div>
-      <figcaption className="min-h-5 font-mono text-mono-s text-muted-foreground tabular-nums">
-        {pointed === undefined ? (
-          hint
-        ) : (
-          <Readout
-            parts={[
-              <span key="name" className="text-foreground">
-                {pointed.name}
-              </span>,
-              `${x.name} ${x.words(pointed.x)}`,
-              `${y.name} ${y.words(pointed.y)}`,
-            ]}
-          />
-        )}
-      </figcaption>
     </figure>
   );
 }

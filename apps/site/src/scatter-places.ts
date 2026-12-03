@@ -1,24 +1,4 @@
 /**
- * The points that nothing beats on both amounts, where less of each is better: no other point is
- * as low on both and lower on one. The ones a reader weighs first, so their names show.
- */
-export const frontOf = <T extends { readonly x: number; readonly y: number }>(
-  points: ReadonlyArray<T>,
-): ReadonlySet<T> =>
-  new Set(
-    points.filter(
-      (point) =>
-        !points.some(
-          (other) =>
-            other !== point &&
-            other.x <= point.x &&
-            other.y <= point.y &&
-            (other.x < point.x || other.y < point.y),
-        ),
-    ),
-  );
-
-/**
  * Where a name sits by its dot: on its right or left, level with it; above or below it, reading on
  * from just left of it; or none where each would cover another name or dot.
  */
@@ -36,6 +16,8 @@ export interface Spot {
   readonly width: number | undefined;
   /** The side it reads best on: left near the right edge, else right. */
   readonly prefers: 'right' | 'left';
+  /** Its name always shows: with no side clear of dots, it takes one that covers only dots. */
+  readonly kept?: boolean;
 }
 
 /** From a dot's centre to its name's near edge, in pixels: across beside it, up or down over or under it. */
@@ -77,8 +59,8 @@ const nameBox = ({ cx, cy }: Spot, width: number, side: Placed): Box => {
 /**
  * Where each shown name goes, in `spots`' order, the first placed first: on the side it prefers,
  * else the other, else below or above it, so long as it stays inside the plot's `width` and
- * `height` and covers no dot and no name already placed; else none, and pointing at its dot still
- * names it.
+ * `height` and covers no dot and no name already placed; else, for a `kept` name, the first such
+ * side that covers only dots; else none, and pointing at its dot still names it.
  */
 export const placeNames = (
   spots: ReadonlyArray<Spot>,
@@ -93,28 +75,33 @@ export const placeNames = (
     bottom: spot.cy + DOT_REACH,
   }));
   const placed: Array<Box> = [];
-  const sides = new Map<string, Side>();
+  const named = new Map<string, Side>();
 
   for (const spot of spots) {
-    const { width: named } = spot;
-    if (named === undefined) continue;
+    const { width: wide } = spot;
+    if (wide === undefined) continue;
 
     const other = spot.prefers === 'right' ? 'left' : 'right';
-    const side = ([spot.prefers, other, 'below', 'above'] as const).find((each) => {
-      const box = nameBox(spot, named, each);
+    const sides = [spot.prefers, other, 'below', 'above'] as const;
+    const fits = (each: Placed, overDots: boolean) => {
+      const box = nameBox(spot, wide, each);
 
       return (
         box.left >= 0 &&
         box.right <= width &&
         box.top >= 0 &&
         box.bottom <= height &&
-        !dots.some((dot) => dot.key !== spot.key && overlaps(dot, box)) &&
+        (overDots || !dots.some((dot) => dot.key !== spot.key && overlaps(dot, box))) &&
         !placed.some((name) => overlaps(name, box))
       );
-    });
-    if (side !== undefined) placed.push(nameBox(spot, named, side));
-    sides.set(spot.key, side ?? 'none');
+    };
+
+    const side =
+      sides.find((each) => fits(each, false)) ??
+      (spot.kept === true ? sides.find((each) => fits(each, true)) : undefined);
+    if (side !== undefined) placed.push(nameBox(spot, wide, side));
+    named.set(spot.key, side ?? 'none');
   }
 
-  return sides;
+  return named;
 };

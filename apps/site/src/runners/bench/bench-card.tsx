@@ -16,9 +16,9 @@ import type { ReactNode } from 'react';
 
 import { dateWords } from '../../reports/report-words';
 import { Scatter } from '../../scatter';
-import { frontOf } from '../../scatter-places';
 import type { System } from '../catalogue';
 import { ProviderCell } from '../provider-cell';
+import { RunnerMark } from '../runner-mark';
 import { MAX_PICKED, perMinuteWords, type Runner, runners, systemWords } from '../runners';
 import {
   bestCell,
@@ -231,9 +231,9 @@ function Unmeasured({
 }
 
 /**
- * Each measured runner with a price and a Build as a dot, price across and Build up, so a runner
- * that's both cheaper and faster sits toward the bottom left: the picked ones in the site's blue,
- * and the names of those no other runner beats on both. Fewer than two such runners draw nothing.
+ * Each measured runner with a price and a Build as its provider's logo, price across and Build up,
+ * so a runner that's both cheaper and faster sits toward the bottom left: the picked ones ringed in
+ * the site's blue, each named when pointed at. Fewer than two such runners draw nothing.
  */
 function PriceAndBuild({
   rows,
@@ -252,7 +252,6 @@ function PriceAndBuild({
   });
   if (both.length < 2) return null;
 
-  const front = frontOf(both);
   const nameOf = ({ runner, measured }: BenchRow) =>
     `${runner.name} ${countOf(measured.vcpus, 'vCPU', 'vCPUs')}`;
 
@@ -268,7 +267,7 @@ function PriceAndBuild({
           x: point.x,
           y: point.y,
           marked: picked.includes(point.row.runner.id),
-          labeled: front.has(point),
+          mark: <RunnerMark id={point.row.runner.id} className="max-sm:size-4" />,
         }))}
         x={{
           name: 'price',
@@ -280,7 +279,6 @@ function PriceAndBuild({
           words: (seconds) => `${medianWords(seconds)} s`,
           tick: (seconds) => `${seconds} s`,
         }}
-        hint="Price per minute across, Build up. Cheaper and faster toward the bottom left; the named runners are beaten by none on both."
       />
     </div>
   );

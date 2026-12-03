@@ -1,18 +1,6 @@
 import { expect, it } from 'vite-plus/test';
 
-import { frontOf, placeNames, type Spot } from './scatter-places';
-
-it('finds the points nothing beats on both amounts', () => {
-  const cheap = { x: 1, y: 9 };
-  const fast = { x: 9, y: 1 };
-  const middle = { x: 4, y: 4 };
-  const beaten = { x: 5, y: 5 };
-  const tied = { x: 4, y: 4 };
-
-  expect(frontOf([cheap, fast, middle, beaten, tied])).toEqual(
-    new Set([cheap, fast, middle, tied]),
-  );
-});
+import { placeNames, type Spot } from './scatter-places';
 
 const spot = (
   key: string,
@@ -57,4 +45,12 @@ it('puts a name under its dot, or over it, where dots are either side of it', ()
       400,
     ).get('mo'),
   ).toBe('none');
+});
+
+it('puts a kept name over dots where no side is clear of them', () => {
+  const around = [spot('a', 40, 100), spot('b', 160, 100), spot('c', 110, 120), spot('d', 110, 80)];
+
+  expect(
+    placeNames([...around, { ...spot('mo', 100, 100, 60), kept: true }], 400, 400).get('mo'),
+  ).toBe('right');
 });

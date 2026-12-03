@@ -3,7 +3,6 @@ import { GitHubIcon } from '@ref0/ui/icons';
 
 import { Fold } from '../fold';
 import { Scatter } from '../scatter';
-import { frontOf } from '../scatter-places';
 import { usdTick, usdWords } from './cost';
 import { minutesTick } from './peer-scales';
 import { nameOf, toneOf } from './peer-tone';
@@ -144,9 +143,9 @@ function RepoRow({ row, of }: { readonly row: Row; readonly of: string }) {
 
 /**
  * Each row with both a PR wait and a cost as a dot, wait across and cost up, so a repo that's both
- * faster and cheaper sits toward the bottom left: this repo's dot in its score's colour, and the
- * names of those nothing beats on both. A line under it counts the rows without a cost. Fewer than
- * two such rows draw nothing.
+ * faster and cheaper sits toward the bottom left: this repo's dot named, in its score's colour, the
+ * rest named when pointed at. A line under it counts the rows without a cost. Fewer than two such
+ * rows draw nothing.
  */
 function WaitAndCost({
   rows,
@@ -162,11 +161,10 @@ function WaitAndCost({
   );
   if (both.length < 2) return null;
 
-  const front = frontOf(both);
   const missing = rows.length - both.length;
 
   return (
-    <div className="flex flex-col gap-1">
+    <div className="flex flex-col gap-3">
       <Scatter
         label={`PR wait p50 against cost per merged PR: ${both
           .map(({ row, x, y }) => `${row.repo} ${minutesWords(x)}, ${usdWords(y)}`)
@@ -177,11 +175,9 @@ function WaitAndCost({
           x: point.x,
           y: point.y,
           marked: point.row.own,
-          labeled: front.has(point),
         }))}
         x={{ name: 'wait', words: minutesWords, tick: (minutes) => `${minutesTick(minutes)} min` }}
         y={{ name: 'cost', words: usdWords, tick: usdTick }}
-        hint="PR wait p50 across, cost per merged PR up. Faster and cheaper toward the bottom left."
         tone={toneOf(score)}
       />
       {missing > 0 && (
