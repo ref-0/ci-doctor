@@ -184,56 +184,6 @@
   color: var(--foreground);
 }
 
-/*
- * The score stage, from 768 px: a strip of the workshop's floor, up to 68rem wide and wider than
- * the column, 14 to 5. The cards sit in its middle until it has drawn, then fade out as it fades
- * in. Where it can't be drawn, the cards are all there is.
- */
-.score-stage {
-  display: none;
-}
-
-@media (width >= 768px) {
-  .score-cards[data-staged] {
-    position: relative;
-    left: 50%;
-    display: grid;
-    width: min(68rem, 100vw - 3rem);
-    aspect-ratio: 14 / 5;
-    translate: -50% 0;
-    align-items: center;
-    container-type: normal;
-  }
-
-  .score-cards[data-staged] > * {
-    grid-area: 1 / 1;
-  }
-
-  .score-cards[data-staged] .score-cards-row {
-    --u: 0.647px;
-    width: min(100%, 48.75rem);
-    margin-inline: auto;
-    transition: opacity 400ms;
-  }
-
-  .score-cards[data-staged] .score-stage {
-    position: relative;
-    display: block;
-    height: 100%;
-    opacity: 0;
-    pointer-events: none;
-    transition: opacity 600ms;
-  }
-
-  .score-cards[data-staged] .score-stage-ready {
-    opacity: 1;
-  }
-
-  .score-cards[data-staged] .score-cards-staged {
-    opacity: 0;
-  }
-}
-
 /* Too narrow for both cards side by side at a readable size: stacked, the arrow turned down. */
 @container (width < 560px) {
   .score-cards-row {

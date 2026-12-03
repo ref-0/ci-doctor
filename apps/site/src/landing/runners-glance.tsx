@@ -1,4 +1,15 @@
-import { Link, Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@ref0/ui';
+import {
+  Link,
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+  Tooltip,
+  TooltipContent,
+  TooltipTrigger,
+} from '@ref0/ui';
 import { cn } from '@ref0/ui/lib';
 
 import { dateWords } from '../reports/report-words';
@@ -56,13 +67,20 @@ export function RunnersGlance() {
       >
         {runners.map((runner) => (
           <li key={runner.id}>
-            <a
-              href={`/runners/${runner.id}`}
-              aria-label={runner.name}
-              className="flex aspect-square items-center justify-center rounded-lg outline-none hover:bg-accent focus-visible:outline-[1.5px] focus-visible:outline-ring focus-visible:outline-solid"
-            >
-              <RunnerMark id={runner.id} size="page" className="size-4/5" />
-            </a>
+            <Tooltip>
+              <TooltipTrigger
+                render={
+                  <a
+                    href={`/runners/${runner.id}`}
+                    aria-label={runner.name}
+                    className="flex aspect-square items-center justify-center rounded-lg outline-none hover:bg-accent focus-visible:outline-[1.5px] focus-visible:outline-ring focus-visible:outline-solid"
+                  />
+                }
+              >
+                <RunnerMark id={runner.id} size="page" className="size-4/5" />
+              </TooltipTrigger>
+              <TooltipContent>{runner.name}</TooltipContent>
+            </Tooltip>
           </li>
         ))}
       </ul>
