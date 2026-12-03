@@ -34,7 +34,7 @@ const meanings: ReadonlyMap<FeatureKey, { readonly name: string; readonly means:
     FEATURE_MEANINGS.map(({ key, name, means }) => [key, { name, means: means.replace(/`/g, '') }]),
   );
 
-/** An answer in the words a row's right edge shows, so it reads without its colour. */
+/** An answer in words, which a screen reader reads in place of its mark. */
 const answerLabels: Readonly<Record<Answer, string>> = {
   yes: 'Yes',
   no: 'No',
@@ -45,27 +45,20 @@ const answerLabels: Readonly<Record<Answer, string>> = {
 };
 
 /**
- * An answer in a row's right column, as wide on every row so the marks line up: its mark, a tick
- * for yes and a hard cap, a cross for no and the faint dot for the rest, then its words, which a
- * screen reader reads in place of the mark.
+ * An answer as its mark before a row's name: a tick for yes and a hard cap, a cross for no and the
+ * faint dot for the rest. Its words are for a screen reader; pressing the row says how it works.
  */
 function Said({ answer }: { readonly answer: Answer }) {
   return (
-    <span
-      className={cn(
-        'inline-flex w-28 shrink-0 items-center gap-1.5 font-mono text-mono-s whitespace-nowrap',
-        answer === 'unknown' ? 'text-faint' : 'text-muted-foreground',
-        (answer === 'yes' || answer === 'cap') && 'text-foreground',
-      )}
-    >
-      <span aria-hidden="true" className="inline-flex w-4 justify-center">
+    <span className="inline-flex w-4 shrink-0 justify-center">
+      <span aria-hidden="true" className="inline-flex">
         {answer === 'cap' ? (
           <CheckIcon className="size-4 text-done" />
         ) : (
           <AnswerMark answer={answer === 'alert' || answer === 'soon' ? 'unknown' : answer} />
         )}
       </span>
-      {answerLabels[answer]}
+      <span className="sr-only">{answerLabels[answer]}:</span>
     </span>
   );
 }
@@ -85,7 +78,7 @@ function Name({ name, answer }: { readonly name: string; readonly answer: Answer
 }
 
 /**
- * One question's row: its name on the left and its answer lined up on the right; pressed, how it
+ * One question's row: its answer's mark, then its name; pressed, how it
  * works there, what it's for, and where its pages say so. A question its pages don't answer opens
  * on what it means.
  */
@@ -96,9 +89,9 @@ function FeatureRow({ runner, at }: { readonly runner: Runner; readonly at: Feat
 
   return (
     <Collapsible render={<li />}>
-      <CollapsibleTrigger className="-mx-2 grid w-[calc(100%+1rem)] grid-cols-[minmax(0,1fr)_auto_1rem] items-center gap-3 rounded-sm px-2 py-1.5 text-left outline-none hover:bg-accent/60 focus-visible:outline-[1.5px] focus-visible:outline-ring focus-visible:outline-solid [&>svg]:text-faint">
-        <Name name={meaning?.name ?? at} answer={answer} />
+      <CollapsibleTrigger className="-mx-2 grid w-[calc(100%+1rem)] grid-cols-[1rem_minmax(0,1fr)_1rem] items-center gap-2.5 rounded-sm px-2 py-1.5 text-left outline-none hover:bg-accent/60 focus-visible:outline-[1.5px] focus-visible:outline-ring focus-visible:outline-solid [&>svg]:text-faint">
         <Said answer={answer} />
+        <Name name={meaning?.name ?? at} answer={answer} />
         <CollapsibleChevron />
       </CollapsibleTrigger>
       <CollapsibleContent>
@@ -211,7 +204,7 @@ const tallyOf = (runner: Runner) => {
 
 /**
  * What a provider has beside the machine: the systems it runs, as chips; then each question a row
- * in the Runners table's groups, its name on the left and its answer on the right, which opens on
+ * in the Runners table's groups, its answer's mark before its name, which opens on
  * how it works there and the page that says so; then what it says of itself, each with its page.
  * The bar counts the yeses.
  */
