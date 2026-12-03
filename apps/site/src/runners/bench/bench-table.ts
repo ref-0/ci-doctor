@@ -34,15 +34,21 @@ export type BenchColumnKey =
   | 'download'
   | 'restore';
 
-const metricColumn = (key: BenchColumnKey, metric: MetricKey, name: string): BenchColumn => {
+const metricColumn = (
+  key: BenchColumnKey,
+  metric: MetricKey,
+  name: string,
+  overrideMeans?: string,
+): BenchColumn => {
   const {
     name: full,
     unit,
     better,
-    means,
+    means: metricMeans,
   } = metrics.find((each) => each.key === metric) ?? metrics[0];
+  const base = (overrideMeans ?? metricMeans).replace(/\.$/, '');
 
-  return { key, name, full, unit, better, means, metric };
+  return { key, name, full, unit, better, means: `${base} (${better} is better).`, metric };
 };
 
 /** The Benchmarks table's number columns, in its order. */
@@ -53,15 +59,15 @@ export const benchColumns: ReadonlyArray<BenchColumn> = [
     full: 'Price',
     unit: '$/min',
     better: 'lower',
-    means: 'List price per minute of the runner measured, in USD.',
+    means: 'List price per minute for the measured runner, in USD (lower is better).',
     metric: undefined,
   },
   metricColumn('queue', 'queueSec', 'Queue'),
   metricColumn('redis', 'redisBuildSec', 'Build'),
-  metricColumn('cpu1', 'cpuSingle', 'CPU 1'),
-  metricColumn('cpu', 'cpuMulti', 'CPU all'),
-  metricColumn('disk', 'randWriteIops', 'Disk'),
-  metricColumn('download', 'downloadMbSec', 'Network'),
+  metricColumn('cpu1', 'cpuSingle', 'Single'),
+  metricColumn('cpu', 'cpuMulti', 'Multi'),
+  metricColumn('disk', 'randWriteIops', 'Disk', 'Random 4K disk writes per second.'),
+  metricColumn('download', 'downloadMbSec', 'Network', 'Network download speed in MB/s.'),
   metricColumn('restore', 'cacheRestoreSec', 'Cache'),
 ];
 

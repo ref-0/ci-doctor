@@ -65,7 +65,7 @@ import {
 } from './table-card';
 
 /** What the page says of itself, for search and link previews. */
-export const runnersWords = `Compare ${runners.length} GitHub Actions runner providers: per-minute pricing, billing, platforms, caching and agent tooling.`;
+export const runnersWords = `Compare ${runners.length} GitHub Actions runner providers: per-minute pricing, billing, platforms, caching, agent tooling and benchmarks.`;
 
 /**
  * The page's view: the tab shown, the needs asked, each table's order, the system benchmarks are
@@ -487,8 +487,8 @@ export function RunnersPage({
         <header className="flex flex-col gap-2">
           <h1 className="text-h2">Runners</h1>
           <p className="max-w-[44rem] text-body-m text-muted-foreground">
-            Compare GitHub Actions runner providers: per-minute prices, billing, platforms, caching
-            and tooling.
+            Compare GitHub Actions runner providers: per-minute prices, billing, features and
+            benchmarks.
           </p>
         </header>
 

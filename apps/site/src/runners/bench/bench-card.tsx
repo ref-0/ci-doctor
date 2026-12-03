@@ -155,7 +155,7 @@ function Unmeasured({
           className="p-0 pt-5 text-left font-mono text-label font-normal text-muted-foreground uppercase"
         >
           <span className="sticky left-0 inline-block px-3 pb-1.5">
-            Not measured on {systemWords[system]}
+            Not benchmarked on {systemWords[system]}
           </span>
         </th>
       </TableRow>
@@ -173,7 +173,7 @@ function Unmeasured({
               dash
             ) : (
               <>
-                Measured on{' '}
+                Benchmarked on{' '}
                 {elsewhere.map((each, at) => (
                   <span key={each}>
                     {at > 0 && ', '}
@@ -200,8 +200,8 @@ function Credit() {
   return (
     <p>
       Measured by <Link href={BENCH.site}>{BENCH.name}</Link>, not ci-doctor: median of a few runs
-      per runner, as of <time dateTime={BENCH.generatedOn}>{dateWords(BENCH.generatedOn)}</time>.
-      More metrics on each provider’s page · <Link href="/runners.json">JSON</Link>
+      per runner as of <time dateTime={BENCH.generatedOn}>{dateWords(BENCH.generatedOn)}</time>. See
+      each provider’s page for more metrics · <Link href="/runners.json">JSON</Link>
     </p>
   );
 }
@@ -236,7 +236,10 @@ export function BenchCard({
   readonly onOrder: (order: BenchOrder) => void;
 }) {
   const { rows, unmeasured } = benchRowsOf(system, shown);
-  const all = benchRowsOf(system, runners).rows.length;
+  const allRows = benchRowsOf(system, runners).rows;
+  const all = allRows.length;
+  const providers = new Set(rows.map(({ runner }) => runner.id)).size;
+  const allProviders = new Set(allRows.map(({ runner }) => runner.id)).size;
   const ordered = benchInOrder(rows, order);
   const best = bestByColumn(ordered);
   const bestAt = (at: number) =>
@@ -252,7 +255,9 @@ export function BenchCard({
       id="benchmarks"
       title={
         <span aria-live="polite">
-          {filtered ? `${rows.length} of ${all} runners measured` : `${all} runners measured`}
+          {filtered
+            ? `${rows.length} of ${all} runners (${countOf(providers, 'provider', 'providers')})`
+            : `${countOf(all, 'runner', 'runners')} from ${countOf(allProviders, 'provider', 'providers')}`}
         </span>
       }
       controls={

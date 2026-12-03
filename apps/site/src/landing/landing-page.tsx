@@ -93,13 +93,13 @@ export function LandingPage({ play }: { readonly play?: boolean | undefined }) {
             <ExperimentalBadge />
           </div>
           <p className="text-body-s text-muted-foreground">
-            Your repo&rsquo;s CI out of 100, ranked against repos its size. Run this in your repo,
-            or check it on Scores. <Link href="/scores">Learn more</Link>
+            Get a CI score out of 100 against similar-sized repos. Run this locally, or check a
+            public repo. <Link href="/scores">View Scores</Link>
           </p>
           <div className="flex max-w-[40rem] flex-col gap-2 pt-2">
             <ScoreBlock />
             <p className="text-caption text-muted-foreground">
-              Needs Node 24 and the GitHub CLI, signed in. Add{' '}
+              Requires Node 24+ and a signed-in GitHub CLI. Add{' '}
               <code className="font-mono whitespace-nowrap text-foreground">--submit</code> to list
               a public repo on Scores.
             </p>
@@ -114,7 +114,7 @@ export function LandingPage({ play }: { readonly play?: boolean | undefined }) {
             Runners
           </h2>
           <p className="text-body-s text-muted-foreground">
-            Prices, features and benchmarks for GitHub Actions runner providers, side by side.{' '}
+            Per-minute prices, features and benchmarks for GitHub Actions runner providers.{' '}
             <Link href="/runners">Compare runners</Link>
           </p>
           <div className="pt-2">

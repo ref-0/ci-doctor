@@ -1,5 +1,5 @@
 import { Link, Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@ref0/ui';
-import { cn } from '@ref0/ui/lib';
+import { cn, countOf } from '@ref0/ui/lib';
 
 import { InsetTile, TileLabel } from '../inset-tile';
 import { dateWords } from '../reports/report-words';
@@ -73,10 +73,10 @@ export function RunnersGlance() {
       <div className="flex flex-col gap-3">
         <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-2">
           <KeyNumber label="Providers" value={String(glance.providers)} />
-          <KeyNumber label="Benchmarked" value={String(glance.measured)} />
+          <KeyNumber label="Benchmarked" value={countOf(glance.measured, 'runner', 'runners')} />
           <KeyNumber
             className="col-span-2 sm:col-span-1 lg:col-span-2"
-            label="4 vCPUs, $/min"
+            label="4-vCPU Linux x64, $/min"
             value={`${perMinuteWords(glance.cheapest)}–${perMinuteWords(glance.dearest).slice(1)}`}
           />
         </div>
@@ -100,7 +100,7 @@ export function RunnersGlance() {
         action={<Link href="/runners?tab=bench">All benchmarks</Link>}
         footer={
           <p>
-            x64 Linux, measured by <Link href={BENCH.site}>{BENCH.name}</Link> as of{' '}
+            Linux x64, measured by <Link href={BENCH.site}>{BENCH.name}</Link> as of{' '}
             <time dateTime={BENCH.generatedOn}>{dateWords(BENCH.generatedOn)}</time>.
           </p>
         }
@@ -109,7 +109,7 @@ export function RunnersGlance() {
           <TableHeader>
             <TableRow className="hover:bg-transparent">
               <TableHead className="pl-3">Runner</TableHead>
-              <TableHead className="px-3 text-right">Redis build</TableHead>
+              <TableHead className="px-3 text-right">Build time</TableHead>
               <TableHead className="pr-4 pl-3 text-right">$/min</TableHead>
             </TableRow>
           </TableHeader>
