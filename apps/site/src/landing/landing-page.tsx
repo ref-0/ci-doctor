@@ -96,7 +96,7 @@ export function LandingPage({ play }: { readonly play?: boolean | undefined }) {
             Get a CI score out of 100 against similar-sized repos. Run this in your repo, or look up
             a public repo. <Link href="/scores">View Scores</Link>
           </p>
-          <div className="flex max-w-[40rem] flex-col gap-2 pt-2">
+          <div className="flex flex-col gap-2 pt-2">
             <ScoreBlock />
             <p className="text-caption text-muted-foreground">
               Requires Node 24+ and a signed-in GitHub CLI. Add{' '}
