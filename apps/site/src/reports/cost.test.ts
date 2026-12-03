@@ -174,9 +174,14 @@ it('says what the bill holds beside the work, a share each, and nothing of a sli
       osMatrix: { minutesShare: 0.36, jobs: ['Build: node-26, *', 'e2e'] },
     }),
   ).toMatchObject([
-    { share: 0.13, name: 'Whole-minute rounding', of: 'cost' },
-    { share: 0.59, name: 'Failed runs', of: 'job minutes' },
-    { share: 0.36, name: 'macOS and Windows legs of Build: node-26, *', of: 'job minutes' },
+    { kind: 'rounding', share: 0.13, name: 'Whole-minute rounding', of: 'cost' },
+    { kind: 'failed', share: 0.59, name: 'Failed runs', of: 'job minutes' },
+    {
+      kind: 'legs',
+      share: 0.36,
+      name: 'macOS and Windows legs of Build: node-26, *',
+      of: 'job minutes',
+    },
   ]);
   expect(
     besideTheWork({ ...priced.efficiency, roundingShare: 0.13, osMatrix: null }).map(overheadWords),

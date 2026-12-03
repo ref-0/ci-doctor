@@ -144,8 +144,7 @@ function RepoRow({ row, of }: { readonly row: Row; readonly of: string }) {
 /**
  * Each row with both a PR wait and a cost as a dot, wait across and cost up, so a repo that's both
  * faster and cheaper sits toward the bottom left: this repo's dot named, in its score's colour, the
- * rest named when pointed at. A line under it counts the rows without a cost. Fewer than two such
- * rows draw nothing.
+ * rest named when pointed at. Fewer than two such rows draw nothing.
  */
 function WaitAndCost({
   rows,
@@ -161,33 +160,23 @@ function WaitAndCost({
   );
   if (both.length < 2) return null;
 
-  const missing = rows.length - both.length;
-
   return (
-    <div className="flex flex-col gap-3">
-      <Scatter
-        label={`PR wait p50 against cost per merged PR: ${both
-          .map(({ row, x, y }) => `${row.repo} ${minutesWords(x)}, ${usdWords(y)}`)
-          .join('; ')}.`}
-        points={both.map((point) => ({
-          key: point.row.repo,
-          name: nameOf(point.row.repo),
-          x: point.x,
-          y: point.y,
-          marked: point.row.own,
-        }))}
-        x={{ name: 'wait', words: minutesWords, tick: (minutes) => `${minutesTick(minutes)} min` }}
-        y={{ name: 'cost', words: usdWords, tick: usdTick }}
-        tone={toneOf(score)}
-        best="Cheaper and quicker to merge"
-      />
-      {missing > 0 && (
-        <p className="text-body-s text-muted-foreground">
-          {missing === 1 ? '1 repo has' : `${missing} repos have`} no cost yet; costs appear as they
-          are re-measured.
-        </p>
-      )}
-    </div>
+    <Scatter
+      label={`PR wait p50 against cost per merged PR: ${both
+        .map(({ row, x, y }) => `${row.repo} ${minutesWords(x)}, ${usdWords(y)}`)
+        .join('; ')}.`}
+      points={both.map((point) => ({
+        key: point.row.repo,
+        name: nameOf(point.row.repo),
+        x: point.x,
+        y: point.y,
+        marked: point.row.own,
+      }))}
+      x={{ name: 'wait', words: minutesWords, tick: (minutes) => `${minutesTick(minutes)} min` }}
+      y={{ name: 'cost', words: usdWords, tick: usdTick }}
+      tone={toneOf(score)}
+      best="Cheaper and quicker to merge"
+    />
   );
 }
 

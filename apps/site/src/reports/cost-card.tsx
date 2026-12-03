@@ -24,6 +24,7 @@ import {
   type CostPoint,
   type CostRead,
   costStanding,
+  type Overhead,
   type ProviderQueue,
   queueTailSec,
   secondsWords,
@@ -33,6 +34,7 @@ import {
   usdTick,
   usdWords,
 } from './cost';
+import { type Concern, ConcernMark, concernFill } from './concern-mark';
 import { compareHref, type OtherRunner, otherRunnersOf } from './other-runners';
 import type { StoredReport } from './report';
 import { ReportCard } from './report-card';
@@ -445,8 +447,19 @@ function OtherRunners({ report }: { readonly report: StoredReport }) {
 }
 
 /**
+ * How much each overhead needs looking at: rounding and cancelled runs are spend worth watching,
+ * failed runs a problem, and an OS matrix's other legs, which may be what the repo needs, neither.
+ */
+const concernOf: Readonly<Record<Overhead['kind'], Concern | undefined>> = {
+  rounding: 'watch',
+  cancelled: 'watch',
+  failed: 'problem',
+  legs: undefined,
+};
+
+/**
  * What the bill holds beside the work: rounding, the runs that were cancelled or failed, and an OS
- * matrix's other legs, each named, what it's a share of, a bar of that share out of the whole and
+ * matrix's other legs, each marked and its bar coloured by how much it needs looking at, each named, what it's a share of, a bar of that share out of the whole and
  * the share in words. Each its own bar, as they're shares of different wholes and can overlap.
  * Nothing for a report that holds none of them.
  */
@@ -469,30 +482,42 @@ function Beside({ cost }: { readonly cost: Cost }) {
       }
     >
       <ul className="flex flex-col gap-2.5">
-        {cost.beside.map((each) => (
-          <li
-            key={each.name}
-            className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-4 gap-y-1 sm:grid-cols-[minmax(0,15rem)_minmax(0,1fr)_3.5rem]"
-          >
-            <span className="flex min-w-0 flex-col">
-              <span className="truncate text-body-s">{each.name}</span>
-              <span className="text-caption text-muted-foreground">of {each.of}</span>
-            </span>
-            <span
-              aria-hidden="true"
-              className="col-span-2 row-start-2 h-2 rounded-full bg-muted sm:col-span-1 sm:row-start-auto"
+        {cost.beside.map((each) => {
+          const concern = concernOf[each.kind];
+
+          return (
+            <li
+              key={each.name}
+              className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-4 gap-y-1 sm:grid-cols-[minmax(0,15rem)_minmax(0,1fr)_3.5rem]"
             >
+              <span className="flex min-w-0 items-start gap-2">
+                <span className="flex w-4 shrink-0 pt-0.5">
+                  {concern !== undefined && <ConcernMark concern={concern} />}
+                </span>
+                <span className="flex min-w-0 flex-col">
+                  <span className="truncate text-body-s">{each.name}</span>
+                  <span className="text-caption text-muted-foreground">of {each.of}</span>
+                </span>
+              </span>
               <span
-                className="block h-full rounded-full bg-foreground/40"
-                style={{ width: `${Math.max(1, Math.min(1, each.share) * 100).toFixed(1)}%` }}
-              />
-            </span>
-            <span className="text-right font-mono text-mono-s tabular-nums">
-              {shareWords(each.share)}
-              <span className="sr-only"> {each.words}</span>
-            </span>
-          </li>
-        ))}
+                aria-hidden="true"
+                className="col-span-2 row-start-2 h-2 rounded-full bg-muted sm:col-span-1 sm:row-start-auto"
+              >
+                <span
+                  className={cn(
+                    'block h-full rounded-full',
+                    concern === undefined ? 'bg-foreground/40' : concernFill[concern],
+                  )}
+                  style={{ width: `${Math.max(1, Math.min(1, each.share) * 100).toFixed(1)}%` }}
+                />
+              </span>
+              <span className="text-right font-mono text-mono-s tabular-nums">
+                {shareWords(each.share)}
+                <span className="sr-only"> {each.words}</span>
+              </span>
+            </li>
+          );
+        })}
       </ul>
     </Part>
   );

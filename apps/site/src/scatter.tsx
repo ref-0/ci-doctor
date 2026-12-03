@@ -275,7 +275,7 @@ export function Scatter({
         {best !== undefined && (
           <>
             <span />
-            <span className="mt-1 flex items-center gap-1 font-sans text-caption text-muted-foreground">
+            <span className="mt-3 flex items-center gap-1 font-sans text-caption text-muted-foreground">
               <svg
                 viewBox="0 0 12 12"
                 className="size-3"

@@ -76,8 +76,9 @@ export interface Cost {
   readonly steps: ReadonlyArray<SlowStep>;
 }
 
-/** One thing the bill holds beside the work: its share of the cost or of the job minutes, its short name, and its words after the share. */
+/** One thing the bill holds beside the work: which it is, its share of the cost or of the job minutes, its short name, and its words after the share. */
 export interface Overhead {
+  readonly kind: 'rounding' | 'cancelled' | 'failed' | 'legs';
   readonly share: number;
   readonly name: string;
   readonly of: 'cost' | 'job minutes';
@@ -99,31 +100,43 @@ const SLIVER = 0.005;
  */
 export const besideTheWork = (efficiency: StoredReport['efficiency']): ReadonlyArray<Overhead> => {
   const line = (
+    kind: Overhead['kind'],
     share: number | null | undefined,
     name: string,
     of: Overhead['of'],
     words: string,
   ): ReadonlyArray<Overhead> =>
-    share === null || share === undefined || share < SLIVER ? [] : [{ share, name, of, words }];
+    share === null || share === undefined || share < SLIVER
+      ? []
+      : [{ kind, share, name, of, words }];
   const legs = efficiency.osMatrix?.jobs?.[0];
 
   return [
     ...line(
+      'rounding',
       efficiency.roundingShare,
       'Whole-minute rounding',
       'cost',
       'of cost from whole-minute billing rounding',
     ),
     ...line(
+      'cancelled',
       efficiency.cancelledShare,
       'Cancelled runs',
       'job minutes',
       'of job minutes in cancelled runs',
     ),
-    ...line(efficiency.failedShare, 'Failed runs', 'job minutes', 'of job minutes in failed runs'),
+    ...line(
+      'failed',
+      efficiency.failedShare,
+      'Failed runs',
+      'job minutes',
+      'of job minutes in failed runs',
+    ),
     ...(legs === undefined
       ? []
       : line(
+          'legs',
           efficiency.osMatrix?.minutesShare,
           `macOS and Windows legs of ${legs}`,
           'job minutes',
