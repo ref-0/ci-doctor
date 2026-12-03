@@ -199,7 +199,7 @@ export function FeaturesCard({ runner }: { readonly runner: Runner }) {
       description={
         <>
           Read from {runner.name}&rsquo;s docs on{' '}
-          <time dateTime={FEATURES_READ}>{dateWords(FEATURES_READ)}</time>. &ldquo;Not stated&rdquo;
+          <time dateTime={FEATURES_READ}>{dateWords(FEATURES_READ)}</time>. &ldquo;Unknown&rdquo;
           means their docs don&rsquo;t mention it, not that it&rsquo;s missing.
         </>
       }
@@ -207,7 +207,7 @@ export function FeaturesCard({ runner }: { readonly runner: Runner }) {
       action={
         <span className="font-mono text-mono-s text-muted-foreground tabular-nums">
           {tally.yes} of {tally.all} yes
-          {tally.unknown > 0 && ` · ${tally.unknown} not stated`}
+          {tally.unknown > 0 && ` · ${tally.unknown} unknown`}
         </span>
       }
     >

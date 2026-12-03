@@ -345,7 +345,7 @@ export function PriceCard({
               theirs={github === undefined ? undefined : githubMonthOf(github.usd, minutes, 1)}
               runner={runner}
               detail={[
-                `Billed ${minutesWords(billedMinutes(runner, minutes))} (${billed ?? 'increment not stated'})`,
+                `Billed ${minutesWords(billedMinutes(runner, minutes))} (${billed ?? 'increment unknown'})`,
                 github === undefined
                   ? undefined
                   : `${minutesWords(githubMonthOf(1, minutes, 1))} on GitHub`,

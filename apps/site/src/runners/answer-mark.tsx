@@ -10,7 +10,7 @@ export const answerWords: Readonly<Record<Answer, string>> = {
   soon: 'Soon',
   cap: 'Cap',
   alert: 'Alert',
-  unknown: 'Not stated',
+  unknown: 'Unknown',
 };
 
 /**
@@ -61,7 +61,7 @@ export function AnswerLegend({ arm = false }: { readonly arm?: boolean }) {
   const marks: ReadonlyArray<readonly [Answer, string]> = [
     ['yes', 'Yes'],
     ['no', 'No'],
-    ['unknown', 'Not stated'],
+    ['unknown', 'Unknown'],
     ['soon', 'Coming soon'],
     ['cap', 'Stops jobs at limit'],
     ['alert', 'Alerts only'],

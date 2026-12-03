@@ -181,7 +181,7 @@ export const runnersMarkdown = () =>
   [
     '# Runners for GitHub Actions',
     '',
-    `List prices and features for ${runners.length} GitHub Actions runner providers, read from provider docs (features as of ${FEATURES_READ}). \`?\` means not stated, not absent. Each provider page lists all sizes and source links; [/runners.json](${origin}/runners.json) has the full structured data.`,
+    `List prices and features for ${runners.length} GitHub Actions runner providers, read from provider docs (features as of ${FEATURES_READ}). \`?\` means unknown, not absent. Each provider page lists all sizes and source links; [/runners.json](${origin}/runners.json) has the full structured data.`,
     '',
     row([
       'Provider',

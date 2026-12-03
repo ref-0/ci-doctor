@@ -152,7 +152,7 @@ function PriceFact({ runner }: { readonly runner: Runner }) {
 /** How a job's time is billed, and what that does to a short job. */
 function BillingFact({ runner }: { readonly runner: Runner }) {
   if (runner.billedBy === undefined)
-    return <Fact label="Billing" value="–" line="Billing increment not stated." />;
+    return <Fact label="Billing" value="–" line="Billing increment unknown." />;
 
   if (runner.billedBy === 'second')
     return <Fact label="Billing" value="Per second" line="A 20-second job bills for 20 seconds." />;
