@@ -1,3 +1,5 @@
+import { Fragment } from 'react';
+
 /** One side of a pair: whose it is, its amount, and its words. */
 export interface Side {
   readonly name: string;
@@ -7,20 +9,20 @@ export interface Side {
 
 /**
  * Two amounts as bars on one scale, the larger the full width: the provider's in the site's blue
- * and GitHub's in gray, each named on its left and given in words on its right, so the
- * difference shows by length and reads in numbers. For the eye only: the words around it say the
+ * and GitHub's in gray, each named on its left and given in words on its right, on one grid so
+ * both tracks end together. The difference shows by length and reads in numbers. For the eye only: the words around it say the
  * same for a screen reader.
  */
 export function VersusBars({ ours, theirs }: { readonly ours: Side; readonly theirs: Side }) {
   const most = Math.max(ours.value, theirs.value);
 
   return (
-    <div aria-hidden="true" className="flex flex-col gap-1.5">
+    <div
+      aria-hidden="true"
+      className="grid grid-cols-[4.5rem_minmax(0,1fr)_minmax(4.5rem,auto)] items-center gap-x-2 gap-y-1.5 text-caption"
+    >
       {[ours, theirs].map((side, at) => (
-        <div
-          key={at}
-          className="grid grid-cols-[4.5rem_minmax(0,1fr)_auto] items-center gap-2 text-caption"
-        >
+        <Fragment key={at}>
           <span className="truncate text-muted-foreground">{side.name}</span>
           <span className="h-1.5 min-w-0 rounded-full bg-muted">
             <span
@@ -30,8 +32,10 @@ export function VersusBars({ ours, theirs }: { readonly ours: Side; readonly the
               }}
             />
           </span>
-          <span className="font-mono text-muted-foreground tabular-nums">{side.words}</span>
-        </div>
+          <span className="text-right font-mono text-muted-foreground tabular-nums">
+            {side.words}
+          </span>
+        </Fragment>
       ))}
     </div>
   );
