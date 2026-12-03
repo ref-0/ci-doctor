@@ -312,7 +312,10 @@ function RunnerLine({
         className={cn('py-2 pr-2 font-mono text-mono-s', groupStart, best.price && bestCell)}
       >
         {runner.usdAt4 === null ? (
-          <span className="text-muted-foreground">n/a</span>
+          <span className="text-faint">
+            <span aria-hidden="true">·</span>
+            <span className="sr-only">Not listed</span>
+          </span>
         ) : (
           <CellMeasure
             share={runner.usdAt4 / dearest}

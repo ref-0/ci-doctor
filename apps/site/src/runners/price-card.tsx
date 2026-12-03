@@ -180,7 +180,10 @@ function EveryPrice({ runner }: { readonly runner: Runner }) {
                 </TableCell>
                 <TableCell className="pr-0 text-right font-mono text-mono-s tabular-nums">
                   {line.usd === null ? (
-                    <span className="text-muted-foreground">n/a</span>
+                    <span className="text-faint">
+                      <span aria-hidden="true">·</span>
+                      <span className="sr-only">Not listed</span>
+                    </span>
                   ) : (
                     perMinuteWords(line.usd)
                   )}
