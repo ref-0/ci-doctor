@@ -93,8 +93,8 @@ export function LandingPage({ play }: { readonly play?: boolean | undefined }) {
             <ExperimentalBadge />
           </div>
           <p className="text-body-s text-muted-foreground">
-            Get a CI score out of 100 against similar-sized repos. Run this locally, or check a
-            public repo. <Link href="/scores">View Scores</Link>
+            Get a CI score out of 100 against similar-sized repos. Run this in your repo, or look up
+            a public repo. <Link href="/scores">View Scores</Link>
           </p>
           <div className="flex max-w-[40rem] flex-col gap-2 pt-2">
             <ScoreBlock />
