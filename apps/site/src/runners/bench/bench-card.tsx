@@ -52,36 +52,24 @@ const valueWords = (column: BenchColumn, value: number) =>
   column.metric === undefined ? perMinuteWords(value) : medianWords(value);
 
 /**
- * A measured runner's size, quietly, beside its provider's name: "4 vCPUs · 14.7 GiB". Below
- * 640 px it's left out, so the held column leaves the numbers room; the provider's page has it.
+ * A measured runner's size, in a quiet line under its provider's name: "4 vCPUs · 14.7 GiB".
+ * Pointed at, it gives the runner's `runs-on` label in a hint; its provider's page has the label
+ * with a button that copies it.
  */
-function SizeOf({ measured }: { readonly measured: Measured }) {
-  return (
-    <span className="hidden font-mono text-caption text-muted-foreground tabular-nums sm:inline">
-      {[
-        countOf(measured.vcpus, 'vCPU', 'vCPUs'),
-        measured.memoryGib === null ? undefined : `${measured.memoryGib} GiB`,
-      ]
-        .flatMap((part) => (part === undefined ? [] : [part]))
-        .join(' · ')}
-    </span>
-  );
-}
-
-/**
- * A measured runner's `runs-on` label, under its provider's name, in a quiet line, whole wherever
- * the table fits and cut short on a phone, then whole in a hint. Its provider's page has
- * it with a button that copies it.
- */
-export function LabelOf({ measured }: { readonly measured: Measured }) {
+export function SizeOf({ measured }: { readonly measured: Measured }) {
   return (
     <Tooltip>
       <TooltipTrigger
         render={
-          <code className="block max-w-[8.5rem] truncate font-mono text-caption text-muted-foreground sm:max-w-[16rem]" />
+          <span className="block w-fit font-mono text-caption whitespace-nowrap text-muted-foreground tabular-nums" />
         }
       >
-        {measured.label}
+        {[
+          countOf(measured.vcpus, 'vCPU', 'vCPUs'),
+          measured.memoryGib === null ? undefined : `${measured.memoryGib} GiB`,
+        ]
+          .flatMap((part) => (part === undefined ? [] : [part]))
+          .join(' · ')}
       </TooltipTrigger>
       <TooltipContent className="font-mono">{measured.label}</TooltipContent>
     </Tooltip>
@@ -124,8 +112,7 @@ function BenchLine({
         picked={picked}
         full={full}
         onPick={onPick}
-        beside={<SizeOf measured={measured} />}
-        detail={<LabelOf measured={measured} />}
+        detail={<SizeOf measured={measured} />}
       />
       {benchColumns.map((column) => {
         const value = valueIn(row, column);

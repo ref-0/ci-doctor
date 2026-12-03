@@ -15,8 +15,8 @@ export const heldCell = cn(
  * A row's provider, held at the table's left: a box that picks it to compare, where it can be,
  * then its mark and name, leading to its page, GitHub's own named as what the others are set
  * against. `quiet` draws its name in the muted ink, for a provider listed without numbers.
- * `beside` follows the name on its line, quietly, and `detail` is a second line under the mark
- * and name, in the Baseline's place: such as the size and label of the runner a row is of.
+ * `beside` follows the name on its line, quietly, and `detail` is a second line under the
+ * name, lined up with it, in the Baseline's place: such as the size of the runner a row is of.
  */
 export function ProviderCell({
   runner,
@@ -86,7 +86,7 @@ export function ProviderCell({
               {link}
               {beside}
             </span>
-            {detail}
+            <span className="pl-[calc(--spacing(5)+--spacing(2.5))]">{detail}</span>
           </span>
         )}
       </span>
