@@ -26,9 +26,6 @@ export interface ScatterAxis {
 /** A place along an axis as a CSS length, `share` of the way. */
 const along = (share: number) => `${(share * 100).toFixed(2)}%`;
 
-/** Whether a gridline is inside the plot rather than on its edge, which has no frame. */
-const inside = (share: number) => share > 0.001 && share < 0.999;
-
 /**
  * Where each side puts a name, against its dot's box of 24 px: beside it, a pixel off; over or
  * under it, from 6 px left of its centre, 8 px off. `placeNames` lays them out by the same lengths.
@@ -84,7 +81,7 @@ function XTicks({
 
 /**
  * Two amounts of each point as a dot, both on log scales, less of each toward the bottom left:
- * round values ruled faintly with no frame round the plot, the page's own dot larger and coloured in a halo, its name beside it
+ * round values ruled faintly, the page's own dot larger and coloured in a halo, its name beside it
  * where it covers the fewest dots. A point with a `mark` draws it in place of its dot. Pointing at one names it and gives both
  * amounts in a tooltip beside it. For the eye: `label` and the table beside it say the same for a
  * screen reader. Fewer than two points draw nothing.
@@ -181,27 +178,23 @@ export function Scatter({
         </div>
         <div
           ref={plot}
-          className="relative h-56 sm:h-72"
+          className="relative h-56 border-b border-l border-border sm:h-72"
           onPointerLeave={() => setPointed(undefined)}
         >
-          {yAxis.ticks
-            .filter((tick) => inside(placeOn(yAxis, tick)))
-            .map((tick) => (
-              <span
-                key={tick}
-                className="absolute inset-x-0 border-t border-dashed border-border/70"
-                style={{ top: along(1 - placeOn(yAxis, tick)) }}
-              />
-            ))}
-          {xAxis.ticks
-            .filter((tick) => inside(placeOn(xAxis, tick)))
-            .map((tick) => (
-              <span
-                key={tick}
-                className="absolute inset-y-0 border-l border-dashed border-border/70"
-                style={{ left: along(placeOn(xAxis, tick)) }}
-              />
-            ))}
+          {yAxis.ticks.map((tick) => (
+            <span
+              key={tick}
+              className="absolute inset-x-0 border-t border-dashed border-border/70"
+              style={{ top: along(1 - placeOn(yAxis, tick)) }}
+            />
+          ))}
+          {xAxis.ticks.map((tick) => (
+            <span
+              key={tick}
+              className="absolute inset-y-0 border-l border-dashed border-border/70"
+              style={{ left: along(placeOn(xAxis, tick)) }}
+            />
+          ))}
           {drawn.map((point) => {
             const { across, up } = placed(point);
             const isPointed = pointed === point;
