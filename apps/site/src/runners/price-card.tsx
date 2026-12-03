@@ -1,5 +1,4 @@
 import {
-  Button,
   Input,
   Link,
   Select,
@@ -15,11 +14,11 @@ import {
   TableRow,
   ToggleGroup,
   ToggleGroupItem,
-  useFold,
 } from '@ref0/ui';
 import { countOf } from '@ref0/ui/lib';
 import { useState } from 'react';
 
+import { Fold } from '../fold';
 import { dateWords } from '../reports/report-words';
 import { InsetTile, TileLabel } from '../inset-tile';
 import { ReportCard } from '../reports/report-card';
@@ -127,17 +126,11 @@ function Amount({
   );
 }
 
-/** How many list prices show before Show more opens the rest. */
-const FIRST_PRICES = 5;
-
-/** Every list price the catalogue holds for the provider, a row each: the first five, then Show more. */
+/**
+ * Every list price the catalogue holds for the provider, a row each. Past five, it's held to its
+ * first rows, the last fading under a scrim with Show more, as a long prompt is.
+ */
 function EveryPrice({ runner }: { readonly runner: Runner }) {
-  const fold = useFold(runner.prices, {
-    show: FIRST_PRICES,
-    page: runner.prices.length,
-    noun: 'prices',
-  });
-
   return (
     <section aria-labelledby="every-price" className="flex flex-col gap-2">
       <h3 id="every-price" className="flex items-center gap-2 text-body-s font-medium">
@@ -146,48 +139,41 @@ function EveryPrice({ runner }: { readonly runner: Runner }) {
           {runner.prices.length}
         </span>
       </h3>
-      <Table>
-        <TableHeader>
-          <TableRow className="hover:bg-transparent">
-            <TableHead className="pl-0">Platform</TableHead>
-            <TableHead>Size</TableHead>
-            <TableHead>Label</TableHead>
-            <TableHead className="pr-0 text-right">Per minute</TableHead>
-          </TableRow>
-        </TableHeader>
-        <TableBody>
-          {fold.shown.map((line, i) => (
-            <TableRow key={`${line.system} ${line.size} ${line.label ?? ''}`} ref={fold.itemRef(i)}>
-              <TableCell className="pl-0">{systemWords[line.system]}</TableCell>
-              <TableCell>{line.size}</TableCell>
-              <TableCell className="py-1.5">
-                {line.label === undefined ? (
-                  <span className="text-muted-foreground">–</span>
-                ) : (
-                  <RunnerLabel label={line.label} />
-                )}
-              </TableCell>
-              <TableCell className="pr-0 text-right font-mono text-mono-s tabular-nums">
-                {line.usd === null ? (
-                  <span className="text-muted-foreground">not listed</span>
-                ) : (
-                  perMinuteWords(line.usd)
-                )}
-              </TableCell>
+      <Fold height="max-h-64">
+        {/* Its frame scrolls across, so it would shrink to the fold and hide what overflows. */}
+        <Table containerClassName="shrink-0">
+          <TableHeader>
+            <TableRow className="hover:bg-transparent">
+              <TableHead className="pl-0">Platform</TableHead>
+              <TableHead>Size</TableHead>
+              <TableHead>Label</TableHead>
+              <TableHead className="pr-0 text-right">Per minute</TableHead>
             </TableRow>
-          ))}
-        </TableBody>
-      </Table>
-      {fold.rest > 0 && (
-        <Button
-          variant="ghost"
-          size="xs"
-          className="-ml-1.5 w-fit text-muted-foreground hover:text-foreground"
-          onClick={fold.more}
-        >
-          Show more
-        </Button>
-      )}
+          </TableHeader>
+          <TableBody>
+            {runner.prices.map((line) => (
+              <TableRow key={`${line.system} ${line.size} ${line.label ?? ''}`}>
+                <TableCell className="pl-0">{systemWords[line.system]}</TableCell>
+                <TableCell>{line.size}</TableCell>
+                <TableCell className="py-1.5">
+                  {line.label === undefined ? (
+                    <span className="text-muted-foreground">–</span>
+                  ) : (
+                    <RunnerLabel label={line.label} />
+                  )}
+                </TableCell>
+                <TableCell className="pr-0 text-right font-mono text-mono-s tabular-nums">
+                  {line.usd === null ? (
+                    <span className="text-muted-foreground">not listed</span>
+                  ) : (
+                    perMinuteWords(line.usd)
+                  )}
+                </TableCell>
+              </TableRow>
+            ))}
+          </TableBody>
+        </Table>
+      </Fold>
     </section>
   );
 }
@@ -285,7 +271,7 @@ function Pickers({
  * The provider's price, worked out for the visitor: they pick a system and a size, and put in a
  * job's minutes and its runs a month; the card gives the price a minute, a job and a month, each
  * beside GitHub's for the same size, or its nearest, billed as each bills. Every list price is
- * under it, the first five until Show more. The picks are the page's query, so a price can be shared.
+ * under it, past five held under a scrim with Show more. The picks are the page's query, so a price can be shared.
  */
 export function PriceCard({
   runner,
