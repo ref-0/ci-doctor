@@ -3,18 +3,25 @@ import { ChevronDownIcon } from '@ref0/ui/icons';
 import { cn } from '@ref0/ui/lib';
 import { type ReactNode, useEffect, useRef, useState } from 'react';
 
+/** How far past its last whole row a fold held to rows reaches, under the scrim: about a row's height. */
+const PEEK_PX = 96;
+
 /**
  * Content held to a height: past it, its first lines show under a scrim with Show more, centred at
- * its foot, and Show less once it's open. Content that fits shows whole, with neither.
+ * its foot, and Show less once it's open. Content that fits shows whole, with neither. Held to
+ * `rows`, it shows a table's first rows whole, whatever their height, and the next under the scrim.
  */
 export function Fold({
   height = 'max-h-80',
+  rows,
   scrim = 'from-card',
   className,
   children,
 }: {
   /** The height it's held to, as a `max-h-*` class. */
   readonly height?: string;
+  /** The table rows it shows whole, in place of `height`. */
+  readonly rows?: number;
   /** The scrim's colour, as a `from-*` class: the ground it fades into. */
   readonly scrim?: string;
   readonly className?: string;
@@ -22,24 +29,43 @@ export function Fold({
 }) {
   const [open, setOpen] = useState(false);
   const [overflows, setOverflows] = useState(true);
+  const [heldPx, setHeldPx] = useState<number>();
   const body = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     const shown = body.current;
     if (shown === null || open) return;
 
-    const measure = () => setOverflows(shown.scrollHeight > shown.clientHeight + 1);
+    const measure = () => {
+      const last = rows === undefined ? undefined : shown.querySelectorAll('tbody tr')[rows - 1];
+      const held =
+        last === undefined
+          ? undefined
+          : last.getBoundingClientRect().bottom - shown.getBoundingClientRect().top + PEEK_PX;
+
+      setHeldPx(held);
+      setOverflows(shown.scrollHeight > (held ?? shown.clientHeight) + 1);
+    };
+
     measure();
     const observer = new ResizeObserver(measure);
     observer.observe(shown);
 
     return () => observer.disconnect();
-  }, [open]);
+  }, [open, rows]);
 
   return (
     <div className={cn('flex flex-col', className)}>
       <div className="relative">
-        <div ref={body} className={cn('flex flex-col gap-5', !open && `${height} overflow-hidden`)}>
+        <div
+          ref={body}
+          className={cn(
+            'flex flex-col gap-5',
+            !open && 'overflow-hidden',
+            !open && heldPx === undefined && height,
+          )}
+          style={!open && heldPx !== undefined ? { maxHeight: heldPx } : undefined}
+        >
           {children}
         </div>
         {!open && overflows && (

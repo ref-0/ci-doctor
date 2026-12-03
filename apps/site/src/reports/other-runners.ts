@@ -1,4 +1,5 @@
 import { type Measured, measured, medianOf } from '../runners/bench/bench';
+import { MOST_COMPARED } from '../runners/price-view';
 import { answerTo, GITHUB, type Need, needs, type Runner, runners } from '../runners/runners';
 import type { StoredReport } from './report';
 
@@ -131,6 +132,11 @@ export const otherRunnersOf = (report: StoredReport): OtherRunners | undefined =
   };
 };
 
-/** The Runners page narrowed to what the repo needs, cheapest first. */
-export const runnersHref = (asked: ReadonlyArray<Need>) =>
-  asked.length === 0 ? '/runners' : `/runners?need=${asked.join(',')}`;
+/** The page of the repo's provider now, compared with the first few listed beside it. */
+export const compareHref = ({ now, others }: OtherRunners) => {
+  const ids = others.slice(0, MOST_COMPARED).map(({ runner }) => runner.id);
+
+  return ids.length === 0
+    ? `/runners/${now.runner.id}`
+    : `/runners/${now.runner.id}?vs=${ids.join(',')}`;
+};

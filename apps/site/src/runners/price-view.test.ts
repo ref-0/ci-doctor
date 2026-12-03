@@ -1,14 +1,15 @@
 import { describe, expect, it } from 'vite-plus/test';
 
 import {
+  besideOf,
   billedMinutes,
   choicesOn,
-  githubBeside,
-  githubMonthOf,
+  comparedOf,
   monthOf,
   pricedOf,
   pricedSystems,
   providerSearchOf,
+  vsOf,
 } from './price-view';
 import { runnerById, type Runner } from './runners';
 
@@ -89,11 +90,42 @@ describe('the price worked out', () => {
   });
 });
 
-describe('GitHub’s runner beside it', () => {
+describe('another provider’s size beside it', () => {
   it('is its size of the same system, else the nearest', () => {
-    expect(githubBeside('linux', 4)).toMatchObject({ vcpus: 4, same: true });
-    expect(githubBeside('macos', 6)).toMatchObject({ vcpus: 5, same: false });
-    expect(githubBeside('macos', undefined)).toBeUndefined();
+    const github = named('github');
+
+    expect(besideOf(github, 'linux', 4)).toMatchObject({ vcpus: 4, same: true });
+    expect(besideOf(github, 'macos', 6)).toMatchObject({ vcpus: 5, same: false });
+    expect(besideOf(github, 'macos', undefined)).toBeUndefined();
+  });
+});
+
+describe('the providers a page compares with', () => {
+  const checklane = named('checklane');
+
+  it('are GitHub when the query names none, and no one on GitHub’s own page', () => {
+    expect(comparedOf(checklane, undefined).map(({ id }) => id)).toEqual(['github']);
+    expect(comparedOf(named('github'), undefined)).toEqual([]);
+    expect(comparedOf(checklane, 'none')).toEqual([]);
+  });
+
+  it('are the query’s, in its order, never the page’s own, and at most three', () => {
+    expect(comparedOf(checklane, 'depot,checklane,github').map(({ id }) => id)).toEqual([
+      'depot',
+      'github',
+    ]);
+    expect(providerSearchOf({ vs: 'depot,nobody,depot,github,blacksmith,namespace' }).vs).toBe(
+      'depot,github,blacksmith',
+    );
+    expect(providerSearchOf({ vs: 'none' }).vs).toBe('none');
+    expect(providerSearchOf({ vs: ['depot'] }).vs).toBeUndefined();
+  });
+
+  it('leave the query when they’re the usual ones', () => {
+    expect(vsOf(checklane, ['github'])).toBeUndefined();
+    expect(vsOf(checklane, [])).toBe('none');
+    expect(vsOf(named('github'), [])).toBeUndefined();
+    expect(vsOf(checklane, ['depot', 'github'])).toBe('depot,github');
   });
 });
 
@@ -103,7 +135,7 @@ describe('a month of jobs', () => {
 
     expect(billedMinutes(checklane, 2.5)).toBe(2.5);
     expect(monthOf(checklane, 0.004, 2.5, 1000)).toBeCloseTo(10);
-    expect(githubMonthOf(0.012, 2.5, 1000)).toBeCloseTo(36);
+    expect(monthOf(named('github'), 0.012, 2.5, 1000)).toBeCloseTo(36);
   });
 
   it('rounds up to the minute where the provider bills so, past its grace', () => {

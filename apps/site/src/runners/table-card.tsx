@@ -118,7 +118,7 @@ export function SortHead({
           <SortArrow on={on} ascending={ascending} />
         </button>
         {info !== undefined && (
-          <Info label={`About ${name}`} className="normal-case">
+          <Info label={`About ${name}`} className="-mr-[5px] normal-case">
             {info}
           </Info>
         )}

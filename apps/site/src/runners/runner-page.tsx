@@ -1,5 +1,12 @@
 import {
+  Button,
   Card,
+  DropdownMenu,
+  DropdownMenuCheckboxItem,
+  DropdownMenuContent,
+  DropdownMenuGroup,
+  DropdownMenuLabel,
+  DropdownMenuTrigger,
   Link,
   Table,
   TableBody,
@@ -8,6 +15,7 @@ import {
   TableHeader,
   TableRow,
 } from '@ref0/ui';
+import { CloseIcon, PlusIcon } from '@ref0/ui/icons';
 import { cn, countOf } from '@ref0/ui/lib';
 import type { ReactNode } from 'react';
 
@@ -17,13 +25,13 @@ import { RepoName } from '../reports/similar-repos';
 import { Info } from '../info';
 import { SitePage } from '../site-page';
 import { AnswerMark } from './answer-mark';
-import { againstGithub, githubOn, measuredOf, medianOf, medianWords, metrics } from './bench/bench';
+import { against, measuredBeside, measuredOf, medianOf, medianWords, metrics } from './bench/bench';
 import { BuildAbout } from './bench/build-about';
 import { MeasuredPart, systemOf } from './bench/measured-part';
 import { COMPARED_VCPUS } from './catalogue';
 import { FeaturesCard } from './features-card';
 import { PriceCard } from './price-card';
-import type { ProviderSearch } from './price-view';
+import { comparedOf, MOST_COMPARED, type ProviderSearch, vsOf } from './price-view';
 import { RunnerLabel } from './runner-label';
 import { RunnerMark } from './runner-mark';
 import {
@@ -34,10 +42,10 @@ import {
   type RepoOn,
   type Runner,
   type RunnerRead,
-  runnerById,
+  runners,
 } from './runners';
 import { BackLink } from './table-card';
-import { priceRatioWords, VersusBars } from './versus-bars';
+import { namesWords, priceRatioWords, rankWords, VersusBars } from './versus-bars';
 
 /** What a provider's page says of it to search engines and link previews. */
 export const runnerWords = (runner: Runner) => {
@@ -119,40 +127,52 @@ function Fact({
   );
 }
 
-const github = runnerById('github');
-
-/** What 4 vCPUs of Linux cost per minute, against GitHub's own. */
-function PriceFact({ runner }: { readonly runner: Runner }) {
+/**
+ * What 4 vCPUs of Linux cost per minute, against each provider it's compared with: one in words,
+ * several by where it places.
+ */
+function PriceFact({
+  runner,
+  compared,
+}: {
+  readonly runner: Runner;
+  readonly compared: ReadonlyArray<Runner>;
+}) {
+  const system = runner.armOnly ? 'linuxArm' : 'linux';
   const label = `${COMPARED_VCPUS}-vCPU Linux${runner.armOnly ? ' arm64' : ''}`;
-  const theirs = runner.armOnly ? github?.at4.linuxArm : github?.usdAt4;
   const more = { href: '#price', words: 'Price calculator' };
+  const theirs = compared.flatMap((other) => {
+    const usd = other.at4[system];
+
+    return usd === null ? [] : [{ name: other.name, value: usd, words: perMinuteWords(usd) }];
+  });
   if (runner.usdAt4 === null) return <Fact label={label} value="–" line="No public list price." />;
 
-  if (runner.name === GITHUB || theirs === undefined || theirs === null)
+  const ours = { name: runner.name, value: runner.usdAt4, words: perMinuteWords(runner.usdAt4) };
+  const [only] = theirs;
+  if (only === undefined)
     return (
       <Fact
         label={label}
-        value={perMinuteWords(runner.usdAt4)}
+        value={ours.words}
         unit="per minute"
-        line="Baseline for price comparisons."
+        line={runner.name === GITHUB ? 'Baseline for price comparisons.' : 'List price.'}
         more={more}
       />
     );
 
-  const ratio = priceRatioWords(runner.usdAt4, theirs).replace(/^./, (char) => char.toUpperCase());
+  const line =
+    theirs.length === 1
+      ? `${priceRatioWords(ours.value, only.value).replace(/^./, (char) => char.toUpperCase())} ${only.name}’s ${only.words}.`
+      : `${rankWords(
+          ours.value,
+          theirs.map(({ value }) => value),
+          { best: 'cheapest', worst: 'priciest', lower: true },
+        )} at list price.`;
 
   return (
-    <Fact
-      label={label}
-      value={perMinuteWords(runner.usdAt4)}
-      unit="per minute"
-      line={`${ratio} GitHub’s ${perMinuteWords(theirs)}.`}
-      more={more}
-    >
-      <VersusBars
-        ours={{ name: runner.name, value: runner.usdAt4, words: perMinuteWords(runner.usdAt4) }}
-        theirs={{ name: GITHUB, value: theirs, words: perMinuteWords(theirs) }}
-      />
+    <Fact label={label} value={ours.words} unit="per minute" line={line} more={more}>
+      <VersusBars ours={ours} theirs={theirs} />
     </Fact>
   );
 }
@@ -183,8 +203,18 @@ const redis = metrics.find(({ key }) => key === 'redisBuildSec');
 /** What the Build tile measures, behind its information button. */
 const buildInfo = <BuildAbout />;
 
-/** How its runner did on runnersbench's Redis build, a build that uses every core, against GitHub's. */
-function MeasuredFact({ runner }: { readonly runner: Runner }) {
+/**
+ * How its runner did on runnersbench's Redis build, a build that uses every core, against each
+ * compared provider's nearest runner of the same system: one as times faster, several by where it
+ * places.
+ */
+function MeasuredFact({
+  runner,
+  compared,
+}: {
+  readonly runner: Runner;
+  readonly compared: ReadonlyArray<Runner>;
+}) {
   const [first] = measuredOf(runner.id);
   const label = 'Build';
   const more = { href: '#measured', words: 'All benchmarks' };
@@ -192,28 +222,65 @@ function MeasuredFact({ runner }: { readonly runner: Runner }) {
     return <Fact label={label} value="–" line="Not measured by runnersbench." info={buildInfo} />;
 
   const ours = medianOf(first, 'redisBuildSec');
-  const theirs = githubOn(first.system);
-  const theirsSec = theirs === undefined ? null : medianOf(theirs, 'redisBuildSec');
-  const times = againstGithub(first, redis);
+  const beside = compared.flatMap((other) => {
+    const each = measuredBeside(other.id, first);
+    const seconds = each === undefined ? null : medianOf(each, 'redisBuildSec');
+
+    return each === undefined || seconds === null ? [] : [{ other, each, seconds }];
+  });
   if (ours === null)
     return <Fact label={label} value="–" line="No build benchmark yet." info={buildInfo} />;
 
-  if (times === null || theirsSec === null)
+  const bars = (
+    <VersusBars
+      ours={{ name: runner.name, value: ours, words: `${medianWords(ours)} s` }}
+      theirs={beside.map(({ other, seconds }) => ({
+        name: other.name,
+        value: seconds,
+        words: `${medianWords(seconds)} s`,
+      }))}
+    />
+  );
+  const [only] = beside;
+  const times = only === undefined ? null : against(first, only.each, redis);
+  if (only === undefined || times === null)
     return (
       <Fact
         label={label}
         value={medianWords(ours)}
         unit="s"
-        line={`Baseline on ${first.label}.`}
+        line={
+          compared.length === 0
+            ? `${runner.name === GITHUB ? 'Baseline' : 'Measured'} on ${first.label}.`
+            : `${namesWords(compared.map(({ name }) => name))} not measured on ${systemOf(first)}.`
+        }
         more={more}
         info={buildInfo}
       />
     );
 
+  if (beside.length > 1)
+    return (
+      <Fact
+        label={label}
+        value={medianWords(ours)}
+        unit="s"
+        line={`${rankWords(
+          ours,
+          beside.map(({ seconds }) => seconds),
+          { best: 'fastest', worst: 'slowest', lower: true },
+        )}, nearest sizes on ${systemOf(first)}.`}
+        more={more}
+        info={buildInfo}
+      >
+        {bars}
+      </Fact>
+    );
+
   const line =
-    theirs !== undefined && first.vcpus !== theirs.vcpus
-      ? `${medianWords(ours)} s (${first.vcpus} vCPUs) vs. GitHub’s ${medianWords(theirsSec)} s (${theirs.vcpus} vCPUs).`
-      : `${medianWords(ours)} s vs. GitHub’s ${medianWords(theirsSec)} s (${first.vcpus}-vCPU ${systemOf(first)}).`;
+    first.vcpus !== only.each.vcpus
+      ? `${medianWords(ours)} s (${first.vcpus} vCPUs) vs. ${only.other.name}’s ${medianWords(only.seconds)} s (${only.each.vcpus} vCPUs).`
+      : `${medianWords(ours)} s vs. ${only.other.name}’s ${medianWords(only.seconds)} s (${first.vcpus}-vCPU ${systemOf(first)}).`;
 
   return (
     <Fact
@@ -224,10 +291,7 @@ function MeasuredFact({ runner }: { readonly runner: Runner }) {
       more={more}
       info={buildInfo}
     >
-      <VersusBars
-        ours={{ name: runner.name, value: ours, words: `${medianWords(ours)} s` }}
-        theirs={{ name: GITHUB, value: theirsSec, words: `${medianWords(theirsSec)} s` }}
-      />
+      {bars}
     </Fact>
   );
 }
@@ -362,14 +426,93 @@ function Repos({ runner, read }: { readonly runner: Runner; readonly read: Runne
   );
 }
 
+/** The providers to compare with, GitHub first and the rest by name. */
+const choices = runners.toSorted(
+  (a, b) => Number(b.name === GITHUB) - Number(a.name === GITHUB) || a.name.localeCompare(b.name),
+);
+
 /**
- * One provider's page. It leads with the four facts someone choosing a runner wants: what 4 vCPUs
- * cost a minute against GitHub, how a job is billed, how its runner measured against GitHub's,
- * and the systems it runs. Then the Price card works a price out for the visitor's own jobs, with
- * every list price a press away; Features answers each question in words, how it works there and
- * its source a press away; How it measured draws runnersbench's medians against GitHub's; and the
- * scored repos on it close. Everything but the repos comes from the scorer's catalogue, and all of
- * it is in `/runners.json` and `/runners.md`.
+ * Who the page compares with: each a chip with its mark and a button that drops it, then a menu of
+ * every other provider to tick, up to three at once. GitHub is the usual one, and the facts, the
+ * Price card and Benchmarks each set the provider against every one ticked.
+ */
+function ComparePicker({
+  runner,
+  compared,
+  onCompared,
+}: {
+  readonly runner: Runner;
+  readonly compared: ReadonlyArray<Runner>;
+  readonly onCompared: (ids: ReadonlyArray<string>) => void;
+}) {
+  const ids = compared.map(({ id }) => id);
+  const full = ids.length >= MOST_COMPARED;
+
+  return (
+    <div className="flex flex-wrap items-center gap-2">
+      {compared.length > 0 && (
+        <span className="text-body-s text-muted-foreground">Compared with</span>
+      )}
+      {compared.map((other) => (
+        <span
+          key={other.id}
+          className="inline-flex h-8 items-center gap-1.5 rounded-full border bg-card pr-1 pl-1.5 text-body-s"
+        >
+          <RunnerMark id={other.id} />
+          {other.name}
+          <button
+            type="button"
+            aria-label={`Stop comparing with ${other.name}`}
+            onClick={() => onCompared(ids.filter((id) => id !== other.id))}
+            className="inline-flex size-6 items-center justify-center rounded-full text-muted-foreground hover:bg-muted hover:text-foreground"
+          >
+            <CloseIcon className="size-3.5" />
+          </button>
+        </span>
+      ))}
+      <DropdownMenu>
+        <DropdownMenuTrigger render={<Button variant="ghost" size="sm" />}>
+          <PlusIcon />
+          {compared.length === 0 ? 'Compare with…' : 'Add'}
+        </DropdownMenuTrigger>
+        <DropdownMenuContent align="start" className="max-h-80">
+          <DropdownMenuGroup>
+            <DropdownMenuLabel>Compare with, up to {MOST_COMPARED}</DropdownMenuLabel>
+            {choices
+              .filter((other) => other.id !== runner.id)
+              .map((other) => {
+                const checked = ids.includes(other.id);
+
+                return (
+                  <DropdownMenuCheckboxItem
+                    key={other.id}
+                    checked={checked}
+                    disabled={full && !checked}
+                    onCheckedChange={(next: boolean) =>
+                      onCompared(next ? [...ids, other.id] : ids.filter((id) => id !== other.id))
+                    }
+                  >
+                    <RunnerMark id={other.id} />
+                    {other.name}
+                  </DropdownMenuCheckboxItem>
+                );
+              })}
+          </DropdownMenuGroup>
+        </DropdownMenuContent>
+      </DropdownMenu>
+    </div>
+  );
+}
+
+/**
+ * One provider's page. Under its name, who it's compared with: GitHub unless the visitor picks
+ * others, up to three. It leads with the four facts someone choosing a runner wants: what 4 vCPUs
+ * cost a minute, how a job is billed, how its runner measured, each of the first and third against
+ * every compared provider, and the systems it runs. Then the Price card works a price out for the
+ * visitor's own jobs, with every list price a press away; Features answers each question in words,
+ * how it works there and its source a press away; Benchmarks draws runnersbench's medians against
+ * the compared providers'; and the scored repos on it close. Everything but the repos comes from
+ * the scorer's catalogue, and all of it is in `/runners.json` and `/runners.md`.
  */
 export function RunnerPage({
   runner,
@@ -382,6 +525,8 @@ export function RunnerPage({
   readonly search: ProviderSearch;
   readonly onSearch: (search: ProviderSearch) => void;
 }) {
+  const compared = comparedOf(runner, search.vs);
+
   return (
     <SitePage width="report">
       <div className="flex flex-col gap-8 pt-8">
@@ -401,19 +546,26 @@ export function RunnerPage({
           </div>
         </header>
 
+        <ComparePicker
+          runner={runner}
+          compared={compared}
+          onCompared={(ids) => onSearch({ ...search, vs: vsOf(runner, ids) })}
+        />
+
         <ul className="m-0 grid list-none grid-cols-1 gap-3 p-0 sm:grid-cols-2 lg:grid-cols-4">
-          <PriceFact runner={runner} />
+          <PriceFact runner={runner} compared={compared} />
           <BillingFact runner={runner} />
-          <MeasuredFact runner={runner} />
+          <MeasuredFact runner={runner} compared={compared} />
           <SystemsFact runner={runner} />
         </ul>
 
-        <PriceCard runner={runner} search={search} onSearch={onSearch} />
+        <PriceCard runner={runner} compared={compared} search={search} onSearch={onSearch} />
 
         <FeaturesCard runner={runner} />
 
         <MeasuredPart
           runner={runner}
+          compared={compared}
           measured={search.measured}
           onMeasured={(measured) => onSearch({ ...search, measured })}
         />

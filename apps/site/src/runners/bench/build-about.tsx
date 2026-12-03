@@ -1,6 +1,6 @@
 import { Link } from '@ref0/ui';
 
-import { BENCH } from './bench';
+import { BENCH, type Metric } from './bench';
 
 /** What a Build number measures, for the information button beside one. */
 export function BuildAbout() {
@@ -15,5 +15,26 @@ export function BuildAbout() {
         Your own build’s speed also depends on its cache, disk and how much of it runs in parallel.
       </p>
     </>
+  );
+}
+
+/** What a measure is, behind the information button beside its name: Build's own words, or its meaning. */
+export function MetricAbout({ metric }: { readonly metric: Metric }) {
+  if (metric.key === 'redisBuildSec') return <BuildAbout />;
+
+  return (
+    <p>
+      {metric.means} {metric.better === 'lower' ? 'Lower' : 'Higher'} is better.
+    </p>
+  );
+}
+
+/** What a Build cost is, behind the information button beside one. */
+export function BuildCostAbout() {
+  return (
+    <p>
+      What the Build costs at the runner&rsquo;s list price, billed by the provider&rsquo;s
+      increment. Lower is better.
+    </p>
   );
 }

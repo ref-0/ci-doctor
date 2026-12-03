@@ -2,10 +2,10 @@ import { expect, it } from 'vite-plus/test';
 
 import {
   besideTheWork,
+  overheadWords,
   costLines,
   costOf,
   costPoints,
-  costRows,
   costStanding,
   FEWEST_JOBS_FOR_A_TAIL,
   FEWEST_ON_PROVIDER,
@@ -14,11 +14,12 @@ import {
   secondsWords,
   shareWords,
   spreadWords,
+  unsteadyBy,
   usdScale,
   usdTick,
   usdWords,
 } from './cost';
-import type { Peer, RunnerUse, StoredReport } from './report';
+import type { RunnerUse, StoredReport } from './report';
 import { report } from './report.fixture';
 
 /** A provider's runners in a report, on Blacksmith unless a test says otherwise. */
@@ -50,18 +51,6 @@ const priced: StoredReport = {
     ],
   },
 };
-
-/** A similar repo, with a cost unless a test says otherwise. */
-const peer = (repo: string, usdPerMergedPr: number | null): Peer => ({
-  repo,
-  lines: 1000,
-  language: 'TypeScript',
-  waitP50: 10,
-  minutesPerMergedPr: 40,
-  usdPerMergedPr,
-  score: 80,
-  shared: [],
-});
 
 it("reads a report's cost, its prices' day, each provider's page and what a public repo doesn't pay", () => {
   expect(costOf(priced)).toMatchObject({
@@ -176,7 +165,7 @@ it("says a runner's slowest tenth only where enough jobs ran to have one", () =>
   expect(queueTailSec(runner({ queueP90Sec: null }))).toBeNull();
 });
 
-it('says what the bill holds beside the work, a line each, and nothing of a sliver or a share it lacks', () => {
+it('says what the bill holds beside the work, a share each, and nothing of a sliver or a share it lacks', () => {
   expect(
     besideTheWork({
       ...priced.efficiency,
@@ -185,11 +174,19 @@ it('says what the bill holds beside the work, a line each, and nothing of a sliv
       failedShare: 0.59,
       osMatrix: { minutesShare: 0.36, jobs: ['Build: node-26, *', 'e2e'] },
     }),
-  ).toEqual([
-    '13% of cost from whole-minute billing rounding',
-    '59% of job minutes in failed runs',
-    '36% of job minutes on macOS and Windows matrix legs of Build: node-26, *',
+  ).toMatchObject([
+    { kind: 'rounding', share: 0.13, name: 'Whole-minute rounding', of: 'cost' },
+    { kind: 'failed', share: 0.59, name: 'Failed runs', of: 'job minutes' },
+    {
+      kind: 'legs',
+      share: 0.36,
+      name: 'macOS and Windows legs of Build: node-26, *',
+      of: 'job minutes',
+    },
   ]);
+  expect(
+    besideTheWork({ ...priced.efficiency, roundingShare: 0.13, osMatrix: null }).map(overheadWords),
+  ).toEqual(['13% of cost from whole-minute billing rounding']);
   expect(besideTheWork({ ...priced.efficiency, roundingShare: null, osMatrix: null })).toEqual([]);
   expect(costOf(priced)).toMatchObject({ beside: [], steps: [] });
 });
@@ -217,16 +214,6 @@ it("writes what the bill holds and the slowest steps under the runners in the re
   ]);
 });
 
-it('sets this repo among the similar repos with a cost, cheapest first', () => {
-  expect(
-    costRows(priced, 1.88, [peer('mo/kiln', 4), peer('mo/loom', null), peer('mo/mill', 0.5)]),
-  ).toEqual([
-    { repo: 'mo/mill', value: 0.5, own: false },
-    { repo: 'pip/garden', value: 1.88, own: true },
-    { repo: 'mo/kiln', value: 4, own: false },
-  ]);
-});
-
 it("writes the cost and its runners into the report's Markdown, and nothing without them", () => {
   expect(costLines(report)).toEqual([]);
   expect(costLines(priced)).toEqual([
@@ -237,4 +224,11 @@ it("writes the cost and its runners into the report's Markdown, and nothing with
     '- Blacksmith (`blacksmith-4vcpu-ubuntu-2404`), 98% of job minutes, queue p90 8 s',
     '- GitHub-hosted (`ubuntu-latest`), 2% of job minutes, queue p90 8 s',
   ]);
+});
+
+it("says how many times its median a step's p90 is only where it's three or more", () => {
+  expect(unsteadyBy({ p50Sec: 606, p90Sec: 3348 })).toBeCloseTo(5.52, 2);
+  expect(unsteadyBy({ p50Sec: 100, p90Sec: 300 })).toBe(3);
+  expect(unsteadyBy({ p50Sec: 100, p90Sec: 299 })).toBeUndefined();
+  expect(unsteadyBy({ p50Sec: 0, p90Sec: 40 })).toBeUndefined();
 });

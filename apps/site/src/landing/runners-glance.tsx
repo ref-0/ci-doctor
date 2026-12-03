@@ -14,7 +14,7 @@ import { cn } from '@ref0/ui/lib';
 
 import { dateWords } from '../reports/report-words';
 import { BENCH, medianWords } from '../runners/bench/bench';
-import { LabelOf } from '../runners/bench/bench-card';
+import { SizeOf } from '../runners/bench/bench-card';
 import { type Fastest, glanceOf } from '../runners/glance';
 import { ProviderCell } from '../runners/provider-cell';
 import { RunnerMark } from '../runners/runner-mark';
@@ -27,7 +27,7 @@ const SHOWN = 5;
 const glance = glanceOf(SHOWN);
 
 /**
- * One runner's row: its provider and label, its Redis build and its list price a minute. `quiet`
+ * One runner's row: its provider and size, its Redis build and its list price a minute. `quiet`
  * draws it in the muted ink, named the Baseline: GitHub's own, under the fastest.
  */
 function FastLine({ each, quiet = false }: { readonly each: Fastest; readonly quiet?: boolean }) {
@@ -41,7 +41,7 @@ function FastLine({ each, quiet = false }: { readonly each: Fastest; readonly qu
         beside={
           quiet ? <span className="text-caption text-muted-foreground">Baseline</span> : undefined
         }
-        detail={<LabelOf measured={row.measured} />}
+        detail={<SizeOf measured={row.measured} />}
       />
       <TableCell className="px-3 py-1.5 text-right font-mono text-mono-s tabular-nums">
         {medianWords(seconds)} s

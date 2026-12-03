@@ -40,6 +40,9 @@ const logAxisOf = (values: ReadonlyArray<number>, steps: ReadonlyArray<number>):
 /** A log axis of minutes over `values`, marked at 1, 2 and 5 of each decade. */
 export const minutesAxis = (values: ReadonlyArray<number>) => logAxisOf(values, MINUTE_STEPS);
 
+/** A log axis of any amount over `values`, dollars or seconds, marked at 1, 2 and 5 of each decade. */
+export const amountAxis = minutesAxis;
+
 /** Where `value` sits along `axis`, from 0 at its low end to 1 at its high, held inside. */
 export const placeOn = (axis: LogAxis, value: number) =>
   Math.min(

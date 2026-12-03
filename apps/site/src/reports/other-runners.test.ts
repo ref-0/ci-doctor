@@ -2,7 +2,7 @@ import { expect, it } from 'vite-plus/test';
 
 import { medianOf } from '../runners/bench/bench';
 import { GITHUB, runnerById } from '../runners/runners';
-import { needsOf, otherRunnersOf, runnersHref } from './other-runners';
+import { compareHref, needsOf, otherRunnersOf } from './other-runners';
 import type { RunnerUse, StoredReport } from './report';
 import { report } from './report.fixture';
 
@@ -85,9 +85,16 @@ it("reads the systems a repo's jobs need from its labels, lists none whose pages
     expect(row.runner.runs.macos).not.toBe(false);
     expect(row.unknown).toEqual(row.runner.runs.macos === undefined ? ['macos'] : []);
   }
+});
 
-  expect(runnersHref(needsOf(macos))).toBe('/runners?need=macos');
-  expect(runnersHref([])).toBe('/runners');
+it('links the page of the provider a repo runs on now, compared with the first three listed', () => {
+  const other = otherRunnersOf(on([runner()]));
+  if (other === undefined) throw new Error('the repo has no cost to compare');
+
+  const [first, second, third] = other.others.map(({ runner: listed }) => listed.id);
+
+  expect(compareHref(other)).toBe(`/runners/github?vs=${first},${second},${third}`);
+  expect(compareHref({ ...other, others: [] })).toBe('/runners/github');
 });
 
 it('has nothing to price where the repo has no cost or its main provider has no list price', () => {

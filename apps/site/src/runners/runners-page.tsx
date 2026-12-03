@@ -312,7 +312,10 @@ function RunnerLine({
         className={cn('py-2 pr-2 font-mono text-mono-s', groupStart, best.price && bestCell)}
       >
         {runner.usdAt4 === null ? (
-          <span className="text-muted-foreground">not listed</span>
+          <span className="text-faint">
+            <span aria-hidden="true">·</span>
+            <span className="sr-only">Not listed</span>
+          </span>
         ) : (
           <CellMeasure
             share={runner.usdAt4 / dearest}
@@ -442,6 +445,10 @@ function TableAction({
   );
 }
 
+/** A tab's underline, on the rule under the row, shown while it's the chosen one. */
+const underlined =
+  'relative after:absolute after:inset-x-0 after:-bottom-px after:h-[1.5px] after:bg-foreground after:opacity-0 after:transition-opacity data-active:after:opacity-100';
+
 /**
  * The Runners page: every provider ci-doctor knows, in two tabs. Pricing & features, the usual
  * one, is a table in a card, a row each and a tick a feature, the cheapest at 4 vCPUs of Linux
@@ -506,10 +513,16 @@ export function RunnersPage({
         </header>
 
         <Tabs value={tab} onValueChange={(next: Tab) => onView({ ...view, tab: next })}>
-          <div className="overflow-x-auto">
-            <TabsList aria-label="View">
-              <TabsTrigger value="prices">Pricing &amp; features</TabsTrigger>
-              <TabsTrigger value="bench">Benchmarks</TabsTrigger>
+          <div className="overflow-x-auto overflow-y-hidden">
+            {/* Each tab draws its own underline, as wide as the tab by layout, in place of the
+                sliding indicator, whose measured and scaled line could run past the tab. */}
+            <TabsList aria-label="View" className="[&>[data-slot=tabs-indicator]]:hidden">
+              <TabsTrigger value="prices" className={underlined}>
+                Pricing &amp; features
+              </TabsTrigger>
+              <TabsTrigger value="bench" className={underlined}>
+                Benchmarks
+              </TabsTrigger>
             </TabsList>
           </div>
           <TabsContent value="prices" className="flex flex-col gap-8 pt-6">

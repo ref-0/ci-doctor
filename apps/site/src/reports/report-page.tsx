@@ -20,6 +20,7 @@ import { Replay } from './replay';
 import { ReportActions } from './report-actions';
 import type { CostRead } from './cost';
 import { CostCard } from './cost-card';
+import { type Concern, ConcernMark, concernOfPoints } from './concern-mark';
 import { ciReport, gradeOf, type Peers, type Standing, type StoredReport } from './report';
 import { SlowestTests, TheRepo, TheStack } from './repo-panels';
 import { FixFirstCard, PartCards } from './part-cards';
@@ -92,17 +93,22 @@ function Score({
   );
 }
 
-/** One headline figure as a tile: what it is, its number and unit, and a line on what it means. */
+/**
+ * One headline figure as a tile: what it is, its number and unit, marked beside them where its
+ * measure scored under 75, and a line on what it means.
+ */
 function Figure({
   label,
   value,
   unit,
   about,
+  concern,
 }: {
   readonly label: string;
   readonly value: string | null;
   readonly unit: string;
   readonly about: string;
+  readonly concern: Concern | undefined;
 }) {
   return (
     <InsetTile className="flex flex-col gap-1.5 p-3.5">
@@ -110,6 +116,7 @@ function Figure({
       <span className="flex items-baseline gap-1.5">
         <span className="font-mono text-h3 font-medium tabular-nums">{value ?? '–'}</span>
         {value !== null && <span className="text-body-s text-muted-foreground">{unit}</span>}
+        {concern !== undefined && <ConcernMark concern={concern} className="ml-1 self-center" />}
       </span>
       <span className="text-body-s text-muted-foreground">{about}</span>
     </InsetTile>
@@ -125,33 +132,43 @@ const percentOf = (share: number | null) => (share === null ? null : `${Math.rou
 
 /**
  * The run data's headline figures, as tiles: the slowest PRs' wait, CI per merged PR, how often
- * main is red and how often a PR goes green only on a rerun.
+ * main is red and how often a PR goes green only on a rerun, each marked as its measure scored.
  */
 function KeyNumbers({ report }: { readonly report: StoredReport }) {
   const minutes = report.efficiency.jobMinutesPerMergedPr;
+  const points = new Map(
+    partsOf(report).flatMap((part) =>
+      part.measures.map((measure) => [measure.key, measure.points]),
+    ),
+  );
+  const concern = (key: string) => concernOfPoints(points.get(key));
 
   return (
     <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
       <Figure
         label="PR wait p90"
+        concern={concern('tail')}
         value={oneDecimal(report.wait.p90)}
         unit="minutes"
         about="1 in 10 PRs waits longer."
       />
       <Figure
         label="CI per merged PR"
+        concern={concern('minutesPerPr')}
         value={minutes === null ? null : Math.round(minutes).toLocaleString('en')}
         unit="job-min"
         about="Total PR job time per merge."
       />
       <Figure
         label="Main red"
+        concern={concern('mainRed')}
         value={percentOf(report.main.redRate)}
         unit="of runs"
         about="Failed runs on main."
       />
       <Figure
         label="Green on rerun"
+        concern={concern('flakes')}
         value={percentOf(report.wait.passedOnRerunRate)}
         unit="of PR pushes"
         about="Failed, then passed on rerun (flakes)."
@@ -349,7 +366,7 @@ export function ReportPage({
           <Hero report={report} standing={standing} peers={peers} />
           {score === null ? <FixFirstCard report={report} /> : <PartCards report={report} />}
           <ReportPrompt report={report} />
-          <CostCard report={report} peers={peers} read={cost} />
+          <CostCard report={report} read={cost} />
           {score !== null && <SimilarRepos report={report} peers={peers} />}
           <Replay report={report} />
           <SlowestTests report={report} />

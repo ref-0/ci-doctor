@@ -9,12 +9,20 @@ import { ReportCard } from '../../reports/report-card';
 import { RunnerLabel } from '../runner-label';
 import { perMinuteWords, type Runner, systemWords } from '../runners';
 import {
-  againstGithub,
+  type Better,
+  namesWords,
+  ordinalWords,
+  placesOf,
+  type Side,
+  VersusBars,
+} from '../versus-bars';
+import {
+  against,
   BENCH,
   benchSystems,
   buildUsd,
-  githubOn,
   type Measured,
+  measuredBeside,
   measuredOf,
   medianOf,
   medianWords,
@@ -22,7 +30,7 @@ import {
   shownMetrics,
   timesWords,
 } from './bench';
-import { BuildAbout } from './build-about';
+import { BuildCostAbout, MetricAbout } from './build-about';
 
 /** The system a measured runner is, in the words the prices use. */
 export const systemOf = ({ system }: Measured) => {
@@ -30,12 +38,6 @@ export const systemOf = ({ system }: Measured) => {
 
   return known === undefined ? system : systemWords[known];
 };
-
-/** The most times better or worse a bar draws, past which it stops at the end: 8×. */
-const SPAN = 3;
-
-/** How far from the middle a ratio's bar reaches, as a share of a half, on a doubling scale. */
-const reachOf = (times: number) => Math.min(Math.abs(Math.log2(times)), SPAN) / SPAN;
 
 /** A ratio in a reader's words: "2.1× faster", "1.7× slower", a queue's "shorter" and "longer". */
 const ratioWords = (times: number, key: string) => {
@@ -48,20 +50,11 @@ const ratioWords = (times: number, key: string) => {
   return `${words} ${better ? 'faster' : 'slower'}`;
 };
 
-/** What a measure is, behind the information button beside its name: Build's own words, or its meaning. */
-const aboutOf = (metric: Metric): ReactNode =>
-  metric.key === 'redisBuildSec' ? (
-    <BuildAbout />
-  ) : (
-    <p>
-      {metric.means} {metric.better === 'lower' ? 'Lower' : 'Higher'} is better.
-    </p>
-  );
-
 /**
- * One measure's row: its name, with what it is behind an information button, and both medians, then a bar from the middle, GitHub's runner of
- * the same system, rightwards in blue where the provider's is better and leftwards in gray where
- * it's worse, its length on a doubling scale; and the ratio in words, which say the same.
+ * One measure's row: its name, with what it is behind an information button, and on its right the
+ * ratio in words where one provider is compared, or the provider's place where more are, "2nd"; under them the provider's median and each compared one's, a bar each on one
+ * scale, best first and numbered by place, the provider's in blue and the others in gray. With
+ * none, its own median alone.
  */
 function VersusRow({
   name,
@@ -70,70 +63,96 @@ function VersusRow({
   theirs,
   times,
   keyed,
+  better,
   about,
 }: {
   readonly name: string;
   readonly unit: string | undefined;
-  readonly ours: string;
-  readonly theirs: string | undefined;
+  readonly ours: Side;
+  readonly theirs: ReadonlyArray<Side>;
   readonly times: number | null;
   readonly keyed: string;
+  readonly better: Better;
   readonly about: ReactNode;
 }) {
-  const reach = times === null ? 0 : reachOf(times);
-  const better = times !== null && times >= 1;
+  const ahead = times !== null && times >= 1;
+  const [place] = placesOf(
+    [ours, ...theirs].map(({ value }) => value),
+    better,
+  );
 
   return (
-    <li className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-4 gap-y-1.5 border-b py-2.5 last:border-b-0 md:grid-cols-[minmax(0,15rem)_minmax(0,1fr)_7.5rem]">
-      <span className="flex min-w-0 flex-col">
-        <span className="flex items-center gap-1">
-          <span className="text-body-s font-medium">
-            {name}
+    <li className="flex flex-col gap-2 border-b py-3 last:border-b-0">
+      <span className="flex items-center justify-between gap-4">
+        <span className="min-w-0 text-body-s font-medium">
+          {name}
+          <span className="whitespace-nowrap">
             {unit !== undefined && (
               <span className="font-normal text-muted-foreground">, {unit}</span>
             )}
+            <Info label={`About ${name}`} className="ml-0.5 align-middle">
+              {about}
+            </Info>
           </span>
-          <Info label={`About ${name}`}>{about}</Info>
         </span>
-        <span className="font-mono text-caption text-muted-foreground tabular-nums">
-          <span className="text-foreground">{ours}</span>
-          {theirs !== undefined && <> · GitHub {theirs}</>}
-        </span>
-      </span>
-      {times !== null && (
-        <span
-          aria-hidden="true"
-          className="relative col-span-2 row-start-2 h-2 md:col-span-1 md:row-start-auto"
-        >
-          <span className="absolute inset-y-0 left-1/2 w-px -translate-x-1/2 bg-foreground/40" />
+        {times !== null && (
           <span
             className={cn(
-              'absolute inset-y-0.5 rounded-full',
-              better ? 'left-1/2 bg-primary' : 'right-1/2 bg-foreground/30',
+              'shrink-0 text-right font-mono text-mono-s tabular-nums',
+              ahead ? 'text-foreground' : 'text-muted-foreground',
             )}
-            style={{ width: `${Math.max(1, reach * 50).toFixed(1)}%` }}
-          />
-        </span>
-      )}
-      <span
-        className={cn(
-          'text-right font-mono text-mono-s tabular-nums',
-          times === null && 'md:col-start-3',
-          better ? 'text-foreground' : 'text-muted-foreground',
+          >
+            {ratioWords(times, keyed)}
+          </span>
         )}
-      >
-        {times === null ? '' : ratioWords(times, keyed)}
+        {theirs.length > 1 && place !== undefined && (
+          <span className="shrink-0 text-right font-mono text-mono-s">{ordinalWords(place)}</span>
+        )}
       </span>
+      {theirs.length === 0 ? (
+        <span className="font-mono text-caption tabular-nums">{ours.words}</span>
+      ) : (
+        <>
+          <VersusBars ours={ours} theirs={theirs} better={better} />
+          <span className="sr-only">
+            {[ours, ...theirs]
+              .toSorted((a, b) => (better === 'lower' ? a.value - b.value : b.value - a.value))
+              .map((side) => `${side.name} ${side.words}`)
+              .join(', ')}
+          </span>
+        </>
+      )}
     </li>
   );
 }
 
-/** One measured runner: what it is, then its medians, each against GitHub's where there's one. */
-function MeasuredRunner({ each }: { readonly each: Measured }) {
-  const github = githubOn(each.system);
-  const own = github === each;
+/**
+ * One measured runner: what it is, then its medians, each against every compared provider's
+ * nearest runner of the same system where it measured one.
+ */
+function MeasuredRunner({
+  name,
+  each,
+  compared,
+}: {
+  readonly name: string;
+  readonly each: Measured;
+  readonly compared: ReadonlyArray<Runner>;
+}) {
+  const besides = compared.flatMap((other) => {
+    const beside = measuredBeside(other.id, each);
+
+    return beside === undefined ? [] : [{ name: other.name, beside }];
+  });
+  const [only] = besides;
+  const one = besides.length === 1 ? only : undefined;
   const cost = buildUsd(each);
-  const githubCost = github === undefined || own ? null : buildUsd(github);
+  const [onlyCost, ...moreCosts] = besides.flatMap(({ name: their, beside }) => {
+    const usd = buildUsd(beside);
+
+    return usd === null ? [] : [{ name: their, value: usd, words: perMinuteWords(usd) }];
+  });
+  const costs = onlyCost === undefined ? [] : [onlyCost, ...moreCosts];
 
   return (
     <div className="flex flex-col gap-4">
@@ -160,18 +179,25 @@ function MeasuredRunner({ each }: { readonly each: Measured }) {
       <ul className="m-0 flex list-none flex-col p-0">
         {shownMetrics.map((metric: Metric) => {
           const value = medianOf(each, metric.key);
-          const theirs = github === undefined || own ? null : medianOf(github, metric.key);
+          const theirs = besides.flatMap(({ name: their, beside }) => {
+            const median = medianOf(beside, metric.key);
+
+            return median === null
+              ? []
+              : [{ name: their, value: median, words: medianWords(median) }];
+          });
 
           return value === null ? null : (
             <VersusRow
               key={metric.key}
               name={metric.name}
               unit={metric.unit}
-              ours={medianWords(value)}
-              theirs={theirs === null ? undefined : medianWords(theirs)}
-              times={againstGithub(each, metric)}
+              ours={{ name, value, words: medianWords(value) }}
+              theirs={theirs}
+              times={one === undefined ? null : against(each, one.beside, metric)}
               keyed={metric.key}
-              about={aboutOf(metric)}
+              better={metric.better}
+              about={<MetricAbout metric={metric} />}
             />
           );
         })}
@@ -179,16 +205,16 @@ function MeasuredRunner({ each }: { readonly each: Measured }) {
           <VersusRow
             name="Build cost (list)"
             unit={undefined}
-            ours={perMinuteWords(cost)}
-            theirs={githubCost === null ? undefined : perMinuteWords(githubCost)}
-            times={githubCost === null || cost === 0 ? null : githubCost / cost}
-            keyed="cost"
-            about={
-              <p>
-                What the Build costs at the runner&rsquo;s list price, billed by the
-                provider&rsquo;s increment. Lower is better.
-              </p>
+            ours={{ name, value: cost, words: perMinuteWords(cost) }}
+            theirs={costs}
+            times={
+              one === undefined || onlyCost === undefined || moreCosts.length > 0 || cost === 0
+                ? null
+                : onlyCost.value / cost
             }
+            keyed="cost"
+            better="lower"
+            about={<BuildCostAbout />}
           />
         )}
       </ul>
@@ -198,21 +224,23 @@ function MeasuredRunner({ each }: { readonly each: Measured }) {
 
 /**
  * What runnersbench measured of a provider, credited and linked: the runner, picked from a row of
- * them where it measured more than one, then each median as a bar against GitHub's runner of the
- * same system. The pick is the page's query. GitHub's own page shows its medians alone.
+ * them where it measured more than one, then each median beside each compared provider's nearest
+ * runner of the same system, a bar each. The pick is the page's query. Compared with no one, it
+ * shows its medians alone.
  */
 export function MeasuredPart({
   runner,
+  compared,
   measured,
   onMeasured,
 }: {
   readonly runner: Runner;
+  readonly compared: ReadonlyArray<Runner>;
   readonly measured: string | undefined;
   readonly onMeasured: (label: string) => void;
 }) {
   const rows = measuredOf(runner.id);
   const shown = rows.find((each) => each.label === measured) ?? rows[0];
-  const own = runner.id === 'github';
 
   return (
     <ReportCard
@@ -254,10 +282,12 @@ export function MeasuredPart({
         </p>
       ) : (
         <>
-          <MeasuredRunner each={shown} />
+          <MeasuredRunner name={runner.name} each={shown} compared={compared} />
           <p className="text-caption text-muted-foreground">
             Data from <Link href={BENCH.site}>{BENCH.name}</Link>
-            {own ? '. ' : '. Bars right of center beat GitHub’s matching runner (doubling scale). '}
+            {compared.length === 0
+              ? '. '
+              : `. Blue bars are ${runner.name}, gray ones the nearest runner of the same system from ${namesWords(compared.map(({ name }) => name))}. `}
             All metrics in <Link href="/runners.json">/runners.json</Link>.
           </p>
         </>
