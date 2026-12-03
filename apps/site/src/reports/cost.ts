@@ -1,6 +1,6 @@
 import type { Scale } from '../history/history';
 import { runners } from '../runners/runners';
-import type { Peer, RunnerUse, SlowStep, StoredReport } from './report';
+import type { RunnerUse, SlowStep, StoredReport } from './report';
 import { dateWords } from './report-words';
 
 /** Fewer repos of a size with a cost than this, and a standing among them says too little to show. */
@@ -70,11 +70,22 @@ export interface Cost {
   readonly runners: ReadonlyArray<RunnerUse>;
   /** The share of the cost on GitHub's standard runners, where the repo is public and pays nothing for them. */
   readonly freeShare: number;
-  /** What the bill holds beside the work, a line each. */
-  readonly beside: ReadonlyArray<string>;
+  /** What the bill holds beside the work, a share each. */
+  readonly beside: ReadonlyArray<Overhead>;
   /** The sampled PR jobs' slowest steps, slowest first. */
   readonly steps: ReadonlyArray<SlowStep>;
 }
+
+/** One thing the bill holds beside the work: its share of the cost or of the job minutes, its short name, and its words after the share. */
+export interface Overhead {
+  readonly share: number;
+  readonly name: string;
+  readonly of: 'cost' | 'job minutes';
+  readonly words: string;
+}
+
+/** An overhead as a line: "21% of cost from whole-minute billing rounding". */
+export const overheadWords = ({ share, words }: Overhead) => `${shareWords(share)} ${words}`;
 
 const DATE = /^\d{4}-\d{2}-\d{2}$/;
 
@@ -82,25 +93,40 @@ const DATE = /^\d{4}-\d{2}-\d{2}$/;
 const SLIVER = 0.005;
 
 /**
- * What the bill holds beside the work, a line each: jobs rounded up to a whole minute, runs that
+ * What the bill holds beside the work, a share each: jobs rounded up to a whole minute, runs that
  * were cancelled or failed, and an OS matrix's macOS and Windows legs. A share the report doesn't
- * hold, or one under half a percent, has no line.
+ * hold, or one under half a percent, has none.
  */
-export const besideTheWork = (efficiency: StoredReport['efficiency']): ReadonlyArray<string> => {
-  const line = (share: number | null | undefined, words: string) =>
-    share === null || share === undefined || share < SLIVER
-      ? []
-      : [`${shareWords(share)} ${words}`];
+export const besideTheWork = (efficiency: StoredReport['efficiency']): ReadonlyArray<Overhead> => {
+  const line = (
+    share: number | null | undefined,
+    name: string,
+    of: Overhead['of'],
+    words: string,
+  ): ReadonlyArray<Overhead> =>
+    share === null || share === undefined || share < SLIVER ? [] : [{ share, name, of, words }];
   const legs = efficiency.osMatrix?.jobs?.[0];
 
   return [
-    ...line(efficiency.roundingShare, 'of cost from whole-minute billing rounding'),
-    ...line(efficiency.cancelledShare, 'of job minutes in cancelled runs'),
-    ...line(efficiency.failedShare, 'of job minutes in failed runs'),
+    ...line(
+      efficiency.roundingShare,
+      'Whole-minute rounding',
+      'cost',
+      'of cost from whole-minute billing rounding',
+    ),
+    ...line(
+      efficiency.cancelledShare,
+      'Cancelled runs',
+      'job minutes',
+      'of job minutes in cancelled runs',
+    ),
+    ...line(efficiency.failedShare, 'Failed runs', 'job minutes', 'of job minutes in failed runs'),
     ...(legs === undefined
       ? []
       : line(
           efficiency.osMatrix?.minutesShare,
+          `macOS and Windows legs of ${legs}`,
+          'job minutes',
           `of job minutes on macOS and Windows matrix legs of ${legs}`,
         )),
   ];
@@ -242,17 +268,6 @@ export const spreadWords = ({ middleSec, slowSec }: ProviderQueue) =>
 export const queueTailSec = ({ jobs, queueP90Sec }: RunnerUse) =>
   (jobs ?? 0) < FEWEST_JOBS_FOR_A_TAIL ? null : queueP90Sec;
 
-/** The similar repos with a cost, and this one, cheapest first: what the card's bars draw. */
-export const costRows = (report: StoredReport, usd: number, similar: ReadonlyArray<Peer>) =>
-  [
-    ...similar.flatMap((peer) =>
-      peer.usdPerMergedPr === null
-        ? []
-        : [{ repo: peer.repo, value: peer.usdPerMergedPr, own: false }],
-    ),
-    { repo: report.repo, value: usd, own: true },
-  ].toSorted((a, b) => a.value - b.value || a.repo.localeCompare(b.repo));
-
 /** The cost's lines for the report as Markdown: the cost, its prices' day, and the runners. */
 export const costLines = (report: StoredReport): ReadonlyArray<string> => {
   const cost = costOf(report);
@@ -286,7 +301,9 @@ export const costLines = (report: StoredReport): ReadonlyArray<string> => {
         .flatMap((part) => (part === undefined ? [] : [part]))
         .join(', '),
     ),
-    ...(cost.beside.length === 0 ? [] : ['', `Overhead: ${cost.beside.join('; ')}.`]),
+    ...(cost.beside.length === 0
+      ? []
+      : ['', `Overhead: ${cost.beside.map(overheadWords).join('; ')}.`]),
     ...(cost.steps.length === 0 ? [] : ['', 'Slowest steps (median):', '']),
     ...cost.steps.map(
       (each) =>

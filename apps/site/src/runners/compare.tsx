@@ -2,6 +2,7 @@ import { Link, Table, TableBody, TableCell, TableHead, TableHeader, TableRow } f
 import { cn, countOf } from '@ref0/ui/lib';
 import type { ReactNode } from 'react';
 
+import { Info } from '../info';
 import { dateWords } from '../reports/report-words';
 import {
   BENCH,
@@ -12,6 +13,7 @@ import {
   medianWords,
   shownMetrics,
 } from './bench/bench';
+import { BuildCostAbout, MetricAbout } from './bench/build-about';
 import { COMPARED_VCPUS, SYSTEMS } from './catalogue';
 import { RunnerMark } from './runner-mark';
 import {
@@ -86,13 +88,55 @@ function Row({
   );
 }
 
-/** A row of numbers, its best cell drawn selected and said "best" to a screen reader. */
+/** A row's name with what it is behind an information button, the unit quiet after the name. */
+function Named({
+  name,
+  unit,
+  about,
+}: {
+  readonly name: string;
+  readonly unit?: string;
+  readonly about: ReactNode;
+}) {
+  return (
+    <span className="inline-flex flex-wrap items-center gap-x-1">
+      <span>
+        {name}
+        {unit !== undefined && <span className="font-normal text-muted-foreground">, {unit}</span>}
+      </span>
+      <Info label={`About ${name}`} className="font-normal">
+        {about}
+      </Info>
+    </span>
+  );
+}
+
+/**
+ * A cell's number as a bar under it, on the row's scale, the largest the full width: the best in
+ * the site's blue, the rest in gray. For the eye only: the number above says the same.
+ */
+function Bar({ share, best }: { readonly share: number; readonly best: boolean }) {
+  return (
+    <span aria-hidden className="mt-1.5 block h-1.5 max-w-32 rounded-full bg-muted">
+      <span
+        className={cn('block h-full rounded-full', best ? 'bg-primary' : 'bg-foreground/30')}
+        style={{ width: `${Math.max(2, share * 100).toFixed(1)}%` }}
+      />
+    </span>
+  );
+}
+
+/**
+ * A row of numbers, its best cell drawn selected and said "best" to a screen reader; with `bars`,
+ * each number over a bar on the row's scale.
+ */
 function Numbers({
   name,
   values,
   better,
   words,
   ranked = true,
+  bars = false,
 }: {
   readonly name: ReactNode;
   readonly values: ReadonlyArray<number | null>;
@@ -100,8 +144,10 @@ function Numbers({
   readonly words: (value: number) => string;
   /** False where the numbers aren't of like things, so none is the best. */
   readonly ranked?: boolean;
+  readonly bars?: boolean;
 }) {
   const best = ranked ? bestOf(values, better) : undefined;
+  const most = Math.max(0, ...values.map((value) => value ?? 0));
 
   return (
     <Row
@@ -115,6 +161,7 @@ function Numbers({
           <>
             {words(value)}
             {at === best && <span className="sr-only"> best</span>}
+            {bars && most > 0 && <Bar share={value / most} best={at === best} />}
           </>
         ),
       )}
@@ -285,23 +332,26 @@ export function Compared({
             <Numbers
               key={metric.key}
               name={
-                <>
-                  {metric.name}
-                  <span className="font-normal text-muted-foreground">, {metric.unit}</span>
-                </>
+                <Named
+                  name={metric.name}
+                  unit={metric.unit}
+                  about={<MetricAbout metric={metric} />}
+                />
               }
               values={runs.map((each) => (each === undefined ? null : medianOf(each, metric.key)))}
               better={metric.better}
               words={medianWords}
               ranked={alike}
+              bars
             />
           ))}
           <Numbers
-            name="Build cost (list)"
+            name={<Named name="Build cost (list)" about={<BuildCostAbout />} />}
             values={runs.map((each) => (each === undefined ? null : buildUsd(each)))}
             better="lower"
             words={perMinuteWords}
             ranked={alike}
+            bars
           />
 
           <Group span={span}>On ci-doctor</Group>

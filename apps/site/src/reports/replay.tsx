@@ -157,20 +157,19 @@ function Row({
   readonly ticks: ReadonlyArray<number>;
   readonly track: number;
   readonly pointed: boolean;
-  readonly onPoint: (name: string) => void;
+  readonly onPoint: () => void;
 }) {
   const waiting = shownBy(row.waiting, now);
   const ended = now === null || now >= row.ends;
-  const point = () => onPoint(row.name);
 
   return (
     <li
       tabIndex={0}
       data-pointed={pointed ? '' : undefined}
       className="grid grid-cols-1 gap-x-4 outline-none hover:bg-muted/60 focus-visible:outline-[1.5px] focus-visible:outline-ring focus-visible:outline-solid data-pointed:bg-muted/60 sm:grid-cols-[minmax(0,15rem)_minmax(0,1fr)]"
-      onPointerEnter={point}
-      onFocus={point}
-      onClick={point}
+      onPointerEnter={onPoint}
+      onFocus={onPoint}
+      onClick={onPoint}
     >
       <span className="flex min-w-0 items-center gap-2 pt-1 sm:pt-0">
         <span
@@ -364,9 +363,11 @@ function ReplayRun({ replay }: { readonly replay: ReplayData }) {
   const act = actWords(playing, now);
   const axis = useRef<HTMLSpanElement>(null);
   const [track, setTrack] = useState(unmeasured);
-  const [pointed, setPointed] = useState<string | null>(null);
+  /** The row pointed at, by its place: two jobs of one run can share a name. */
+  const [pointed, setPointed] = useState<number | null>(null);
   const readout =
-    replay.rows.find((row) => row.name === pointed) ?? replay.rows.find((row) => row.setsWait);
+    (pointed === null ? undefined : replay.rows[pointed]) ??
+    replay.rows.find((row) => row.setsWait);
 
   useEffect(() => {
     const measured = axis.current;
@@ -412,16 +413,16 @@ function ReplayRun({ replay }: { readonly replay: ReplayData }) {
       <figure className="flex flex-col gap-1">
         <Axis span={span} ticks={ticks} now={now} jobs={replay.jobs} axis={axis} />
         <ol aria-label="Jobs" className="flex flex-col" onPointerLeave={() => setPointed(null)}>
-          {replay.rows.map((row) => (
+          {replay.rows.map((row, at) => (
             <Row
-              key={row.name}
+              key={`${at} ${row.name}`}
               row={row}
               span={span}
               now={now}
               ticks={ticks}
               track={track}
-              pointed={row.name === pointed}
-              onPoint={setPointed}
+              pointed={at === pointed}
+              onPoint={() => setPointed(at)}
             />
           ))}
         </ol>

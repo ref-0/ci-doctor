@@ -2,8 +2,11 @@ import { Link, Table, TableBody, TableCell, TableHead, TableHeader, TableRow } f
 import { GitHubIcon } from '@ref0/ui/icons';
 
 import { Fold } from '../fold';
-import { PeerBars } from './peer-bars';
-import { toneOf } from './peer-tone';
+import { Scatter } from '../scatter';
+import { frontOf } from '../scatter-places';
+import { usdTick, usdWords } from './cost';
+import { minutesTick } from './peer-scales';
+import { nameOf, toneOf } from './peer-tone';
 import { linesWords, type Peer, type Peers, type StoredReport } from './report';
 import { minutesWords } from './report-words';
 import { LanguageIcon } from './language-marks';
@@ -42,6 +45,9 @@ function Shared({ shared }: { readonly shared: ReadonlyArray<string> }) {
 
 /** A minutes figure for the table, or a dash for none. */
 const tableMinutes = (minutes: number | null) => (minutes === null ? '–' : minutesWords(minutes));
+
+/** A cost for the table, or a dash for none. */
+const tableUsd = (usd: number | null) => (usd === null ? '–' : usdWords(usd));
 
 /** A count of CI minutes for the table, whole, or a dash for none. */
 const tableCount = (count: number | null) => (count === null ? '–' : whole.format(count));
@@ -119,6 +125,9 @@ function RepoRow({ row, of }: { readonly row: Row; readonly of: string }) {
         {tableMinutes(row.waitP50)}
       </TableCell>
       <TableCell className="text-right font-mono text-mono-s tabular-nums max-sm:hidden">
+        {tableUsd(row.usdPerMergedPr)}
+      </TableCell>
+      <TableCell className="text-right font-mono text-mono-s tabular-nums max-sm:hidden">
         {tableCount(row.minutesPerMergedPr)}
       </TableCell>
       <TableCell className="text-right">
@@ -134,9 +143,61 @@ function RepoRow({ row, of }: { readonly row: Row; readonly of: string }) {
 }
 
 /**
+ * Each row with both a PR wait and a cost as a dot, wait across and cost up, so a repo that's both
+ * faster and cheaper sits toward the bottom left: this repo's dot in its score's colour, and the
+ * names of those nothing beats on both. A line under it counts the rows without a cost. Fewer than
+ * two such rows draw nothing.
+ */
+function WaitAndCost({
+  rows,
+  score,
+}: {
+  readonly rows: ReadonlyArray<Row>;
+  readonly score: number;
+}) {
+  const both = rows.flatMap((row) =>
+    row.waitP50 === null || row.usdPerMergedPr === null
+      ? []
+      : [{ row, x: row.waitP50, y: row.usdPerMergedPr }],
+  );
+  if (both.length < 2) return null;
+
+  const front = frontOf(both);
+  const missing = rows.length - both.length;
+
+  return (
+    <div className="flex flex-col gap-1">
+      <Scatter
+        label={`PR wait p50 against cost per merged PR: ${both
+          .map(({ row, x, y }) => `${row.repo} ${minutesWords(x)}, ${usdWords(y)}`)
+          .join('; ')}.`}
+        points={both.map((point) => ({
+          key: point.row.repo,
+          name: nameOf(point.row.repo),
+          x: point.x,
+          y: point.y,
+          marked: point.row.own,
+          labeled: front.has(point),
+        }))}
+        x={{ name: 'wait', words: minutesWords, tick: (minutes) => `${minutesTick(minutes)} min` }}
+        y={{ name: 'cost', words: usdWords, tick: usdTick }}
+        hint="PR wait p50 across, cost per merged PR up. Faster and cheaper toward the bottom left."
+        tone={toneOf(score)}
+      />
+      {missing > 0 && (
+        <p className="text-body-s text-muted-foreground">
+          {missing === 1 ? '1 repo has' : `${missing} repos have`} no cost yet; costs appear as they
+          are re-measured.
+        </p>
+      )}
+    </div>
+  );
+}
+
+/**
  * Similar repos: the scored repos of this size nearest in lines of code and PR traffic, with a main
- * language in common and the most stack shared, as bars of their PR wait beside this one's, fastest
- * first, then the nearest ten and this one as a table by score, each linking to its report.
+ * language in common and the most stack shared, as dots of their PR wait against their cost beside
+ * this one's, then the nearest ten and this one as a table by score, each linking to its report.
  * With no similar repo it draws nothing.
  */
 export function SimilarRepos({
@@ -171,14 +232,7 @@ export function SimilarRepos({
       title="Similar repos"
       description={`The ${similar.length} closest ${report.size} repos by lines of code, PR traffic, language and stack.`}
     >
-      <PeerBars
-        caption="PR wait p50, fastest first"
-        rows={rows.flatMap((row) =>
-          row.waitP50 === null ? [] : [{ repo: row.repo, value: row.waitP50, own: row.own }],
-        )}
-        words={minutesWords}
-        score={score}
-      />
+      <WaitAndCost rows={rows} score={score} />
       <Fold rows={SHOWN}>
         {/* Its frame scrolls across, so it would shrink to the fold and hide what overflows. */}
         <Table containerClassName="shrink-0">
@@ -187,6 +241,7 @@ export function SimilarRepos({
               <TableHead>Repo</TableHead>
               <TableHead className="text-right max-sm:hidden">Lines</TableHead>
               <TableHead className="text-right">PR wait p50</TableHead>
+              <TableHead className="text-right max-sm:hidden">Cost / merged PR</TableHead>
               <TableHead className="text-right max-sm:hidden">CI min / merged PR</TableHead>
               <TableHead className="text-right">Score</TableHead>
             </TableRow>

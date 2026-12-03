@@ -349,7 +349,7 @@ export function ReportPage({
           <Hero report={report} standing={standing} peers={peers} />
           {score === null ? <FixFirstCard report={report} /> : <PartCards report={report} />}
           <ReportPrompt report={report} />
-          <CostCard report={report} peers={peers} read={cost} />
+          <CostCard report={report} read={cost} />
           {score !== null && <SimilarRepos report={report} peers={peers} />}
           <Replay report={report} />
           <SlowestTests report={report} />

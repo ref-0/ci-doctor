@@ -23,7 +23,7 @@ import {
   shownMetrics,
   timesWords,
 } from './bench';
-import { BuildAbout } from './build-about';
+import { BuildCostAbout, MetricAbout } from './build-about';
 
 /** The system a measured runner is, in the words the prices use. */
 export const systemOf = ({ system }: Measured) => {
@@ -42,16 +42,6 @@ const ratioWords = (times: number, key: string) => {
 
   return `${words} ${better ? 'faster' : 'slower'}`;
 };
-
-/** What a measure is, behind the information button beside its name: Build's own words, or its meaning. */
-const aboutOf = (metric: Metric): ReactNode =>
-  metric.key === 'redisBuildSec' ? (
-    <BuildAbout />
-  ) : (
-    <p>
-      {metric.means} {metric.better === 'lower' ? 'Lower' : 'Higher'} is better.
-    </p>
-  );
 
 /**
  * One measure's row: its name, with what it is behind an information button, and the ratio in
@@ -161,7 +151,7 @@ function MeasuredRunner({ name, each }: { readonly name: string; readonly each: 
               }
               times={againstGithub(each, metric)}
               keyed={metric.key}
-              about={aboutOf(metric)}
+              about={<MetricAbout metric={metric} />}
             />
           );
         })}
@@ -177,12 +167,7 @@ function MeasuredRunner({ name, each }: { readonly name: string; readonly each: 
             }
             times={githubCost === null || cost === 0 ? null : githubCost / cost}
             keyed="cost"
-            about={
-              <p>
-                What the Build costs at the runner&rsquo;s list price, billed by the
-                provider&rsquo;s increment. Lower is better.
-              </p>
-            }
+            about={<BuildCostAbout />}
           />
         )}
       </ul>

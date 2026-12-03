@@ -23,7 +23,6 @@ import {
   costOf,
   type CostPoint,
   type CostRead,
-  costRows,
   costStanding,
   type ProviderQueue,
   queueTailSec,
@@ -35,11 +34,9 @@ import {
   usdWords,
 } from './cost';
 import { type OtherRunner, otherRunnersOf, runnersHref } from './other-runners';
-import { PeerBars } from './peer-bars';
-import type { Peers, StoredReport } from './report';
+import type { StoredReport } from './report';
 import { ReportCard } from './report-card';
 import { dateWords } from './report-words';
-import { SIMILAR } from './similar';
 
 /** A figure in words, or a dash for none. */
 const orDash = (value: number | null, words: (value: number) => string) =>
@@ -442,7 +439,9 @@ function OtherRunners({ report }: { readonly report: StoredReport }) {
 
 /**
  * What the bill holds beside the work: rounding, the runs that were cancelled or failed, and an OS
- * matrix's other legs, a line each. Nothing for a report that holds none of them.
+ * matrix's other legs, each named, what it's a share of, a bar of that share out of the whole and
+ * the share in words. Each its own bar, as they're shares of different wholes and can overlap.
+ * Nothing for a report that holds none of them.
  */
 function Beside({ cost }: { readonly cost: Cost }) {
   if (cost.beside.length === 0) return null;
@@ -462,9 +461,30 @@ function Beside({ cost }: { readonly cost: Cost }) {
         </>
       }
     >
-      <ul className="flex flex-col gap-1 text-body-s">
-        {cost.beside.map((line) => (
-          <li key={line}>{line}.</li>
+      <ul className="flex flex-col gap-2.5">
+        {cost.beside.map((each) => (
+          <li
+            key={each.name}
+            className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-4 gap-y-1 sm:grid-cols-[minmax(0,15rem)_minmax(0,1fr)_3.5rem]"
+          >
+            <span className="flex min-w-0 flex-col">
+              <span className="truncate text-body-s">{each.name}</span>
+              <span className="text-caption text-muted-foreground">of {each.of}</span>
+            </span>
+            <span
+              aria-hidden="true"
+              className="col-span-2 row-start-2 h-2 rounded-full bg-muted sm:col-span-1 sm:row-start-auto"
+            >
+              <span
+                className="block h-full rounded-full bg-foreground/40"
+                style={{ width: `${Math.max(1, Math.min(1, each.share) * 100).toFixed(1)}%` }}
+              />
+            </span>
+            <span className="text-right font-mono text-mono-s tabular-nums">
+              {shareWords(each.share)}
+              <span className="sr-only"> {each.words}</span>
+            </span>
+          </li>
         ))}
       </ul>
     </Part>
@@ -472,11 +492,42 @@ function Beside({ cost }: { readonly cost: Cost }) {
 }
 
 /**
- * The sampled PR jobs' slowest steps, by their median: where a job's minutes go. A matrix's legs
- * and a group's shards are one row.
+ * A step's spread as a bar on the slowest p90's scale: solid to its median, lighter on to its p90,
+ * so the longest and the least steady both show. For the eye only: its row's numbers say the same.
+ */
+function Spread({
+  p50,
+  p90,
+  most,
+}: {
+  readonly p50: number;
+  readonly p90: number;
+  readonly most: number;
+}) {
+  const share = (seconds: number) => `${Math.max(0.5, (seconds / most) * 100).toFixed(1)}%`;
+
+  return (
+    <span aria-hidden="true" className="relative block h-2 min-w-24 rounded-full bg-muted">
+      <span
+        className="absolute inset-y-0 left-0 rounded-full bg-primary/30"
+        style={{ width: share(Math.max(p50, p90)) }}
+      />
+      <span
+        className="absolute inset-y-0 left-0 rounded-full bg-primary"
+        style={{ width: share(p50) }}
+      />
+    </span>
+  );
+}
+
+/**
+ * The sampled PR jobs' slowest steps, by their median: where a job's minutes go, each with its
+ * spread as a bar. A matrix's legs and a group's shards are one row.
  */
 function Steps({ cost }: { readonly cost: Cost }) {
   if (cost.steps.length === 0) return null;
+
+  const most = Math.max(...cost.steps.map((each) => Math.max(each.p50Sec, each.p90Sec)), 1);
 
   return (
     <Part
@@ -485,6 +536,7 @@ function Steps({ cost }: { readonly cost: Cost }) {
         <p>
           Steps taking 30 seconds or longer across sampled PR runs, ordered by median duration.
           Matrix legs and shards are grouped (<code>*</code> = OS, <code>#</code> = shard number).
+          Each bar is solid to the median and lighter on to the p90, on one scale.
         </p>
       }
     >
@@ -493,6 +545,9 @@ function Steps({ cost }: { readonly cost: Cost }) {
           <TableRow>
             <TableHead>Step</TableHead>
             <TableHead className="text-right max-sm:hidden">Runs</TableHead>
+            <TableHead className="w-[30%] max-sm:hidden">
+              <span className="sr-only">Spread</span>
+            </TableHead>
             <TableHead className="text-right">p50</TableHead>
             <TableHead className="text-right">p90</TableHead>
           </TableRow>
@@ -510,6 +565,9 @@ function Steps({ cost }: { readonly cost: Cost }) {
               </TableCell>
               <TableCell className="text-right font-mono text-mono-s tabular-nums max-sm:hidden">
                 {each.runs}
+              </TableCell>
+              <TableCell className="max-sm:hidden">
+                <Spread p50={each.p50Sec} p90={each.p90Sec} most={most} />
               </TableCell>
               <TableCell className="text-right font-mono text-mono-s tabular-nums">
                 {secondsWords(each.p50Sec)}
@@ -571,53 +629,18 @@ function OverTime({ history }: { readonly history: ReadonlyArray<CostPoint> }) {
 }
 
 /**
- * This repo's cost beside the similar repos', cheapest first; until another repo of its size has a
- * cost, a line saying they gain one as they're measured again.
- */
-function Compared({
-  report,
-  usd,
-  peers,
-}: {
-  readonly report: StoredReport;
-  readonly usd: number;
-  readonly peers: Peers;
-}) {
-  const rows = costRows(report, usd, peers.similar.slice(0, SIMILAR));
-
-  return (
-    <Part title="Compared with similar repos">
-      {rows.length < 2 ? (
-        <p className="text-body-s text-muted-foreground">
-          No similar repos have pricing yet; costs appear as they are re-measured.
-        </p>
-      ) : (
-        <PeerBars
-          caption="Cost per merged PR, lowest first"
-          rows={rows}
-          words={usdWords}
-          score={report.score}
-        />
-      )}
-    </Part>
-  );
-}
-
-/**
  * Cost: what a merged PR's CI costs at list prices and the day they were read; the runners it ran
  * on, with their jobs, shares, queue and setup, and each provider's queue across the scored repos;
  * what it would cost on other providers that run what it needs;
- * what the bill holds beside the work; the slowest steps; the cost by date; and the cost beside similar repos'. An estimate, and no part of the score: what
+ * what the bill holds beside the work; the slowest steps; and the cost by date. An estimate, and no part of the score: what
  * it counts and its prices' pages are behind its information button. A report from a scorer before
  * it wrote a cost draws nothing.
  */
 export function CostCard({
   report,
-  peers,
   read,
 }: {
   readonly report: StoredReport;
-  readonly peers: Peers;
   readonly read: CostRead;
 }) {
   const cost = costOf(report);
@@ -639,7 +662,6 @@ export function CostCard({
       <Beside cost={cost} />
       <Steps cost={cost} />
       {cost.usd !== null && <OverTime history={read.history} />}
-      {cost.usd !== null && <Compared report={report} usd={cost.usd} peers={peers} />}
     </ReportCard>
   );
 }
