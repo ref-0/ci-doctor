@@ -1,5 +1,8 @@
 import { Link, ToggleGroup, ToggleGroupItem } from '@ref0/ui';
 import { cn, countOf } from '@ref0/ui/lib';
+import type { ReactNode } from 'react';
+
+import { Info } from '../../info';
 
 import { dateWords } from '../../reports/report-words';
 import { ReportCard } from '../../reports/report-card';
@@ -19,6 +22,7 @@ import {
   shownMetrics,
   timesWords,
 } from './bench';
+import { BuildAbout } from './build-about';
 
 /** The system a measured runner is, in the words the prices use. */
 export const systemOf = ({ system }: Measured) => {
@@ -44,8 +48,18 @@ const ratioWords = (times: number, key: string) => {
   return `${words} ${better ? 'faster' : 'slower'}`;
 };
 
+/** What a measure is, behind the information button beside its name: Build's own words, or its meaning. */
+const aboutOf = (metric: Metric): ReactNode =>
+  metric.key === 'redisBuildSec' ? (
+    <BuildAbout />
+  ) : (
+    <p>
+      {metric.means} {metric.better === 'lower' ? 'Lower' : 'Higher'} is better.
+    </p>
+  );
+
 /**
- * One measure's row: its name and both medians, then a bar from the middle, GitHub's runner of
+ * One measure's row: its name, with what it is behind an information button, and both medians, then a bar from the middle, GitHub's runner of
  * the same system, rightwards in blue where the provider's is better and leftwards in gray where
  * it's worse, its length on a doubling scale; and the ratio in words, which say the same.
  */
@@ -56,6 +70,7 @@ function VersusRow({
   theirs,
   times,
   keyed,
+  about,
 }: {
   readonly name: string;
   readonly unit: string | undefined;
@@ -63,6 +78,7 @@ function VersusRow({
   readonly theirs: string | undefined;
   readonly times: number | null;
   readonly keyed: string;
+  readonly about: ReactNode;
 }) {
   const reach = times === null ? 0 : reachOf(times);
   const better = times !== null && times >= 1;
@@ -70,11 +86,14 @@ function VersusRow({
   return (
     <li className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-4 gap-y-1.5 border-b py-2.5 last:border-b-0 md:grid-cols-[minmax(0,15rem)_minmax(0,1fr)_7.5rem]">
       <span className="flex min-w-0 flex-col">
-        <span className="text-body-s font-medium">
-          {name}
-          {unit !== undefined && (
-            <span className="font-normal text-muted-foreground">, {unit}</span>
-          )}
+        <span className="flex items-center gap-1">
+          <span className="text-body-s font-medium">
+            {name}
+            {unit !== undefined && (
+              <span className="font-normal text-muted-foreground">, {unit}</span>
+            )}
+          </span>
+          <Info label={`About ${name}`}>{about}</Info>
         </span>
         <span className="font-mono text-caption text-muted-foreground tabular-nums">
           <span className="text-foreground">{ours}</span>
@@ -152,6 +171,7 @@ function MeasuredRunner({ each }: { readonly each: Measured }) {
               theirs={theirs === null ? undefined : medianWords(theirs)}
               times={againstGithub(each, metric)}
               keyed={metric.key}
+              about={aboutOf(metric)}
             />
           );
         })}
@@ -163,6 +183,12 @@ function MeasuredRunner({ each }: { readonly each: Measured }) {
             theirs={githubCost === null ? undefined : perMinuteWords(githubCost)}
             times={githubCost === null || cost === 0 ? null : githubCost / cost}
             keyed="cost"
+            about={
+              <p>
+                What the Build costs at the runner&rsquo;s list price, billed by the
+                provider&rsquo;s increment. Lower is better.
+              </p>
+            }
           />
         )}
       </ul>
