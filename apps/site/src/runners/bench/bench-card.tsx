@@ -266,6 +266,7 @@ function PriceAndBuild({
           words: (seconds) => `${medianWords(seconds)} s`,
           tick: (seconds) => `${seconds} s`,
         }}
+        best="Cheaper and faster"
       />
     </div>
   );

@@ -179,6 +179,7 @@ function WaitAndCost({
         x={{ name: 'wait', words: minutesWords, tick: (minutes) => `${minutesTick(minutes)} min` }}
         y={{ name: 'cost', words: usdWords, tick: usdTick }}
         tone={toneOf(score)}
+        best="Cheaper and quicker to merge"
       />
       {missing > 0 && (
         <p className="text-body-s text-muted-foreground">

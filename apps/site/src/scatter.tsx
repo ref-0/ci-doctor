@@ -10,7 +10,7 @@ export interface ScatterPoint {
   readonly name: string;
   readonly x: number;
   readonly y: number;
-  /** The page's own, drawn larger in `tone`'s colour, or the site's blue without one, in a halo of it. */
+  /** The page's own, drawn larger in `tone`'s colour, or the site's blue without one. */
   readonly marked: boolean;
   /** What's drawn in place of the dot, such as a provider's logo, ringed in `tone` where marked. */
   readonly mark?: ReactNode;
@@ -81,10 +81,11 @@ function XTicks({
 
 /**
  * Two amounts of each point as a dot, both on log scales, less of each toward the bottom left:
- * round values ruled faintly, the page's own dot larger and coloured in a halo, its name beside it
+ * round values ruled faintly, the page's own dot larger and coloured, its name beside it
  * where it covers the fewest dots. A point with a `mark` draws it in place of its dot. Pointing at one names it and gives both
  * amounts in a tooltip beside it. For the eye: `label` and the table beside it say the same for a
- * screen reader. Fewer than two points draw nothing.
+ * screen reader. With `best`, a note under the x axis points to the bottom left corner and says what less
+ * of both means, out of the plot so no point covers it. Fewer than two points draw nothing.
  */
 export function Scatter({
   label,
@@ -92,12 +93,15 @@ export function Scatter({
   x,
   y,
   tone,
+  best,
 }: {
   readonly label: string;
   readonly points: ReadonlyArray<ScatterPoint>;
   readonly x: ScatterAxis;
   readonly y: ScatterAxis;
   readonly tone?: CSSProperties;
+  /** What less of both means, such as "Cheaper and faster": a note under the plot says it, pointing to that corner. */
+  readonly best?: string;
 }) {
   const [pointed, setPointed] = useState<ScatterPoint | undefined>(undefined);
   const [sides, setSides] = useState<ReadonlyMap<string, Side>>(new Map());
@@ -215,9 +219,7 @@ export function Scatter({
                   <span
                     className={cn(
                       'rounded-full ring-2 ring-card transition-[width,height] duration-150',
-                      point.marked
-                        ? 'size-3 bg-(--tone) shadow-[0_0_0_6px_color-mix(in_oklab,var(--tone)_25%,transparent)]'
-                        : 'size-2.5 bg-foreground/40',
+                      point.marked ? 'size-3 bg-(--tone)' : 'size-2.5 bg-foreground/40',
                       isPointed && 'size-3.5 bg-foreground',
                       isPointed && point.marked && 'bg-(--tone)',
                     )}
@@ -270,6 +272,25 @@ export function Scatter({
         </div>
         <span />
         <XTicks axis={xAxis} words={x.tick} />
+        {best !== undefined && (
+          <>
+            <span />
+            <span className="mt-1 flex items-center gap-1 font-sans text-caption text-muted-foreground">
+              <svg
+                viewBox="0 0 12 12"
+                className="size-3"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="1.5"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+              >
+                <path d="M10 2 2 10M2 4.5V10h5.5" />
+              </svg>
+              {best}
+            </span>
+          </>
+        )}
       </div>
     </figure>
   );
