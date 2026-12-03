@@ -1,5 +1,6 @@
 import { CheckIcon, CloseIcon } from '@ref0/ui/icons';
 import { cn } from '@ref0/ui/lib';
+import { type ReactNode, useId } from 'react';
 
 import type { Answer } from './runners';
 
@@ -56,35 +57,49 @@ export function AnswerMark({ answer }: { readonly answer: Answer }) {
   );
 }
 
-/** What each mark in the table means, in a line at its foot; `arm` adds the star an arm64-only price wears. */
+/**
+ * What each mark in the table means, as a key at its foot: a mark a cell, in a column of its own so
+ * the marks line up, and its meaning beside it. `arm` adds the star an arm64-only price wears.
+ */
 export function AnswerLegend({ arm = false }: { readonly arm?: boolean }) {
-  const marks: ReadonlyArray<readonly [Answer, string]> = [
-    ['yes', 'Yes'],
-    ['no', 'No'],
-    ['unknown', 'Unknown'],
-    ['soon', 'Coming soon'],
-    ['cap', 'Stops jobs at limit'],
-    ['alert', 'Alerts only'],
+  const marks: ReadonlyArray<readonly [ReactNode, string]> = [
+    ...(
+      [
+        ['yes', 'Yes'],
+        ['no', 'No'],
+        ['unknown', 'Unknown'],
+        ['soon', 'Coming soon'],
+        ['cap', 'Stops jobs at limit'],
+        ['alert', 'Alerts only'],
+      ] as const
+    ).map(([answer, means]) => [<AnswerMark key={answer} answer={answer} />, means] as const),
+    ...(arm
+      ? [
+          [
+            <span className="font-mono text-foreground">*</span>,
+            'Linux arm64 price (no x64)',
+          ] as const,
+        ]
+      : []),
   ];
 
+  const id = useId();
+
   return (
-    <ul className="m-0 flex list-none flex-wrap gap-x-4 gap-y-1 p-0">
-      {marks.map(([answer, means]) => (
-        <li key={answer} className="flex items-center gap-1.5">
-          <span aria-hidden="true" className="inline-flex min-w-4 justify-center">
-            <AnswerMark answer={answer} />
-          </span>
-          {means}
-        </li>
-      ))}
-      {arm && (
-        <li className="flex items-center gap-1.5">
-          <span aria-hidden="true" className="font-mono text-foreground">
-            *
-          </span>
-          Linux arm64 price (no x64)
-        </li>
-      )}
-    </ul>
+    <section aria-labelledby={id} className="flex flex-col gap-2 pb-2">
+      <h3 id={id} className="font-mono text-label text-muted-foreground uppercase">
+        Key
+      </h3>
+      <ul className="m-0 grid w-fit list-none gap-x-10 gap-y-1.5 p-0 sm:grid-flow-col sm:grid-rows-3">
+        {marks.map(([mark, means]) => (
+          <li key={means} className="flex items-center gap-2">
+            <span aria-hidden="true" className="inline-flex w-10 shrink-0 justify-center">
+              {mark}
+            </span>
+            <span className="text-body-s text-foreground">{means}</span>
+          </li>
+        ))}
+      </ul>
+    </section>
   );
 }
