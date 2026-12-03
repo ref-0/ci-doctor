@@ -8,7 +8,14 @@ import { dateWords } from '../../reports/report-words';
 import { ReportCard } from '../../reports/report-card';
 import { RunnerLabel } from '../runner-label';
 import { perMinuteWords, type Runner, systemWords } from '../runners';
-import { namesWords, type Side, VersusBars } from '../versus-bars';
+import {
+  type Better,
+  namesWords,
+  ordinalWords,
+  placesOf,
+  type Side,
+  VersusBars,
+} from '../versus-bars';
 import {
   against,
   BENCH,
@@ -44,10 +51,10 @@ const ratioWords = (times: number, key: string) => {
 };
 
 /**
- * One measure's row: its name, with what it is behind an information button, and the ratio in
- * words where one provider is compared; under them the provider's median and each compared one's,
- * a bar each on one scale, the provider's in blue and the others in gray. With none, its own
- * median alone.
+ * One measure's row: its name, with what it is behind an information button, and on its right the
+ * ratio in words where one provider is compared, or the provider's place where more are, "2nd"; under them the provider's median and each compared one's, a bar each on one
+ * scale, best first and numbered by place, the provider's in blue and the others in gray. With
+ * none, its own median alone.
  */
 function VersusRow({
   name,
@@ -56,6 +63,7 @@ function VersusRow({
   theirs,
   times,
   keyed,
+  better,
   about,
 }: {
   readonly name: string;
@@ -64,40 +72,53 @@ function VersusRow({
   readonly theirs: ReadonlyArray<Side>;
   readonly times: number | null;
   readonly keyed: string;
+  readonly better: Better;
   readonly about: ReactNode;
 }) {
-  const better = times !== null && times >= 1;
+  const ahead = times !== null && times >= 1;
+  const [place] = placesOf(
+    [ours, ...theirs].map(({ value }) => value),
+    better,
+  );
 
   return (
     <li className="flex flex-col gap-2 border-b py-3 last:border-b-0">
       <span className="flex items-center justify-between gap-4">
-        <span className="flex min-w-0 items-center gap-1">
-          <span className="text-body-s font-medium">
-            {name}
+        <span className="min-w-0 text-body-s font-medium">
+          {name}
+          <span className="whitespace-nowrap">
             {unit !== undefined && (
               <span className="font-normal text-muted-foreground">, {unit}</span>
             )}
+            <Info label={`About ${name}`} className="ml-0.5 align-middle">
+              {about}
+            </Info>
           </span>
-          <Info label={`About ${name}`}>{about}</Info>
         </span>
         {times !== null && (
           <span
             className={cn(
               'shrink-0 text-right font-mono text-mono-s tabular-nums',
-              better ? 'text-foreground' : 'text-muted-foreground',
+              ahead ? 'text-foreground' : 'text-muted-foreground',
             )}
           >
             {ratioWords(times, keyed)}
           </span>
+        )}
+        {theirs.length > 1 && place !== undefined && (
+          <span className="shrink-0 text-right font-mono text-mono-s">{ordinalWords(place)}</span>
         )}
       </span>
       {theirs.length === 0 ? (
         <span className="font-mono text-caption tabular-nums">{ours.words}</span>
       ) : (
         <>
-          <VersusBars ours={ours} theirs={theirs} />
+          <VersusBars ours={ours} theirs={theirs} better={better} />
           <span className="sr-only">
-            {[ours, ...theirs].map((side) => `${side.name} ${side.words}`).join(', ')}
+            {[ours, ...theirs]
+              .toSorted((a, b) => (better === 'lower' ? a.value - b.value : b.value - a.value))
+              .map((side) => `${side.name} ${side.words}`)
+              .join(', ')}
           </span>
         </>
       )}
@@ -175,6 +196,7 @@ function MeasuredRunner({
               theirs={theirs}
               times={one === undefined ? null : against(each, one.beside, metric)}
               keyed={metric.key}
+              better={metric.better}
               about={<MetricAbout metric={metric} />}
             />
           );
@@ -191,6 +213,7 @@ function MeasuredRunner({
                 : onlyCost.value / cost
             }
             keyed="cost"
+            better="lower"
             about={<BuildCostAbout />}
           />
         )}

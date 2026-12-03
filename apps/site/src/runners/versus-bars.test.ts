@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vite-plus/test';
 
-import { namesWords, rankWords } from './versus-bars';
+import { namesWords, ordinalWords, placesOf, rankWords } from './versus-bars';
 
 describe('where an amount places', () => {
   const price = { best: 'cheapest', worst: 'priciest', lower: true } as const;
@@ -18,4 +18,20 @@ describe('where an amount places', () => {
 it('lists names as a sentence does', () => {
   expect(namesWords(['GitHub'])).toBe('GitHub');
   expect(namesWords(['GitHub', 'Depot', 'Namespace'])).toBe('GitHub, Depot, and Namespace');
+});
+
+it('places amounts best first, ties sharing a place', () => {
+  expect(placesOf([3, 4, 3, 12], 'lower')).toEqual([1, 3, 1, 4]);
+  expect(placesOf([5332, 3299, 5645, 6833], 'higher')).toEqual([3, 4, 2, 1]);
+});
+
+it('says a place as an ordinal', () => {
+  expect([1, 2, 3, 4, 11, 21].map(ordinalWords)).toEqual([
+    '1st',
+    '2nd',
+    '3rd',
+    '4th',
+    '11th',
+    '21st',
+  ]);
 });
