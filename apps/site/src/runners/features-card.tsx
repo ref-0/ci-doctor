@@ -73,10 +73,10 @@ function FeatureRow({ runner, at }: { readonly runner: Runner; readonly at: Feat
         <CollapsibleChevron />
       </CollapsibleTrigger>
       <CollapsibleContent>
-        <div className="flex flex-col gap-2 pr-7 pb-3 text-body-s">
+        <div className="flex flex-col gap-2 pr-7 pb-3 text-body-s text-muted-foreground">
           {fact?.how !== undefined && <p>{fact.how}</p>}
           {meaning !== undefined && (
-            <p className="text-muted-foreground">
+            <p>
               <span className="font-medium">Criteria:</span> {meaning.means}
             </p>
           )}
