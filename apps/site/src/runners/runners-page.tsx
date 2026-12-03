@@ -57,6 +57,7 @@ import {
 import {
   BackLink,
   bestCell,
+  ColumnHover,
   SortHead,
   stickyFirst,
   stickyFrame,
@@ -156,6 +157,14 @@ const markGroups = needGroups.flatMap(({ key }) => {
 
   return columns.length === 0 ? [] : [{ key, columns }];
 });
+
+/** Every column the Pricing table tints as the pointer moves down it, by the key its cells carry. */
+const priceColumns = [
+  'price',
+  'billed',
+  ...markGroups.flatMap(({ columns }) => columns.map(({ key }) => key)),
+  'repos',
+];
 
 /** A mark column's room: more where its heads are short words that would otherwise touch. */
 const markPad = (group: NeedGroup) => (group === 'runs' || group === 'agents' ? 'px-1.5' : 'px-1');
@@ -298,6 +307,7 @@ function RunnerLine({
     <TableRow className="group/row">
       <ProviderCell runner={runner} picked={picked} full={full} onPick={onPick} />
       <TableCell
+        data-col="price"
         data-selected={best.price ? '' : undefined}
         className={cn('py-2 pr-2 font-mono text-mono-s', groupStart, best.price && bestCell)}
       >
@@ -314,6 +324,7 @@ function RunnerLine({
         )}
       </TableCell>
       <TableCell
+        data-col="billed"
         className={cn(
           'px-2 py-2 font-mono text-mono-s',
           asked.includes('second') && 'bg-accent/60',
@@ -325,6 +336,7 @@ function RunnerLine({
         columns.map(({ key }, at) => (
           <TableCell
             key={key}
+            data-col={key}
             className={cn(
               'py-2 text-center',
               markPad(group),
@@ -337,6 +349,7 @@ function RunnerLine({
         )),
       )}
       <TableCell
+        data-col="repos"
         data-selected={best.repos ? '' : undefined}
         className={cn(
           'py-2 text-right font-mono text-mono-s tabular-nums',
@@ -524,74 +537,81 @@ export function RunnersPage({
                   No providers match all selected filters.
                 </p>
               ) : (
-                <Table containerClassName={stickyFrame}>
-                  <TableHeader className={stickyHead}>
-                    <TableRow className="hover:bg-transparent">
-                      <SortHead
-                        {...sortsBy(sort, 'name', onSort)}
-                        name="Provider"
-                        className={cn(stickyFirst, 'z-30 bg-card pl-3')}
-                      />
-                      <GroupHead span={2} group="bills" />
-                      {markGroups.map(({ key, columns }) => (
-                        <GroupHead key={key} span={columns.length} group={key} />
+                <>
+                  <ColumnHover scope="providers" keys={priceColumns} />
+                  <Table containerClassName={stickyFrame} data-columns="providers">
+                    <TableHeader className={stickyHead}>
+                      <TableRow className="hover:bg-transparent">
+                        <SortHead
+                          {...sortsBy(sort, 'name', onSort)}
+                          name="Provider"
+                          className={cn(stickyFirst, 'z-30 bg-card pl-3')}
+                        />
+                        <GroupHead span={2} group="bills" />
+                        {markGroups.map(({ key, columns }) => (
+                          <GroupHead key={key} span={columns.length} group={key} />
+                        ))}
+                        <SortHead
+                          {...sortsBy(sort, 'repos', onSort)}
+                          col="repos"
+                          name="Repos"
+                          className={cn('pr-3 text-right', groupStart)}
+                          info={
+                            <p>
+                              Public repos <Link href="/scores">scored by ci-doctor</Link> that ran
+                              PR jobs on this provider in their latest report.
+                            </p>
+                          }
+                        />
+                      </TableRow>
+                      <TableRow className="hover:bg-transparent">
+                        <SortHead
+                          {...sortsBy(sort, 'price', onSort)}
+                          col="price"
+                          name="$/min"
+                          className={cn('pr-2', groupStart)}
+                        />
+                        <TableHead
+                          data-col="billed"
+                          className={cn('px-2', asked.includes('second') && 'text-foreground')}
+                        >
+                          Billed
+                        </TableHead>
+                        {markGroups.map(({ key: group, columns }) =>
+                          columns.map(({ key, head }, at) => (
+                            <TableHead
+                              key={key}
+                              data-col={key}
+                              className={cn(
+                                'text-center',
+                                markPad(group),
+                                key === 'own' && 'w-14 leading-[14px] whitespace-normal',
+                                at === 0 && groupStart,
+                                asked.includes(key) && 'text-foreground',
+                              )}
+                            >
+                              {head}
+                            </TableHead>
+                          )),
+                        )}
+                      </TableRow>
+                    </TableHeader>
+                    <TableBody>
+                      {shown.map((runner, at) => (
+                        <RunnerLine
+                          key={runner.id}
+                          runner={runner}
+                          repos={counts[runner.name] ?? 0}
+                          asked={asked}
+                          best={{ price: at === bestPrice, repos: at === bestRepos }}
+                          picked={picked.includes(runner.id)}
+                          full={picked.length >= MAX_PICKED}
+                          onPick={(on) => onPick(runner.id, on)}
+                        />
                       ))}
-                      <SortHead
-                        {...sortsBy(sort, 'repos', onSort)}
-                        name="Repos"
-                        className={cn('pr-3 text-right', groupStart)}
-                        info={
-                          <p>
-                            Public repos <Link href="/scores">scored by ci-doctor</Link> that ran PR
-                            jobs on this provider in their latest report.
-                          </p>
-                        }
-                      />
-                    </TableRow>
-                    <TableRow className="hover:bg-transparent">
-                      <SortHead
-                        {...sortsBy(sort, 'price', onSort)}
-                        name="$/min"
-                        className={cn('pr-2', groupStart)}
-                      />
-                      <TableHead
-                        className={cn('px-2', asked.includes('second') && 'text-foreground')}
-                      >
-                        Billed
-                      </TableHead>
-                      {markGroups.map(({ key: group, columns }) =>
-                        columns.map(({ key, head }, at) => (
-                          <TableHead
-                            key={key}
-                            className={cn(
-                              'text-center',
-                              markPad(group),
-                              key === 'own' && 'w-14 leading-[14px] whitespace-normal',
-                              at === 0 && groupStart,
-                              asked.includes(key) && 'text-foreground',
-                            )}
-                          >
-                            {head}
-                          </TableHead>
-                        )),
-                      )}
-                    </TableRow>
-                  </TableHeader>
-                  <TableBody>
-                    {shown.map((runner, at) => (
-                      <RunnerLine
-                        key={runner.id}
-                        runner={runner}
-                        repos={counts[runner.name] ?? 0}
-                        asked={asked}
-                        best={{ price: at === bestPrice, repos: at === bestRepos }}
-                        picked={picked.includes(runner.id)}
-                        full={picked.length >= MAX_PICKED}
-                        onPick={(on) => onPick(runner.id, on)}
-                      />
-                    ))}
-                  </TableBody>
-                </Table>
+                    </TableBody>
+                  </Table>
+                </>
               )}
             </TableCard>
           </TabsContent>

@@ -27,6 +27,39 @@ export const stickyFirst = 'sticky left-0 z-10';
  */
 export const bestCell = 'ref0-subject well-deep font-medium text-primary';
 
+/** A column's tint while the pointer is on it: the row's hover tint, so where they cross is deeper. */
+const columnTint = 'color-mix(in oklab, var(--color-accent) 60%, transparent)';
+
+/** The same tint on a head, laid on the card's ground, so rows don't show through a sticky head. */
+const columnHeadTint = 'color-mix(in oklab, var(--color-accent) 60%, var(--color-card))';
+
+/**
+ * Tints a column down the table, its head and every cell, while the pointer is on any of them, as
+ * the row under it is tinted, and like the row only where there's a pointer to hover. Each cell of
+ * a column carries `data-col` with the column's key, and the table carries `data-columns` with
+ * `scope`. It's CSS alone, a rule a key through `:has`, so the page doesn't render again as the
+ * pointer moves. A cell drawn as the best keeps its own ground.
+ */
+export function ColumnHover({
+  scope,
+  keys,
+}: {
+  readonly scope: string;
+  readonly keys: ReadonlyArray<string>;
+}) {
+  const of = (cell: string) =>
+    keys
+      .map(
+        (key) =>
+          `[data-columns="${scope}"]:has([data-col="${key}"]:hover) ${cell}[data-col="${key}"]:not([data-selected])`,
+      )
+      .join(',');
+
+  return (
+    <style>{`@media (hover:hover){${of('td')}{background-color:${columnTint}}${of('th')}{background-color:${columnHeadTint}}}`}</style>
+  );
+}
+
 /** The arrow on a column's head: which way it's in order, or that it can be. */
 function SortArrow({ on, ascending }: { readonly on: boolean; readonly ascending: boolean }) {
   if (!on) return <SortIcon aria-hidden="true" className="size-3.5 opacity-60" />;
@@ -53,6 +86,7 @@ export function SortHead({
   onSort,
   rowSpan,
   className,
+  col,
   info,
   name,
   unit,
@@ -62,6 +96,8 @@ export function SortHead({
   readonly onSort: () => void;
   readonly rowSpan?: number;
   readonly className?: string;
+  /** The column's key, which `ColumnHover` tints it by. */
+  readonly col?: string | undefined;
   /** What the column claims, behind an information button beside its name. */
   readonly info?: ReactNode;
   /** Its name, which the information button is named by too. */
@@ -72,6 +108,7 @@ export function SortHead({
   return (
     <TableHead
       rowSpan={rowSpan}
+      data-col={col}
       aria-sort={on ? (ascending ? 'ascending' : 'descending') : undefined}
       className={cn('align-bottom', on && 'text-foreground', className)}
     >

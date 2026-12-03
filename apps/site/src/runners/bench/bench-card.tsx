@@ -18,7 +18,15 @@ import { dateWords } from '../../reports/report-words';
 import type { System } from '../catalogue';
 import { ProviderCell } from '../provider-cell';
 import { MAX_PICKED, perMinuteWords, type Runner, runners, systemWords } from '../runners';
-import { bestCell, SortHead, stickyFirst, stickyFrame, stickyHead, TableCard } from '../table-card';
+import {
+  bestCell,
+  ColumnHover,
+  SortHead,
+  stickyFirst,
+  stickyFrame,
+  stickyHead,
+  TableCard,
+} from '../table-card';
 import { BENCH, benchSystems, type Measured, medianWords } from './bench';
 import {
   ascending,
@@ -112,6 +120,7 @@ function BenchLine({
         return (
           <TableCell
             key={column.key}
+            data-col={column.key}
             data-selected={top ? '' : undefined}
             className={cn(
               'px-2.5 py-1.5 text-right font-mono text-mono-s tabular-nums last:pr-3',
@@ -286,53 +295,57 @@ export function BenchCard({
           No providers match all selected filters.
         </p>
       ) : (
-        <Table containerClassName={stickyFrame}>
-          <TableHeader className={stickyHead}>
-            <TableRow className="hover:bg-transparent">
-              <SortHead
-                {...head('name')}
-                name="Provider"
-                className={cn(stickyFirst, 'z-30 bg-card pl-3')}
-              />
-              {benchColumns.map((column) => (
+        <>
+          <ColumnHover scope="benchmarks" keys={benchColumns.map(({ key }) => key)} />
+          <Table containerClassName={stickyFrame} data-columns="benchmarks">
+            <TableHeader className={stickyHead}>
+              <TableRow className="hover:bg-transparent">
                 <SortHead
-                  key={column.key}
-                  {...head(column.key)}
-                  name={column.name}
-                  className="px-2.5 text-right last:pr-3"
-                  unit={column.unit}
-                  info={
-                    <>
-                      <p className="font-medium">{column.full}</p>
-                      <p className="text-muted-foreground">{column.means}</p>
-                    </>
-                  }
+                  {...head('name')}
+                  name="Provider"
+                  className={cn(stickyFirst, 'z-30 bg-card pl-3')}
+                />
+                {benchColumns.map((column) => (
+                  <SortHead
+                    key={column.key}
+                    col={column.key}
+                    {...head(column.key)}
+                    name={column.name}
+                    className="px-2.5 text-right last:pr-3"
+                    unit={column.unit}
+                    info={
+                      <>
+                        <p className="font-medium">{column.full}</p>
+                        <p className="text-muted-foreground">{column.means}</p>
+                      </>
+                    }
+                  />
+                ))}
+              </TableRow>
+            </TableHeader>
+            <TableBody>
+              {ordered.map((row, at) => (
+                <BenchLine
+                  key={row.measured.label}
+                  row={row}
+                  best={bestAt(at)}
+                  picked={picked.includes(row.runner.id)}
+                  full={picked.length >= MAX_PICKED}
+                  onPick={(on) => onPick(row.runner.id, on)}
                 />
               ))}
-            </TableRow>
-          </TableHeader>
-          <TableBody>
-            {ordered.map((row, at) => (
-              <BenchLine
-                key={row.measured.label}
-                row={row}
-                best={bestAt(at)}
-                picked={picked.includes(row.runner.id)}
-                full={picked.length >= MAX_PICKED}
-                onPick={(on) => onPick(row.runner.id, on)}
-              />
-            ))}
-            {unmeasured.length > 0 && (
-              <Unmeasured
-                system={system}
-                rows={unmeasured}
-                picked={picked}
-                onPick={onPick}
-                onSystem={onSystem}
-              />
-            )}
-          </TableBody>
-        </Table>
+              {unmeasured.length > 0 && (
+                <Unmeasured
+                  system={system}
+                  rows={unmeasured}
+                  picked={picked}
+                  onPick={onPick}
+                  onSystem={onSystem}
+                />
+              )}
+            </TableBody>
+          </Table>
+        </>
       )}
     </TableCard>
   );
