@@ -13,9 +13,9 @@ it("says each size class's PR traffic and lines of code, from its start to the n
 
 it('says what puts a repo in a size class, under both bounds for tiny and either for the rest', () => {
   expect(sizeWords('tiny')).toBe(
-    'Repos with under 20k lines of code and under 10 PR pushes a week.',
+    'Repos with under 20k lines of code and under 10 PR pushes per week.',
   );
   expect(sizeWords('large')).toBe(
-    'Repos with 1M or more lines of code or 250 or more PR pushes a week.',
+    'Repos with 1M or more lines of code or 250 or more PR pushes per week.',
   );
 });

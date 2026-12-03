@@ -98,7 +98,7 @@ it('keeps the runners of a report no runner of which had a list price', () => {
 
   expect(costOf(selfHosted)).toMatchObject({ usd: null, runners: [{ name: 'self-hosted' }] });
   expect(costLines(selfHosted)).toContain(
-    'No list price: its runners are self-hosted, or of no known size.',
+    'No list price: runners are self-hosted or use unpriced machine sizes.',
   );
 });
 
@@ -135,10 +135,10 @@ it('keeps one cost a date, a rescore over the measure it rescored', () => {
 
 it("says where a cost stands among its size's repos, and nothing among too few", () => {
   expect(costStanding(2, [1, 3, 4, 5, 6], 'large')).toBe(
-    'cheaper than 80% of the 5 large repos with a cost',
+    'cheaper than 80% of 5 priced large repos',
   );
   expect(costStanding(5.5, [1, 3, 4, 5, 6], 'large')).toBe(
-    'dearer than 80% of the 5 large repos with a cost',
+    'more expensive than 80% of 5 priced large repos',
   );
   expect(costStanding(2, [1, 3, 4, 5], 'large')).toBeUndefined();
 });
@@ -165,7 +165,7 @@ it("gives a provider's queue across enough repos as its middle and its slow tent
   expect(blacksmith?.slowSec).toBeCloseTo(16.2);
   expect(rest).toEqual([]);
   expect(spreadWords({ provider: 'GitHub-hosted', repos: 459, middleSec: 4, slowSec: 792 })).toBe(
-    'half queue under 4 s, 1 in 10 over 13.2 min',
+    'median repo queue p90 is 4 s; 1 in 10 over 13.2 min',
   );
 });
 
@@ -186,9 +186,9 @@ it('says what the bill holds beside the work, a line each, and nothing of a sliv
       osMatrix: { minutesShare: 0.36, jobs: ['Build: node-26, *', 'e2e'] },
     }),
   ).toEqual([
-    '13% of the cost is jobs rounded up to a whole minute',
-    '59% of job minutes ran in runs that failed',
-    '36% of job minutes ran on the macOS and Windows legs of Build: node-26, *',
+    '13% of cost from whole-minute billing rounding',
+    '59% of job minutes in failed runs',
+    '36% of job minutes on macOS and Windows matrix legs of Build: node-26, *',
   ]);
   expect(besideTheWork({ ...priced.efficiency, roundingShare: null, osMatrix: null })).toEqual([]);
   expect(costOf(priced)).toMatchObject({ beside: [], steps: [] });
@@ -209,11 +209,11 @@ it("writes what the bill holds and the slowest steps under the runners in the re
 
   expect(lines.slice(-6)).toEqual([
     '',
-    'Beside the work: 13% of the cost is jobs rounded up to a whole minute; 20% of job minutes ran in runs that failed.',
+    'Overhead: 13% of cost from whole-minute billing rounding; 20% of job minutes in failed runs.',
     '',
-    'Slowest steps, by their median:',
+    'Slowest steps (median):',
     '',
-    '- Run tests, in test (*): 5.0 min, p90 5.7 min',
+    '- Run tests (test (*)): 5.0 min p50, 5.7 min p90',
   ]);
 });
 
@@ -232,7 +232,7 @@ it("writes the cost and its runners into the report's Markdown, and nothing with
   expect(costLines(priced)).toEqual([
     '## Cost',
     '',
-    "About $1.88 a merged PR at list prices, read 30 Nov 2026: an estimate, and no part of the score. A public repo pays nothing for GitHub's standard runners, 2% of this.",
+    "~$1.88 per merged PR at list prices (as of 30 Nov 2026) — estimate, excluded from score. Public repos pay nothing for GitHub's standard runners (2% of this estimate).",
     '',
     '- Blacksmith (`blacksmith-4vcpu-ubuntu-2404`), 98% of job minutes, queue p90 8 s',
     '- GitHub-hosted (`ubuntu-latest`), 2% of job minutes, queue p90 8 s',

@@ -55,13 +55,13 @@ it('says what each measure measured, and why one was not measured', () => {
   const measures = partsOf(report).flatMap((part) => part.measures);
 
   expect(measures.find((measure) => measure.key === 'setup')?.fact).toBe(
-    'Each job spends 45 seconds on setup. Full marks take 30 seconds a job; none at 4 minutes.',
+    '45 seconds per job on setup. 100 at ≤30 s per job; 0 at 4 min.',
   );
   expect(measures.find((measure) => measure.key === 'minutesPerPr')?.fact).toBe(
-    '71.6 vCPU-minutes per merged PR, where about 1,829 is usual for its size. Full marks take half the usual; none at 4 times.',
+    '71.6 vCPU-min per merged PR (~1,829 is typical for this size). 100 at 0.5× typical; 0 at 4×.',
   );
   expect(measures.find((measure) => measure.key === 'shardIdle')?.fact).toBe(
-    'Not measured: no sharded job.',
+    'Not measured: no sharded jobs.',
   );
 });
 
@@ -80,13 +80,13 @@ it('shows CI per merged PR and setup as a report older than the vCPU-minutes and
     partsOf(report)[2]?.measures.map((each) => each.key),
   );
   expect(measure('minutesPerPr')).toMatchObject({
-    value: '18 job-minutes',
-    fact: '17.9 job-minutes of CI per merged PR, where about 457 is usual for its size. Full marks take half the usual.',
+    value: '18 job-min',
+    fact: '17.9 job-min per merged PR (~457 is typical for this size). 100 at 0.5× typical.',
     weight: (20 * 6) / 17,
   });
   expect(measure('setup')).toMatchObject({
     value: '29% of job time',
-    fact: 'Setup takes 29% of job time. Full marks take 20% or less; none at 70%.',
+    fact: 'Setup is 29% of job time. 100 at ≤20%; 0 at 70%.',
   });
 });
 
@@ -129,14 +129,14 @@ it("shows the job graph's and the package and task graphs' kinds of flag, each o
   expect(efficiencyMeasure(flagged, 'path')).toMatchObject({
     name: 'Job graph',
     points: 67,
-    value: '1 kind flagged',
-    fact: '1 of 3 kinds flagged in how the jobs wait on each other: a job that holds up the rest. Full marks take no flags; each kind takes a third off.',
+    value: '1 flag type',
+    fact: '1 of 3 flag types triggered: blocking job. 100 with no flags; each flag type deducts a third.',
   });
   expect(efficiencyMeasure(flagged, 'graphs')).toMatchObject({
-    name: 'Package and task graphs',
+    name: 'Package & task graphs',
     points: 50,
-    value: '2 kinds flagged',
-    fact: '2 kinds flagged in its package and task graphs: a package cycle and cached tasks with no inputs. Full marks take no flags; each kind takes a quarter off.',
+    value: '2 flag types',
+    fact: '2 flag types triggered: package cycle and cached tasks without inputs. 100 with no flags; each flag type deducts a quarter.',
   });
 });
 
@@ -144,12 +144,12 @@ it('says nothing was flagged in graphs read clean', () => {
   const clean = graphed(100, 100, { jobs: { flags: [] }, packages: { count: { nodes: 2 } } });
 
   expect(efficiencyMeasure(clean, 'path')).toMatchObject({
-    value: 'Nothing flagged',
-    fact: 'Nothing flagged in how the jobs wait on each other. Full marks take no flags; each kind takes a third off.',
+    value: 'No flags',
+    fact: 'No job-graph flags. 100 with no flags; each flag type deducts a third.',
   });
   expect(efficiencyMeasure(clean, 'graphs')).toMatchObject({
-    value: 'Nothing flagged',
-    fact: 'Nothing flagged in its package and task graphs. Full marks take no flags; each kind takes a quarter off.',
+    value: 'No flags',
+    fact: 'No workspace-graph flags. 100 with no flags; each flag type deducts a quarter.',
   });
 });
 
@@ -164,16 +164,16 @@ it("says why the job graph or the package and task graphs weren't measured, and 
     points: null,
     weight: 0,
     value: null,
-    fact: "Not measured: the job graph couldn't be read in full.",
+    fact: 'Not measured: job graph incomplete.',
   });
   expect(efficiencyMeasure(alone, 'graphs')).toMatchObject({
     points: null,
     weight: 0,
     value: null,
-    fact: "Not measured: one package and no cached task, so there's nothing to flag.",
+    fact: 'Not measured: single package with no cached tasks.',
   });
   expect(efficiencyMeasure(unread, 'graphs')?.fact).toBe(
-    "Not measured: part of the graphs couldn't be read.",
+    'Not measured: workspace graphs incomplete.',
   );
 });
 
@@ -232,11 +232,11 @@ it("sorts a repo's practices into in place and missing, each under its part, cou
   const found = practicesOf(report.practices);
 
   expect(found?.inPlace).toContainEqual(
-    expect.objectContaining({ name: 'Instructions for agents', part: 'efficiency' }),
+    expect.objectContaining({ name: 'Agent instructions (AGENTS.md)', part: 'efficiency' }),
   );
   expect(found?.missing).toContainEqual(
     expect.objectContaining({
-      name: 'Shares a remote build cache',
+      name: 'Remote build cache',
       guide:
         'https://github.com/ref-0/ci-doctor/blob/main/docs/pages/06-reuse-work-by-its-real-inputs.md',
       part: 'efficiency',

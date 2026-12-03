@@ -36,42 +36,42 @@ const tiles: ReadonlyArray<Tile> = [
     key: 'setup',
     name: 'Setup',
     shown: percent,
-    means: 'Of job time spent on checkout, installs and caches.',
+    means: 'Job time spent on checkout, installs and caches.',
     skill: 'cache-ci',
   },
   {
     key: 'wait',
     name: 'PR wait',
     shown: (value) => ({ number: oneDecimal(value), unit: 'min' }),
-    means: 'From a push to its last check, for half of PRs.',
+    means: 'Median time from push to last check (p50).',
     skill: 'speed-up-tests',
   },
   {
     key: 'minutes',
     name: 'CI per merged PR',
     shown: (value) => ({ number: whole.format(value), unit: 'job-min' }),
-    means: 'Every job on every push of a PR, until it merges.',
+    means: 'Total job time across all pushes until merge.',
     skill: 'ci-runners',
   },
   {
     key: 'runs',
     name: 'Runs per merged PR',
     shown: (value) => ({ number: oneDecimal(value), unit: 'runs' }),
-    means: 'Workflows started on every push of a PR, until it merges.',
+    means: 'Workflow runs across all pushes until merge.',
     skill: 'optimize-graphs',
   },
   {
     key: 'queue',
-    name: 'Runner wait',
+    name: 'Runner queue',
     shown: seconds,
-    means: 'How long 1 job in 10 waits for a runner to start.',
+    means: 'Time the slowest 10% of jobs wait for a runner (p90).',
     skill: 'ci-runners',
   },
   {
     key: 'flakes',
     name: 'Green on rerun',
     shown: percent,
-    means: 'Of PR heads that failed, then passed with no change: flakes.',
+    means: 'PR pushes that failed, then passed on rerun (flakes).',
     skill: 'fix-flaky-test',
   },
 ];
@@ -129,17 +129,17 @@ function FindingTile({ tile, spread }: { readonly tile: Tile; readonly spread: S
       <p className={`flex items-baseline ${typical.unit === '%' ? 'gap-0.5' : 'gap-1.5'}`}>
         <span className="font-mono text-h2 font-medium tabular-nums">{typical.number}</span>
         <span className="text-body-m text-muted-foreground">{typical.unit}</span>
-        <span className="sr-only">in a typical repo, {words(tenth)} in the worst tenth</span>
+        <span className="sr-only">median repo, {words(tenth)} in the worst 10%</span>
       </p>
       <p className="text-body-s text-muted-foreground [text-wrap:pretty]">{tile.means}</p>
       <div aria-hidden="true" className="flex flex-col gap-1.5">
         <SpreadBar
-          label="Typical"
+          label="Median"
           share={spread.tenth > 0 ? spread.typical / spread.tenth : 0}
           value={words(typical)}
           strong
         />
-        <SpreadBar label="Worst tenth" share={1} value={words(tenth)} strong={false} />
+        <SpreadBar label="Worst 10%" share={1} value={words(tenth)} strong={false} />
       </div>
       {skill !== undefined && (
         <a
@@ -194,8 +194,7 @@ export function FindingTiles({ stats }: { readonly stats: TileStats | null | und
         What CI costs a repo
       </h2>
       <p className="text-body-s text-muted-foreground">
-        The typical repo, and the worst tenth, across{' '}
-        {countOf(stats.scored, 'public repo', 'public repos')}
+        Median vs. worst 10% across {countOf(stats.scored, 'public repo', 'public repos')}
         &rsquo; GitHub Actions
         {stats.from !== null && stats.to !== null
           ? `, measured ${spanWords(stats.from, stats.to)}`

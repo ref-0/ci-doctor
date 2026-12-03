@@ -46,6 +46,13 @@ svg {
   }
 }
 
+/* What's selected takes the primary too, as the open page's link does: a row that's the subject,
+   or a table's best number, on the primary's tint inside the primary's corners. */
+.ref0-subject:is([data-selected], [aria-selected='true']) {
+  --signal-reference: var(--primary);
+  background-color: color-mix(in oklab, var(--primary) 10%, transparent);
+}
+
 /* The open tab's bar takes the primary, as the default button does. */
 [data-slot='tabs-indicator'] {
   background-color: var(--primary);

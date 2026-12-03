@@ -5,6 +5,8 @@ import { guidesHref, repo } from '../site';
 import { SitePage } from '../site-page';
 import { AgentPrompt } from './agent-prompt';
 import { WatchFix } from './checks-card';
+import { RunnersGlance } from './runners-glance';
+import { ScoreBlock } from './score-command';
 import { ScoreCards } from './score-cards';
 import { SkillGrid } from './skill-grid';
 import { BrowseSkills, SkillWorkshop, skillsId } from './skill-workshop';
@@ -23,9 +25,10 @@ const more = [
  * takes the visitor to the skills' shelf; then, from 768 px, every skill as a machine in a workshop
  * robots work in. Below that the hero is its words and buttons alone, and Browse skills goes to
  * the skills' grid. Then the Quickstart prompt that installs them, picked by agent, every skill as
- * a card in a grid, on every screen, and
- * a short pitch for scores, marked experimental: what one is, a link to the Scores page, and an example repo's score before and after the skills,
- * where the rest of scoring is. What CI costs the stored reports' repos is on Findings. The
+ * a card in a grid, on every screen, and a short pitch for scores, marked experimental: what one
+ * is, a link to the Scores page, an example repo's score before and after the skills, and the
+ * command that scores a repo on the visitor's machine; then the Runners pages at a glance, leading
+ * to them. What CI costs the stored reports' repos is on Findings. The
  * workshop treats the hero's headline, subtitle and buttons, marked `data-ledge` and
  * `data-ledges`, as ledges things thrown up over the page land on, reads the headline, marked
  * `data-scan`, with its scanner drone, and now and then sends a robot down to sit on the
@@ -90,15 +93,32 @@ export function LandingPage({ play }: { readonly play?: boolean | undefined }) {
             <ExperimentalBadge />
           </div>
           <p className="text-body-s text-muted-foreground">
-            Your repo&rsquo;s CI out of 100, ranked against repos its size. Check yours on Scores,
-            or run{' '}
-            <code className="font-mono text-mono-s whitespace-nowrap text-foreground">
-              npx @ref0/ci-doctor
-            </code>{' '}
-            on your machine. <Link href="/scores">Learn more</Link>
+            Get a CI score out of 100 against similar-sized repos. Run this in your repo, or look up
+            a public repo. <Link href="/scores">View Scores</Link>
           </p>
-          <div className="pt-4">
+          <div className="pt-6">
             <ScoreCards />
+          </div>
+          <div className="flex flex-col gap-2 pt-6">
+            <ScoreBlock />
+            <p className="text-caption text-muted-foreground">
+              Requires Node 24+ and a signed-in GitHub CLI. Add{' '}
+              <code className="font-mono whitespace-nowrap text-foreground">--submit</code> to list
+              a public repo on Scores.
+            </p>
+          </div>
+        </section>
+
+        <section aria-labelledby="runners" className="flex flex-col gap-3">
+          <h2 id="runners" className="text-h2">
+            Runners
+          </h2>
+          <p className="text-body-s text-muted-foreground">
+            Per-minute prices, features and benchmarks for GitHub Actions runner providers.{' '}
+            <Link href="/runners">Compare runners</Link>
+          </p>
+          <div className="pt-2">
+            <RunnersGlance />
           </div>
         </section>
 

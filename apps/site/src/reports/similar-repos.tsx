@@ -165,7 +165,7 @@ export function SimilarRepos({
     <ReportCard
       id="similar-repos"
       title="Similar repos"
-      description={`The ${similar.length} ${report.size} repos nearest in lines of code and PR traffic, sharing a main language and stack where they can.`}
+      description={`The ${similar.length} closest ${report.size} repos by lines of code, PR traffic, language and stack.`}
     >
       <PeerBars
         caption="PR wait p50, fastest first"

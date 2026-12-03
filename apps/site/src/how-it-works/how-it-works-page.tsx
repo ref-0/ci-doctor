@@ -84,15 +84,15 @@ export function PointsBar({ labels = true }: { readonly labels?: boolean }) {
 const partAsks = new Map([
   [
     'speed',
-    'How long a PR waits for CI, from push to its last check: the typical PR, the slowest tenth, and the wait against repos of its size.',
+    'How long a PR waits from push to last check: median (p50), slowest 10% (p90), and wait relative to repo size.',
   ],
   [
     'reliability',
-    'Whether a red run means something: PRs that go green only on a rerun, and how often main fails.',
+    'Whether failures are real: flaky PRs that pass on rerun, and how often main fails.',
   ],
   [
     'efficiency',
-    'How much CI each merged PR takes: its vCPU-minutes and runs, setup time, the wait for a runner, how the jobs are wired, idle shards and the package and task graphs.',
+    'CI spend per merged PR: vCPU-minutes, runs, setup time, runner queue, idle shards, job dependencies, and package and task graphs.',
   ],
 ]);
 

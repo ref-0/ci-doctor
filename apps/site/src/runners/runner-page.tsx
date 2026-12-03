@@ -1,85 +1,63 @@
-import { Link, Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@ref0/ui';
-import { ChevronLeftIcon } from '@ref0/ui/icons';
-import { countOf } from '@ref0/ui/lib';
+import {
+  Card,
+  Link,
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from '@ref0/ui';
+import { cn, countOf } from '@ref0/ui/lib';
 import type { ReactNode } from 'react';
 
-import { ExperimentalBadge } from '../experimental-badge';
 import { secondsWords, shareWords } from '../reports/cost';
-import { dateWords } from '../reports/report-words';
+import { ReportCard } from '../reports/report-card';
 import { RepoName } from '../reports/similar-repos';
+import { Info } from '../info';
 import { SitePage } from '../site-page';
-import { MeasuredPart } from './bench/measured-part';
+import { AnswerMark } from './answer-mark';
+import { againstGithub, githubOn, measuredOf, medianOf, medianWords, metrics } from './bench/bench';
+import { BuildAbout } from './bench/build-about';
+import { MeasuredPart, systemOf } from './bench/measured-part';
+import { COMPARED_VCPUS } from './catalogue';
+import { FeaturesCard } from './features-card';
+import { PriceCard } from './price-card';
+import type { ProviderSearch } from './price-view';
+import { RunnerLabel } from './runner-label';
+import { RunnerMark } from './runner-mark';
 import {
-  COMPARED_VCPUS,
-  type Fact,
-  FEATURE_MEANINGS,
-  type FeatureKey,
-  FEATURES_READ,
-  type Stated,
-} from './catalogue';
-import {
+  type Answer,
   billedWords,
   GITHUB,
   perMinuteWords,
   type RepoOn,
   type Runner,
   type RunnerRead,
-  systemWords,
+  runnerById,
 } from './runners';
-import { RunnerMark } from './runner-mark';
-import { AnswerMark } from './answer-mark';
-
-/** The systems a provider runs, in a sentence's words, or undefined where its pages name none. */
-const runsWords = ({ runs }: Runner) => {
-  const named = [
-    runs.linux === true ? 'Linux x64' : undefined,
-    runs.linuxArm === true ? 'Linux arm64' : undefined,
-    runs.windows === true ? 'Windows' : undefined,
-    runs.macos === true ? 'macOS' : undefined,
-    runs.gpu === true ? 'GPUs' : undefined,
-  ].flatMap((each) => (each === undefined ? [] : [each]));
-
-  return named.length === 0 ? undefined : named.join(', ');
-};
+import { BackLink } from './table-card';
+import { priceRatioWords, VersusBars } from './versus-bars';
 
 /** What a provider's page says of it to search engines and link previews. */
-export const runnerWords = (runner: Runner) =>
-  [
-    `${runner.name}'s runners for GitHub Actions`,
+export const runnerWords = (runner: Runner) => {
+  const details = [
     runner.usdAt4 === null
       ? undefined
-      : `${perMinuteWords(runner.usdAt4)} a minute for ${COMPARED_VCPUS} vCPUs of Linux${runner.armOnly ? ' arm64' : ''}`,
+      : `${perMinuteWords(runner.usdAt4)}/min for ${COMPARED_VCPUS}-vCPU Linux${runner.armOnly ? ' arm64' : ''}`,
     billedWords(runner) === undefined ? undefined : `billed ${billedWords(runner)}`,
-    'what it keeps between jobs, and the scored repos on it.',
-  ]
-    .flatMap((each) => (each === undefined ? [] : [each]))
-    .join(', ');
+  ].flatMap((each) => (each === undefined ? [] : [each]));
 
-/** A section of the page under its heading. */
-function Part({
-  id,
-  title,
-  children,
-}: {
-  readonly id: string;
-  readonly title: string;
-  readonly children: ReactNode;
-}) {
-  return (
-    <section aria-labelledby={id} className="flex flex-col gap-3">
-      <h2 id={id} className="text-h4">
-        {title}
-      </h2>
-      {children}
-    </section>
-  );
-}
+  return details.length === 0
+    ? `${runner.name} runners for GitHub Actions: features and scored repos.`
+    : `${runner.name} runners for GitHub Actions: ${details.join(', ')}, plus features and scored repos.`;
+};
 
 /** The provider's own pages, each a link: its site, its prices, its docs and its `llms.txt`. */
 function Pages({ runner }: { readonly runner: Runner }) {
   const pages = [
     { words: 'Site', href: runner.site },
-    { words: 'Prices', href: runner.pricePage },
+    { words: 'Pricing', href: runner.pricePage },
     { words: 'Docs', href: runner.features.docs },
     { words: 'llms.txt', href: runner.features.llmsTxt },
   ].flatMap(({ words, href }) => (href === undefined ? [] : [{ words, href }]));
@@ -95,164 +73,219 @@ function Pages({ runner }: { readonly runner: Runner }) {
   );
 }
 
-/** Every list price the catalogue holds for the provider, a row each, and what the prices leave out. */
-function Prices({ runner }: { readonly runner: Runner }) {
-  const labelled = runner.prices.some((line) => line.label !== undefined);
-
+/** A lead fact as a tile: what it's of, the fact large, a line on what it means, and what proves it. */
+function Fact({
+  label,
+  value,
+  unit,
+  line,
+  more,
+  info,
+  children,
+}: {
+  readonly label: string;
+  readonly value: string;
+  readonly unit?: string | undefined;
+  readonly line: ReactNode;
+  /** Where the rest of it is on the page, as a link at the tile's foot. */
+  readonly more?: { readonly href: string; readonly words: string } | undefined;
+  /** What the fact is and where it's from, behind an information button beside its label. */
+  readonly info?: ReactNode;
+  readonly children?: ReactNode;
+}) {
   return (
-    <Part id="prices" title="Prices">
-      {runner.prices.length === 0 ? (
-        <p className="text-body-s text-muted-foreground">
-          No list price a job&rsquo;s minutes can be priced with.
-        </p>
-      ) : (
-        <Table>
-          <TableHeader>
-            <TableRow>
-              <TableHead>System</TableHead>
-              <TableHead>Size</TableHead>
-              {labelled && <TableHead>Label</TableHead>}
-              <TableHead className="text-right">A minute</TableHead>
-            </TableRow>
-          </TableHeader>
-          <TableBody>
-            {runner.prices.map((line) => (
-              <TableRow key={`${line.system} ${line.size} ${line.label ?? ''}`}>
-                <TableCell>{systemWords[line.system]}</TableCell>
-                <TableCell>{line.size}</TableCell>
-                {labelled && (
-                  <TableCell className="font-mono text-mono-s">
-                    {line.label ?? <span className="text-muted-foreground/60">–</span>}
-                  </TableCell>
-                )}
-                <TableCell className="text-right font-mono text-mono-s tabular-nums">
-                  {line.usd === null ? (
-                    <span className="text-muted-foreground">not listed</span>
-                  ) : (
-                    perMinuteWords(line.usd)
-                  )}
-                </TableCell>
-              </TableRow>
-            ))}
-          </TableBody>
-        </Table>
-      )}
-      <p className="max-w-[44rem] text-body-s text-muted-foreground">
-        {runner.note !== undefined && <>{runner.note} </>}
-        List prices in US dollars, read <time dateTime={runner.read}>
-          {dateWords(runner.read)}
-        </time>{' '}
-        from <Link href={runner.pricePage}>its pricing page</Link>.
-        {billedWords(runner) !== undefined && <> A job is billed {billedWords(runner)}.</>}
+    <Card render={<li />} size="sm" className="gap-3 px-(--card-spacing)">
+      <div className="flex items-center gap-1">
+        <h2 className="text-body-s text-muted-foreground">{label}</h2>
+        {info !== undefined && <Info label={`About ${label}`}>{info}</Info>}
+      </div>
+      <p className="flex flex-wrap items-baseline gap-x-1.5">
+        <span className={cn('text-h2 font-medium', /\d/.test(value) && 'font-mono tabular-nums')}>
+          {value}
+        </span>
+        {unit !== undefined && <span className="text-body-m text-muted-foreground">{unit}</span>}
       </p>
-    </Part>
+      <p className="text-body-s text-muted-foreground [text-wrap:pretty]">{line}</p>
+      {children}
+      {more !== undefined && (
+        <a
+          href={more.href}
+          className="mt-auto w-fit text-caption text-muted-foreground underline decoration-border underline-offset-[0.2em] hover:text-foreground"
+        >
+          {more.words}
+        </a>
+      )}
+    </Card>
   );
 }
 
-/** One answer's row: what was asked, the answer, how it works there, and the page that says so. */
-function AnswerRow({
-  name,
-  runner,
-  at,
-}: {
-  readonly name: string;
-  readonly runner: Runner;
-  readonly at: FeatureKey;
-}) {
-  const fact: Fact<boolean | 'cap' | 'alert' | 'none'> | undefined = runner.features[at];
+const github = runnerById('github');
+
+/** What 4 vCPUs of Linux cost per minute, against GitHub's own. */
+function PriceFact({ runner }: { readonly runner: Runner }) {
+  const label = `${COMPARED_VCPUS}-vCPU Linux${runner.armOnly ? ' arm64' : ''}`;
+  const theirs = runner.armOnly ? github?.at4.linuxArm : github?.usdAt4;
+  const more = { href: '#price', words: 'Price calculator' };
+  if (runner.usdAt4 === null) return <Fact label={label} value="–" line="No public list price." />;
+
+  if (runner.name === GITHUB || theirs === undefined || theirs === null)
+    return (
+      <Fact
+        label={label}
+        value={perMinuteWords(runner.usdAt4)}
+        unit="per minute"
+        line="Baseline for price comparisons."
+        more={more}
+      />
+    );
+
+  const ratio = priceRatioWords(runner.usdAt4, theirs).replace(/^./, (char) => char.toUpperCase());
 
   return (
-    <TableRow>
-      <TableCell className="align-top font-medium">{name}</TableCell>
-      <TableCell className="align-top font-mono text-mono-s">
-        <AnswerMark answer={runner.answers[at]} />
-      </TableCell>
-      <TableCell className="align-top whitespace-normal text-muted-foreground">
-        {fact === undefined ? (
-          'Its pages don’t say.'
-        ) : (
-          <span className="flex min-w-48 flex-col gap-1">
-            {fact.how !== undefined && <span>{fact.how}</span>}
-            <span className="flex flex-wrap gap-x-3">
-              {fact.url !== undefined && <Link href={fact.url}>{fact.url}</Link>}
-              <Link href={fact.source}>Source</Link>
+    <Fact
+      label={label}
+      value={perMinuteWords(runner.usdAt4)}
+      unit="per minute"
+      line={`${ratio} GitHub’s ${perMinuteWords(theirs)}.`}
+      more={more}
+    >
+      <VersusBars
+        ours={{ name: runner.name, value: runner.usdAt4, words: perMinuteWords(runner.usdAt4) }}
+        theirs={{ name: GITHUB, value: theirs, words: perMinuteWords(theirs) }}
+      />
+    </Fact>
+  );
+}
+
+/** How a job's time is billed, and what that does to a short job. */
+function BillingFact({ runner }: { readonly runner: Runner }) {
+  if (runner.billedBy === undefined)
+    return <Fact label="Billing" value="–" line="Billing increment unknown." />;
+
+  if (runner.billedBy === 'second')
+    return <Fact label="Billing" value="Per second" line="A 20-second job bills for 20 seconds." />;
+
+  return (
+    <Fact
+      label="Billing"
+      value="Per minute"
+      line={
+        runner.graceSeconds === undefined
+          ? 'A 20-second job bills 1 minute; a 61-second job bills 2.'
+          : `Minimum 1 minute; up to ${runner.graceSeconds} s past a minute isn’t billed.`
+      }
+    />
+  );
+}
+
+const redis = metrics.find(({ key }) => key === 'redisBuildSec');
+
+/** What the Build tile measures, behind its information button. */
+const buildInfo = <BuildAbout />;
+
+/** How its runner did on runnersbench's Redis build, a build that uses every core, against GitHub's. */
+function MeasuredFact({ runner }: { readonly runner: Runner }) {
+  const [first] = measuredOf(runner.id);
+  const label = 'Build';
+  const more = { href: '#measured', words: 'All benchmarks' };
+  if (first === undefined || redis === undefined)
+    return <Fact label={label} value="–" line="Not measured by runnersbench." info={buildInfo} />;
+
+  const ours = medianOf(first, 'redisBuildSec');
+  const theirs = githubOn(first.system);
+  const theirsSec = theirs === undefined ? null : medianOf(theirs, 'redisBuildSec');
+  const times = againstGithub(first, redis);
+  if (ours === null)
+    return <Fact label={label} value="–" line="No build benchmark yet." info={buildInfo} />;
+
+  if (times === null || theirsSec === null)
+    return (
+      <Fact
+        label={label}
+        value={medianWords(ours)}
+        unit="s"
+        line={`Baseline on ${first.label}.`}
+        more={more}
+        info={buildInfo}
+      />
+    );
+
+  const line =
+    theirs !== undefined && first.vcpus !== theirs.vcpus
+      ? `${medianWords(ours)} s (${first.vcpus} vCPUs) vs. GitHub’s ${medianWords(theirsSec)} s (${theirs.vcpus} vCPUs).`
+      : `${medianWords(ours)} s vs. GitHub’s ${medianWords(theirsSec)} s (${first.vcpus}-vCPU ${systemOf(first)}).`;
+
+  return (
+    <Fact
+      label={label}
+      value={`${Number(times.toFixed(1))}×`}
+      unit={times >= 1 ? 'faster' : 'slower'}
+      line={line}
+      more={more}
+      info={buildInfo}
+    >
+      <VersusBars
+        ours={{ name: runner.name, value: ours, words: `${medianWords(ours)} s` }}
+        theirs={{ name: GITHUB, value: theirsSec, words: `${medianWords(theirsSec)} s` }}
+      />
+    </Fact>
+  );
+}
+
+/** The systems it runs, a mark each. */
+function SystemsFact({ runner }: { readonly runner: Runner }) {
+  const ran = (runs: boolean | undefined): Answer => {
+    if (runs === undefined) return 'unknown';
+
+    return runs ? 'yes' : 'no';
+  };
+
+  const systems = [
+    { name: 'Linux x64', runs: runner.runs.linux },
+    { name: 'Linux arm64', runs: runner.runs.linuxArm },
+    { name: 'Windows', runs: runner.runs.windows },
+    { name: 'macOS', runs: runner.runs.macos },
+    { name: 'GPU', runs: runner.runs.gpu },
+  ];
+  const count = systems.filter(({ runs }) => runs === true).length;
+
+  return (
+    <Card render={<li />} size="sm" className="gap-3 px-(--card-spacing)">
+      <h2 className="text-body-s text-muted-foreground">Platforms</h2>
+      <p className="flex items-baseline gap-1.5">
+        <span className="font-mono text-h2 font-medium tabular-nums">{count}</span>
+        <span className="text-body-m text-muted-foreground">of 5 platforms</span>
+      </p>
+      <ul className="m-0 grid list-none grid-cols-2 gap-x-3 gap-y-1.5 p-0">
+        {systems.map(({ name, runs }) => (
+          <li key={name} className="flex items-center gap-1.5 text-body-s">
+            <span className="inline-flex w-4 justify-center">
+              <AnswerMark answer={ran(runs)} />
             </span>
-          </span>
-        )}
-      </TableCell>
-    </TableRow>
-  );
-}
-
-/** The provider's answers to `keys`, a row each, in the catalogue's order. */
-function Answers({
-  runner,
-  keys,
-}: {
-  readonly runner: Runner;
-  readonly keys: ReadonlyArray<FeatureKey>;
-}) {
-  return (
-    <Table>
-      <TableHeader>
-        <TableRow>
-          <TableHead>Question</TableHead>
-          <TableHead>Answer</TableHead>
-          <TableHead>How, and where it says so</TableHead>
-        </TableRow>
-      </TableHeader>
-      <TableBody>
-        {FEATURE_MEANINGS.filter(({ key }) => keys.includes(key)).map(({ key, name }) => (
-          <AnswerRow key={key} name={name} runner={runner} at={key} />
+            <span className={runs === true ? 'text-foreground' : 'text-muted-foreground'}>
+              {name}
+            </span>
+          </li>
         ))}
-      </TableBody>
-    </Table>
-  );
-}
-
-/** The questions about what an agent can read a provider through; the rest are about the runners. */
-const agentKeys: ReadonlyArray<FeatureKey> = ['mcp', 'cli', 'api'];
-
-const runnerKeys = FEATURE_MEANINGS.map(({ key }) => key).filter((key) => !agentKeys.includes(key));
-
-/** What a provider says of itself in its own terms, each with its page, or nothing where it says none. */
-function InItsWords({ runner }: { readonly runner: Runner }) {
-  const { freeTier, concurrency, regions, isolation, soc2 } = runner.features;
-  const stated = [
-    { name: 'Free tier', said: freeTier },
-    { name: 'Jobs at once', said: concurrency },
-    { name: 'Regions', said: regions },
-    { name: 'Isolation', said: isolation },
-    { name: 'SOC 2', said: soc2 },
-  ].flatMap(({ name, said }): ReadonlyArray<{ readonly name: string; readonly said: Stated }> =>
-    said === undefined ? [] : [{ name, said }],
-  );
-  if (stated.length === 0) return null;
-
-  return (
-    <Part id="stated" title="In its own words">
-      <dl className="m-0 flex max-w-[44rem] flex-col gap-3">
-        {stated.map(({ name, said }) => (
-          <div key={name} className="flex flex-col gap-0.5">
-            <dt className="text-body-s font-medium">{name}</dt>
-            <dd className="m-0 text-body-s text-muted-foreground">
-              {said.text} <Link href={said.source}>Source</Link>
-            </dd>
-          </div>
-        ))}
-      </dl>
-    </Part>
+      </ul>
+      <a
+        href="#features"
+        className="mt-auto w-fit text-caption text-muted-foreground underline decoration-border underline-offset-[0.2em] hover:text-foreground"
+      >
+        All features
+      </a>
+    </Card>
   );
 }
 
 const orDash = (value: number | null, words: (value: number) => string) =>
-  value === null ? <span className="text-muted-foreground/60">–</span> : words(value);
+  value === null ? <span className="text-muted-foreground">–</span> : words(value);
 
 /** One scored repo on the provider: its report, its score, and how its jobs ran there. */
 function RepoRow({ on }: { readonly on: RepoOn }) {
   return (
     <TableRow>
-      <TableCell className="whitespace-normal">
+      <TableCell className="pl-0 whitespace-normal">
         <a href={`/${on.repo}`} className="font-medium underline-offset-[0.15em] hover:underline">
           <RepoName repo={on.repo} />
         </a>
@@ -263,13 +296,17 @@ function RepoRow({ on }: { readonly on: RepoOn }) {
       <TableCell className="text-right font-mono text-mono-s tabular-nums">
         {orDash(on.minutesShare, shareWords)}
       </TableCell>
-      <TableCell className="font-mono text-mono-s">
-        {on.label ?? <span className="text-muted-foreground/60">–</span>}
+      <TableCell className="py-1.5">
+        {on.label === null ? (
+          <span className="text-muted-foreground">–</span>
+        ) : (
+          <RunnerLabel label={on.label} />
+        )}
       </TableCell>
       <TableCell className="text-right font-mono text-mono-s tabular-nums">
         {orDash(on.queueP50Sec, secondsWords)}
       </TableCell>
-      <TableCell className="text-right font-mono text-mono-s tabular-nums">
+      <TableCell className="pr-0 text-right font-mono text-mono-s tabular-nums">
         {orDash(on.queueP90Sec, secondsWords)}
       </TableCell>
     </TableRow>
@@ -279,116 +316,113 @@ function RepoRow({ on }: { readonly on: RepoOn }) {
 /** The scored repos whose PR jobs ran on the provider, the ones with the most of their minutes there first. */
 function Repos({ runner, read }: { readonly runner: Runner; readonly read: RunnerRead }) {
   return (
-    <Part id="repos" title="Scored repos on it">
+    <ReportCard
+      id="repos"
+      title="Scored repos"
+      description={
+        <>
+          Public repos <Link href="/scores">scored by ci-doctor</Link> that ran PR jobs on{' '}
+          {runner.name} in their latest report
+          {read.count > read.repos.length && ` (top ${read.repos.length} by share of job minutes)`}.
+          Queue times include GitHub dispatch and the repo&rsquo;s own limits.
+        </>
+      }
+      about="About Scored repos"
+      action={
+        <span className="font-mono text-mono-s text-muted-foreground tabular-nums">
+          {countOf(read.count, 'repo', 'repos')}
+        </span>
+      }
+    >
       {read.count === 0 ? (
-        <p className="max-w-[44rem] text-body-s text-muted-foreground">
-          None of the repos <Link href="/scores">ci-doctor has scored</Link> ran a PR job on{' '}
-          {runner.name} in its newest report.
+        <p className="text-body-s text-muted-foreground">
+          No repos <Link href="/scores">scored by ci-doctor</Link> ran PR jobs on {runner.name} in
+          their latest report.
         </p>
       ) : (
-        <>
-          <p className="max-w-[44rem] text-body-s text-muted-foreground">
-            {countOf(read.count, 'scored repo', 'scored repos')} ran PR jobs on {runner.name} in{' '}
-            {read.count === 1 ? 'its' : 'their'} newest report
-            {read.count > read.repos.length &&
-              `; these are the ${read.repos.length} with the most of their job minutes on it`}
-            . The queue is how long a job waited for a runner there, which a repo&rsquo;s own limits
-            and GitHub&rsquo;s dispatch add to.
-          </p>
-          <Table>
-            <TableHeader>
-              <TableRow>
-                <TableHead>Repo</TableHead>
-                <TableHead className="text-right">Score</TableHead>
-                <TableHead className="text-right">Job minutes on it</TableHead>
-                <TableHead>Most-used label</TableHead>
-                <TableHead className="text-right">Queue, half under</TableHead>
-                <TableHead className="text-right">9 in 10 under</TableHead>
-              </TableRow>
-            </TableHeader>
-            <TableBody>
-              {read.repos.map((on) => (
-                <RepoRow key={on.repo} on={on} />
-              ))}
-            </TableBody>
-          </Table>
-        </>
+        <Table>
+          <TableHeader>
+            <TableRow className="hover:bg-transparent">
+              <TableHead className="pl-0">Repo</TableHead>
+              <TableHead className="text-right">Score</TableHead>
+              <TableHead className="text-right">Job-minute share</TableHead>
+              <TableHead>Top label</TableHead>
+              <TableHead className="text-right">Queue p50</TableHead>
+              <TableHead className="pr-0 text-right">Queue p90</TableHead>
+            </TableRow>
+          </TableHeader>
+          <TableBody>
+            {read.repos.map((on) => (
+              <RepoRow key={on.repo} on={on} />
+            ))}
+          </TableBody>
+        </Table>
       )}
-    </Part>
+    </ReportCard>
   );
 }
 
 /**
- * One provider's page: what its runners cost, each size a row; its answers to the catalogue's
- * questions, each with how it works there and the page that says so; what an agent can read it
- * through; what it says of itself; and the scored repos on it. Everything but the repos comes from
- * the scorer's catalogue.
+ * One provider's page. It leads with the four facts someone choosing a runner wants: what 4 vCPUs
+ * cost a minute against GitHub, how a job is billed, how its runner measured against GitHub's,
+ * and the systems it runs. Then the Price card works a price out for the visitor's own jobs, with
+ * every list price a press away; Features answers each question in words, how it works there and
+ * its source a press away; How it measured draws runnersbench's medians against GitHub's; and the
+ * scored repos on it close. Everything but the repos comes from the scorer's catalogue, and all of
+ * it is in `/runners.json` and `/runners.md`.
  */
 export function RunnerPage({
   runner,
   read,
+  search,
+  onSearch,
 }: {
   readonly runner: Runner;
   readonly read: RunnerRead;
+  readonly search: ProviderSearch;
+  readonly onSearch: (search: ProviderSearch) => void;
 }) {
-  const runs = runsWords(runner);
-  const billed = billedWords(runner);
-
   return (
     <SitePage width="report">
-      <div className="flex flex-col gap-10 pt-8">
-        <header className="flex flex-col gap-2">
-          <a
-            href="/runners"
-            className="-ml-1 inline-flex w-fit items-center gap-1 rounded-sm px-1 text-body-s text-muted-foreground outline-none hover:text-foreground focus-visible:outline-[1.5px] focus-visible:outline-offset-2 focus-visible:outline-ring focus-visible:outline-solid"
-          >
-            <ChevronLeftIcon aria-hidden="true" className="size-4" />
-            Runners
-          </a>
-          <div className="flex flex-wrap items-center gap-3">
-            <RunnerMark id={runner.id} size="page" />
-            <h1 className="text-h2">{runner.name}</h1>
-            <ExperimentalBadge />
+      <div className="flex flex-col gap-8 pt-8">
+        <header className="flex flex-col gap-5">
+          <BackLink href="/runners">Runners</BackLink>
+          <div className="flex flex-col gap-2">
+            <div className="flex flex-wrap items-center gap-3">
+              <RunnerMark id={runner.id} size="page" />
+              <h1 className="text-h2">{runner.name}</h1>
+            </div>
+            <p className="max-w-[44rem] text-body-m text-muted-foreground">
+              {runner.name === GITHUB
+                ? 'GitHub-hosted runners, the baseline every other provider is compared against.'
+                : 'Runners for GitHub Actions.'}
+            </p>
+            <Pages runner={runner} />
           </div>
-          <p className="max-w-[44rem] text-body-m text-muted-foreground">
-            {runner.name === GITHUB ? 'GitHub’s own runners' : 'Runners for GitHub Actions'}
-            {runs !== undefined && <>, on {runs}</>}
-            {runner.usdAt4 !== null && (
-              <>
-                . {COMPARED_VCPUS} vCPUs of Linux{runner.armOnly && ' arm64'} cost{' '}
-                <span className="font-mono text-mono-m text-foreground">
-                  {perMinuteWords(runner.usdAt4)}
-                </span>{' '}
-                a minute
-                {billed !== undefined && <>, billed {billed}</>}
-              </>
-            )}
-            .
-          </p>
-          <Pages runner={runner} />
         </header>
 
-        <Prices runner={runner} />
+        <ul className="m-0 grid list-none grid-cols-1 gap-3 p-0 sm:grid-cols-2 lg:grid-cols-4">
+          <PriceFact runner={runner} />
+          <BillingFact runner={runner} />
+          <MeasuredFact runner={runner} />
+          <SystemsFact runner={runner} />
+        </ul>
 
-        <Part id="has" title="What it has beside the machine">
-          <Answers runner={runner} keys={runnerKeys} />
-        </Part>
+        <PriceCard runner={runner} search={search} onSearch={onSearch} />
 
-        <Part id="agents" title="What an agent can read it through">
-          <Answers runner={runner} keys={agentKeys} />
-        </Part>
+        <FeaturesCard runner={runner} />
 
-        <MeasuredPart runner={runner} />
-
-        <InItsWords runner={runner} />
+        <MeasuredPart
+          runner={runner}
+          measured={search.measured}
+          onMeasured={(measured) => onSearch({ ...search, measured })}
+        />
 
         <Repos runner={runner} read={read} />
 
-        <p className="max-w-[44rem] text-body-s text-muted-foreground">
-          The answers were read from {runner.name}&rsquo;s own pages on{' '}
-          <time dateTime={FEATURES_READ}>{dateWords(FEATURES_READ)}</time>. Where they don&rsquo;t
-          say, the answer is left open, which isn&rsquo;t a no.{' '}
-          <Link href="/runners">What each question claims</Link> is on the Runners page.
+        <p className="text-caption text-muted-foreground">
+          Full provider data for agents: <Link href="/runners.json">/runners.json</Link> ·{' '}
+          <Link href="/runners.md">/runners.md</Link>
         </p>
       </div>
     </SitePage>

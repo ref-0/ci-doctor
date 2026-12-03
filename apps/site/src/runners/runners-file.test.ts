@@ -63,6 +63,6 @@ describe('the catalogue for an agent', () => {
     for (const system of ['Linux x64', 'Linux arm64', 'macOS'])
       expect(markdown).toContain(`## Measured: ${system}`);
     expect(markdown).toMatch(/\| Checklane \| `checklane-4vcpu-ubuntu-2404` \| 4 \| /);
-    expect(markdown).toContain('Measured by [runnersbench](https://runnersbench.com), not by');
+    expect(markdown).toContain('Measured by [runnersbench](https://runnersbench.com), not');
   });
 });

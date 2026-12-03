@@ -101,16 +101,16 @@ it('says what each report changed against the one before it', () => {
   ]);
 
   expect(changes.map(({ change }) => change)).toEqual([
-    'First check',
-    'Checked again: score −2',
-    'Rescored by a newer scorer, from 74 to 79',
-    'Checked again: no change',
+    'First report',
+    'Re-measured: score −2',
+    'Rescored (74 → 79)',
+    'Re-measured: no change',
   ]);
 });
 
 it('says a rescore that kept its score kept it', () => {
   expect(changesOf([measured('2026-11-19'), rescore('2026-11-19', 89, 89)])[1]?.change).toBe(
-    'Rescored by a newer scorer: still 89',
+    'Rescored (unchanged: 89)',
   );
 });
 

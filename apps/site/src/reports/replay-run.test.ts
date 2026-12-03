@@ -123,9 +123,9 @@ describe('replayOf', () => {
     const replay = replayOf(garden);
 
     expect(replay?.facts).toEqual([
-      'Slowest of 4 shards 1.74× the median',
-      'setup 25% of job time',
-      '0.7 minutes waiting for runners on the path',
+      'Slowest of 4 shards is 1.74× median',
+      'setup is 25% of job time',
+      '0.7 minutes queued on critical path',
     ]);
     expect(replay?.blocker).toEqual({ name: 'build', heldJobs: 5, runs: 3, of: 3 });
   });
@@ -170,10 +170,10 @@ describe('words', () => {
     const build = replay?.rows.find((row) => row.name === 'build');
 
     expect(replay && introWords(replay)).toBe(
-      `The median of 3 sampled PR runs: 17 minutes, ${countOf(6, 'job', 'jobs')}.`,
+      `Median of 3 sampled PR runs: 17 minutes, ${countOf(6, 'job', 'jobs')}.`,
     );
     expect(build && rowWords(build)).toBe(
-      'queued 0.5 minutes · setup 1 minute · work 2.5 minutes · on the path that sets the wait',
+      'queued 0.5 minutes · setup 1 minute · work 2.5 minutes · critical path',
     );
   });
 

@@ -18,9 +18,9 @@ import { InsetTile, TileLabel } from '../inset-tile';
 
 /** What each part asks, under its name. */
 const asks: Readonly<Record<Part['key'], string>> = {
-  speed: 'How long a PR waits for CI, for its size, and the slowest PRs.',
-  reliability: 'Whether a red means something: flakes, and how often main is red.',
-  efficiency: 'How much CI work each merge takes, and how much of it is waiting or setup.',
+  speed: 'PR wait times (p50, p90) and wait relative to repo size.',
+  reliability: 'Flaky PR reruns and main-branch failure rate.',
+  efficiency: 'CI compute per merge, setup time, runner queue, shards and graphs.',
 };
 
 /** A weight in the whole score, to a whole point, or one decimal under 10: "30%", "6.7%". */
@@ -78,7 +78,7 @@ function MeasureRow({ measure }: { readonly measure: Measure }) {
           <>
             <PointsBar points={measure.points} />
             <span className="font-mono text-mono-s text-muted-foreground tabular-nums">
-              {weightWords(measure.weight)} of the score{lost > 0 ? ` · −${lost}` : ''}
+              {weightWords(measure.weight)} of score{lost > 0 ? ` · −${lost}` : ''}
             </span>
           </>
         )}
@@ -124,7 +124,7 @@ function FixItem({ fix, rank }: { readonly fix: Advice; readonly rank: number })
         <Moves fix={fix} />
       </span>
       <Link href={fix.guide} className="shrink-0 text-body-s">
-        {number === undefined ? 'How' : `Guide ${number}`}
+        {number === undefined ? 'Guide' : `Guide ${number}`}
       </Link>
     </li>
   );
@@ -183,7 +183,7 @@ function PracticeItem({
       </p>
       <span className="col-start-2 text-body-s md:col-start-4">
         {!found && practice.guide !== undefined ? (
-          <Link href={practice.guide}>How to add it</Link>
+          <Link href={practice.guide}>Guide</Link>
         ) : (
           <span className="hidden font-mono text-mono-s text-muted-foreground md:inline">–</span>
         )}
@@ -267,7 +267,7 @@ export function FixFirstCard({ report }: { readonly report: StoredReport }) {
     <ReportCard
       id="fix-first"
       title="Fix first"
-      description="What to change first, most weight first, each with the guide page that says how."
+      description="Top fixes by impact, each linked to its guide."
     >
       <ol className="-my-2.5 divide-y divide-border">
         {report.fixes.map((fix, i) => (

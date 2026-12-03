@@ -21,17 +21,17 @@ export const homeCard = {
  */
 export const scoresCard = {
   url: `${origin}${scoresUrl}`,
-  alt: 'ci-doctor by ref0: “Score your CI” over an example repo’s CI scored 31 out of 100 at 24.1 minutes, then 92 at 3.2 minutes.',
+  alt: 'ci-doctor by ref0: “Score your CI” showing an example repo improving from 31/100 (24.1 min) to 92/100 (3.2 min).',
 } as const;
 
 /** How it works' card (`how`): the three parts as one bar, each as wide as its weight. */
 export const howItWorksCard = {
   url: `${origin}${howItWorksUrl}`,
-  alt: 'ci-doctor by ref0: “How it works” over a bar split into speed, 60 points, reliability, 20, and efficiency, 20.',
+  alt: 'ci-doctor by ref0: “How it works” showing the 100-point bar: speed (60), reliability (20), efficiency (20).',
 } as const;
 
 /** Findings' card (`findings`): one claim as a tile, the typical PR's wait for CI. */
 export const findingsCard = {
   url: `${origin}${findingsUrl}`,
-  alt: 'ci-doctor by ref0: “Findings” over one claim, how long the typical PR waits for CI.',
+  alt: 'ci-doctor by ref0: “Findings” showing median PR wait across scored repos.',
 } as const;

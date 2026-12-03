@@ -176,7 +176,7 @@ const measureSpecs: ReadonlyArray<MeasureSpec> = [
   {
     key: 'p50',
     name: 'PR wait p50',
-    about: 'Half of PRs wait longer.',
+    about: 'Median time from push to last check.',
     better: 'lower',
     unit: 'minutes',
     of: (report) => report.wait.p50,
@@ -184,15 +184,15 @@ const measureSpecs: ReadonlyArray<MeasureSpec> = [
   {
     key: 'p90',
     name: 'PR wait p90',
-    about: '1 PR in 10 waits longer.',
+    about: '1 in 10 PRs waits longer.',
     better: 'lower',
     unit: 'minutes',
     of: (report) => report.wait.p90,
   },
   {
     key: 'red',
-    name: 'Red heads',
-    about: 'PR pushes whose checks failed.',
+    name: 'Failed PR pushes',
+    about: 'PR pushes with failing checks.',
     better: 'lower',
     unit: 'share',
     of: (report) => report.wait.redRate,
@@ -200,7 +200,7 @@ const measureSpecs: ReadonlyArray<MeasureSpec> = [
   {
     key: 'rerun',
     name: 'Green on rerun',
-    about: 'Failed, then passed: flakes.',
+    about: 'Failed, then passed on rerun (flakes).',
     better: 'lower',
     unit: 'share',
     of: (report) => report.wait.passedOnRerunRate,
@@ -208,7 +208,7 @@ const measureSpecs: ReadonlyArray<MeasureSpec> = [
   {
     key: 'main',
     name: 'Main red',
-    about: "Main's runs that failed.",
+    about: 'Failed runs on main.',
     better: 'lower',
     unit: 'share',
     of: (report) => report.main.redRate,
@@ -216,7 +216,7 @@ const measureSpecs: ReadonlyArray<MeasureSpec> = [
   {
     key: 'minutes',
     name: 'CI per merged PR',
-    about: 'Job minutes on PRs, per merge.',
+    about: 'Total PR job minutes per merge.',
     better: 'lower',
     unit: 'count',
     of: (report) => report.efficiency.jobMinutesPerMergedPr,
@@ -224,7 +224,7 @@ const measureSpecs: ReadonlyArray<MeasureSpec> = [
   {
     key: 'setup',
     name: 'Setup',
-    about: 'Share of job time spent setting up.',
+    about: 'Share of job time spent on setup.',
     better: 'lower',
     unit: 'share',
     of: (report) => report.jobs?.setupShare,
@@ -232,15 +232,15 @@ const measureSpecs: ReadonlyArray<MeasureSpec> = [
   {
     key: 'queue',
     name: 'Queue p90',
-    about: 'How long 1 job in 10 waits for a runner, or longer.',
+    about: 'Time the slowest 10% of jobs wait for a runner.',
     better: 'lower',
     unit: 'seconds',
     of: (report) => report.jobs?.queueP90Sec,
   },
   {
     key: 'pushes',
-    name: 'PR pushes a week',
-    about: 'How busy its CI is.',
+    name: 'PR pushes per week',
+    about: 'Weekly PR CI traffic.',
     better: 'neither',
     unit: 'count',
     of: (report) => report.headsPerWeek,
@@ -248,7 +248,7 @@ const measureSpecs: ReadonlyArray<MeasureSpec> = [
   {
     key: 'lines',
     name: 'Lines of code',
-    about: 'Its size.',
+    about: 'Codebase size (context only).',
     better: 'neither',
     unit: 'lines',
     of: (report) => report.profile.linesOfCode,

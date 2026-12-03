@@ -15,6 +15,8 @@ catalog:
   # The site's components, tokens and styles.
   '@ref0/ui': 0.1.0
   '@ref0/workspace': 0.13.0
+  # The social cards' PNGs, in the Worker: resvg, as WebAssembly. MPL-2.0.
+  '@resvg/resvg-wasm': 2.6.2
   '@tailwindcss/vite': 4.3.5
   '@tanstack/react-router': 1.170.46
   '@tanstack/react-start': 1.169.7
@@ -25,6 +27,8 @@ catalog:
   happy-dom: 21.0.4
   react: 19.3.1
   react-dom: 19.3.1
+  # The social cards' layout, from elements to SVG. MPL-2.0.
+  satori: 0.12.2
   tailwindcss: 4.3.5
   # The home page's workshop, in 3D. MIT.
   three: 0.187.0
@@ -34,6 +38,8 @@ catalog:
   # The Vitest that Vite+ 1.8.0 bundles: `vp toolchain vitest`. Moves with `vite-plus`.
   vitest: 5.1.1
   wrangler: 4.168.0
+  # Satori's layout engine, loaded as a module the Worker can start. MIT.
+  yoga-wasm-web: 0.3.3
 
 # Every package's Vite and Vitest are Vite+'s, so the tree has one of each.
 overrides:

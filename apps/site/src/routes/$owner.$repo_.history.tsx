@@ -1,4 +1,5 @@
 import { createFileRoute } from '@tanstack/react-router';
+import { countOf } from '@ref0/ui/lib';
 
 import { pageHead } from '../head';
 import { HistoryPage } from '../history/history-page';
@@ -18,8 +19,8 @@ export const Route = createFileRoute('/$owner/$repo_/history')({
     loaderData === undefined
       ? {}
       : pageHead({
-          title: `${loaderData.repo}: history`,
-          description: `${loaderData.repo}'s CI score and PR wait over time, from ${loaderData.reports.length} stored ${loaderData.reports.length === 1 ? 'report' : 'reports'} since ${dateWords(loaderData.reports[0]?.date ?? '')}.`,
+          title: `${loaderData.repo} history`,
+          description: `CI score and PR wait history for ${loaderData.repo}, from ${countOf(loaderData.reports.length, 'report', 'reports')} since ${dateWords(loaderData.reports[0]?.date ?? '')}.`,
           url: `${origin}/${loaderData.repo}/history`,
           type: 'article',
           image: scoresCard,

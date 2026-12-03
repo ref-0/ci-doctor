@@ -10,7 +10,8 @@ import {
 import { useCopyFeedback } from '@ref0/ui/hooks';
 import { writeClipboard } from '@ref0/ui/lib';
 
-import { useKeptPick } from './picker';
+import { PromptBlock } from '../prompt-block';
+import { Picker, useKeptPick } from './picker';
 import {
   defaultPackageManager,
   type PackageManager,
@@ -82,7 +83,7 @@ export function ScoreCommand() {
         />
         <InputGroup.Button
           variant="default"
-          aria-label="Copy the command"
+          aria-label="Copy command"
           className="bg-foreground text-background hover:bg-foreground/85"
           onClick={() =>
             void runCopy(
@@ -98,5 +99,36 @@ export function ScoreCommand() {
         {copied ? 'Copied' : ''}
       </span>
     </>
+  );
+}
+
+/**
+ * The same command as a terminal block, as the Quickstart's prompt is drawn: a bar naming it, with
+ * the package manager to pick and Copy, over the command in mono. The pick is the one `ScoreCommand`
+ * keeps, so it's the same on every page.
+ */
+export function ScoreBlock() {
+  const [manager, pick] = useKeptPick(
+    'ci-doctor.package-manager',
+    defaultPackageManager,
+    packageManagerNamed,
+  );
+
+  return (
+    <PromptBlock
+      prompt={scoreCommands[manager].command}
+      name="Terminal"
+      copyLabel="Copy command"
+      picker={
+        <Picker
+          label="Package manager"
+          listLabel="Package managers"
+          value={manager}
+          options={packageManagers}
+          onPick={pick}
+          named={managerName}
+        />
+      }
+    />
   );
 }

@@ -14,8 +14,8 @@ it('says nothing of a standing among fewer than 5 repos', () => {
 
 it('writes the repo and where its numbers came from, each count held to its noun, a window under a day in hours', () => {
   expect(repoLine(report)).toBe(
-    '2.7M lines · 140 npm packages, 3 crates · 1,982\u00a0PRs merged a week',
+    '2.7M lines · 140 npm packages, 3 crates · 1,982\u00a0PRs merged per week',
   );
   expect(measuredLine(report)).toBe('Measured 19 Nov 2026 from 994\u00a0PR runs over 2\u00a0hours');
-  expect(sampleLine(report)).toBe('From 994\u00a0PR runs over 2\u00a0hours');
+  expect(sampleLine(report)).toBe('Based on 994\u00a0PR runs over 2\u00a0hours');
 });

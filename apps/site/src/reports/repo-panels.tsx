@@ -191,7 +191,7 @@ export function SlowestTests({ report }: { readonly report: StoredReport }) {
     <ReportCard
       id="slowest-tests"
       title="Slowest tests"
-      description="The test files that took longest in the job logs the scorer read."
+      description="Slowest test files from sampled job logs."
     >
       <ol className="-my-3 divide-y divide-border">
         {tests.top.slice(shown * PAGE, (shown + 1) * PAGE).map((test) => {
@@ -217,7 +217,7 @@ export function SlowestTests({ report }: { readonly report: StoredReport }) {
         })}
       </ol>
       {pages > 1 && (
-        <Pagination className="justify-between gap-3" aria-label="Slowest tests' pages">
+        <Pagination className="justify-between gap-3" aria-label="Slowest tests pages">
           <PaginationPage page={shown + 1} pages={pages} className="text-muted-foreground" />
           <PaginationContent>
             <PaginationItem>
@@ -231,12 +231,12 @@ export function SlowestTests({ report }: { readonly report: StoredReport }) {
       )}
       <p className="text-body-s text-muted-foreground">
         {tests.over10s === undefined
-          ? 'From the job logs the scorer read.'
-          : `${countOf(tests.over10s, 'test file takes', 'test files take')} over 10 seconds${
+          ? 'Timed from sampled job logs.'
+          : `${countOf(tests.over10s, 'test file', 'test files')} over 10 s${
               tests.filesTimed === undefined
                 ? ''
-                : `, of ${countOf(tests.filesTimed, 'file', 'files')} timed`
-            }, from the job logs the scorer read.`}
+                : ` (of ${countOf(tests.filesTimed, 'file', 'files')} timed)`
+            } in sampled job logs.`}
       </p>
     </ReportCard>
   );

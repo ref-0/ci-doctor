@@ -28,7 +28,7 @@ export function RepoField({ className }: { readonly className?: string } = {}) {
         size="lg"
         error={
           wrong
-            ? { message: 'Type a repo as owner/repo, such as honojs/hono.', match: true }
+            ? { message: 'Enter a repo as owner/repo (for example, honojs/hono).', match: true }
             : undefined
         }
       >

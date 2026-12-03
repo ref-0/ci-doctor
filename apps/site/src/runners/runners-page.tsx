@@ -8,24 +8,35 @@ import {
   TableHead,
   TableHeader,
   TableRow,
+  Tabs,
+  TabsContent,
+  TabsList,
+  TabsTrigger,
   ToggleGroup,
   ToggleGroupItem,
 } from '@ref0/ui';
-import { CheckIcon, ChevronLeftIcon, SortedDownIcon, SortedUpIcon, SortIcon } from '@ref0/ui/icons';
+import { CheckIcon } from '@ref0/ui/icons';
 import { cn } from '@ref0/ui/lib';
-import type { ReactNode } from 'react';
 
-import { ExperimentalBadge } from '../experimental-badge';
+import { Info } from '../info';
 import { dateWords } from '../reports/report-words';
 import { repoFile } from '../site';
 import { SitePage } from '../site-page';
-import { COMPARED_VCPUS, FEATURE_MEANINGS, FEATURES_READ } from './catalogue';
-import { AnswerMark } from './answer-mark';
-import { Compared } from './compare';
-import { RunnerMark } from './runner-mark';
+import { AnswerLegend, AnswerMark } from './answer-mark';
+import { BenchCard } from './bench/bench-card';
+import type { BenchOrder, Tab } from './bench/bench-table';
 import {
-  type Answer,
+  COMPARED_VCPUS,
+  FEATURE_MEANINGS,
+  type FeatureKey,
+  FEATURES_READ,
+  type System,
+} from './catalogue';
+import { Compared } from './compare';
+import { ProviderCell } from './provider-cell';
+import {
   answerTo,
+  bestOf,
   inOrder,
   leftWith,
   MAX_PICKED,
@@ -43,27 +54,102 @@ import {
   sortAfter,
   sortBy,
 } from './runners';
+import {
+  BackLink,
+  bestCell,
+  ColumnHover,
+  SortHead,
+  stickyFirst,
+  stickyFrame,
+  stickyHead,
+  TableCard,
+} from './table-card';
 
 /** What the page says of itself, for search and link previews. */
-export const runnersWords = `${runners.length} runner providers for GitHub Actions side by side: what a minute costs, how each bills, the systems it runs, what it keeps between jobs, and what an agent can read from it.`;
+export const runnersWords = `Compare ${runners.length} GitHub Actions runner providers: per-minute pricing, billing, platforms, caching, agent tooling and benchmarks.`;
 
-/** The page's view: the needs asked, the table's order, the providers picked, and whether they're side by side. */
-interface View {
+/**
+ * The page's view: the tab shown, the needs asked, each table's order, the system benchmarks are
+ * of, the providers picked, and whether they're side by side. The needs and the picked hold on
+ * either tab.
+ */
+export interface View {
+  readonly tab: Tab;
   readonly asked: ReadonlyArray<Need>;
   readonly sort: Sort;
+  readonly system: System;
+  readonly order: BenchOrder;
   readonly picked: ReadonlyArray<string>;
   readonly side: boolean;
 }
 
 /** A group's name over its columns, where the table's differs from the filters'. */
 const groupHeads: Readonly<Record<NeedGroup, string>> = {
-  bills: `${COMPARED_VCPUS} vCPUs of Linux`,
+  bills: `${COMPARED_VCPUS}-vCPU Linux`,
   runs: 'Also runs',
-  keeps: 'Keeps between jobs',
+  keeps: 'Caching & storage',
   access: 'Access',
   control: 'Control',
-  agents: 'For agents',
+  agents: 'Agents',
 };
+
+/** The catalogue's question each feature column answers, by the column. */
+const featureOf: ReadonlyMap<Need, FeatureKey> = new Map([
+  ['docker', 'dockerLayerCache'],
+  ['disks', 'persistentDisks'],
+  ['cache', 'cacheBackend'],
+  ['ips', 'staticIps'],
+  ['ssh', 'sshDebug'],
+  ['metrics', 'jobMetrics'],
+  ['cap', 'spendLimit'],
+  ['own', 'ownCloud'],
+  ['mcp', 'mcp'],
+  ['cli', 'cli'],
+  ['api', 'api'],
+]);
+
+/** What a feature question claims, without the catalogue's code marks. */
+const meaningOf: ReadonlyMap<FeatureKey, { readonly name: string; readonly means: string }> =
+  new Map(
+    FEATURE_MEANINGS.map(({ key, name, means }) => [key, { name, means: means.replace(/`/g, '') }]),
+  );
+
+/** What a group's columns claim, behind its head's information button. */
+function GroupMeaning({ group }: { readonly group: NeedGroup }) {
+  if (group === 'bills')
+    return (
+      <>
+        <p>
+          List price per minute for {COMPARED_VCPUS}-vCPU Linux x64 in USD, before free minutes,
+          discounts or fees.
+        </p>
+        <p className="text-muted-foreground">
+          Per-minute billing rounds up to whole minutes (a 10-second job pays for 1 minute);
+          per-second bills exact runtime.
+        </p>
+      </>
+    );
+
+  if (group === 'runs') return <p>Additional platforms available alongside Linux x64.</p>;
+
+  return (
+    <dl className="m-0 flex flex-col gap-2">
+      {needs.flatMap(({ key, group: of }) => {
+        const feature = of === group ? featureOf.get(key) : undefined;
+        const meaning = feature === undefined ? undefined : meaningOf.get(feature);
+
+        return meaning === undefined
+          ? []
+          : [
+              <div key={key} className="flex flex-col gap-0.5">
+                <dt className="font-medium">{meaning.name}</dt>
+                <dd className="m-0 text-muted-foreground">{meaning.means}</dd>
+              </div>,
+            ];
+      })}
+    </dl>
+  );
+}
 
 /** The mark columns, by group: every need but how it bills, which the price's group shows in words. */
 const markGroups = needGroups.flatMap(({ key }) => {
@@ -71,6 +157,17 @@ const markGroups = needGroups.flatMap(({ key }) => {
 
   return columns.length === 0 ? [] : [{ key, columns }];
 });
+
+/** Every column the Pricing table tints as the pointer moves down it, by the key its cells carry. */
+const priceColumns = [
+  'price',
+  'billed',
+  ...markGroups.flatMap(({ columns }) => columns.map(({ key }) => key)),
+  'repos',
+];
+
+/** A mark column's room: more where its heads are short words that would otherwise touch. */
+const markPad = (group: NeedGroup) => (group === 'runs' || group === 'agents' ? 'px-1.5' : 'px-1');
 
 /** The rule and the room that set a group's first column off from the group before it. */
 const groupStart = 'border-l border-border/70 pl-3';
@@ -103,7 +200,7 @@ function Needs({
   return (
     <section aria-labelledby="needs" className="flex flex-col gap-3">
       <h2 id="needs" className="text-body-s font-medium">
-        What you need
+        Filters
       </h2>
       <div className="flex flex-wrap gap-x-7 gap-y-4">
         {needGroups.map((group) => {
@@ -158,64 +255,13 @@ function Needs({
 /** Names in a sentence: "GitHub, Checklane and Depot". */
 const listed = new Intl.ListFormat('en-GB', { type: 'conjunction' });
 
-/** The table's order, in the words under the filters. */
-const orderWords: Readonly<Record<Sort, string>> = {
-  price: 'GitHub’s own first, then the cheapest.',
-  '-price': 'The dearest first.',
-  repos: 'The one with the most scored repos first.',
-  '-repos': 'The one with the fewest scored repos first.',
-  name: 'By name.',
-  '-name': 'By name, from the end.',
-};
-
-/** The arrow on a column's head: which way it's in order, or that it can be. */
-function SortArrow({ on, ascending }: { readonly on: boolean; readonly ascending: boolean }) {
-  if (!on) return <SortIcon aria-hidden="true" className="size-3.5 opacity-60" />;
-
-  return ascending ? (
-    <SortedUpIcon aria-hidden="true" className="size-3.5" />
-  ) : (
-    <SortedDownIcon aria-hidden="true" className="size-3.5" />
-  );
-}
-
-/**
- * A head the table can be put in order by: pressing it asks for its order, and again for the
- * reverse. Price and name start from the least, repos from the most.
- */
-function SortHead({
-  by,
-  sort,
-  onSort,
-  className,
-  children,
-}: {
-  readonly by: 'price' | 'repos' | 'name';
-  readonly sort: Sort;
-  readonly onSort: (sort: Sort) => void;
-  readonly className?: string;
-  readonly children: ReactNode;
-}) {
-  const on = sortBy(sort) === by;
-  const ascending = (by === 'repos') === sort.startsWith('-');
-
-  return (
-    <TableHead
-      rowSpan={by === 'price' ? 1 : 2}
-      aria-sort={on ? (ascending ? 'ascending' : 'descending') : undefined}
-      className={cn('align-bottom', on && 'text-foreground', className)}
-    >
-      <button
-        type="button"
-        onClick={() => onSort(sortAfter(sort, by))}
-        className="-mx-1 inline-flex h-9 items-center gap-1 rounded-sm px-1 uppercase outline-none hover:text-foreground focus-visible:outline-solid focus-visible:outline-[1.5px] focus-visible:outline-ring"
-      >
-        {children}
-        <SortArrow on={on} ascending={ascending} />
-      </button>
-    </TableHead>
-  );
-}
+/** What a price-table head the table can be put in order by needs: price and name start from the least, repos from the most. */
+const sortsBy = (sort: Sort, by: 'price' | 'repos' | 'name', onSort: (sort: Sort) => void) => ({
+  on: sortBy(sort) === by,
+  ascending: (by === 'repos') === sort.startsWith('-'),
+  onSort: () => onSort(sortAfter(sort, by)),
+  rowSpan: by === 'price' ? 1 : 2,
+});
 
 /** How a provider bills a job's time: by the second in ink, the good answer, or by the minute. */
 function Billed({ runner }: { readonly runner: Runner }) {
@@ -232,14 +278,17 @@ function Billed({ runner }: { readonly runner: Runner }) {
 const dearest = Math.max(...runners.map((runner) => runner.usdAt4 ?? 0));
 
 /**
- * One provider's row: a box that picks it to compare; its mark and name, leading to its page; its price over a bar against the
+ * One provider's row: a box that picks it to compare; its mark and name, leading to its page, and
+ * GitHub's own named as what the others are set against; its price over a bar against the
  * dearest, and how it bills; a mark for each answer; and the scored repos on it. A column a
- * filter asks for is tinted down the table.
+ * filter asks for is tinted down the table. The lowest price and the most repos among the rows
+ * shown are drawn as selected cells.
  */
 function RunnerLine({
   runner,
   repos,
   asked,
+  best,
   picked,
   full,
   onPick,
@@ -247,6 +296,8 @@ function RunnerLine({
   readonly runner: Runner;
   readonly repos: number;
   readonly asked: ReadonlyArray<Need>;
+  /** Which of its numbers is the best of the rows shown. */
+  readonly best: { readonly price: boolean; readonly repos: boolean };
   readonly picked: boolean;
   /** True once as many are picked as go side by side, so no more can be. */
   readonly full: boolean;
@@ -254,40 +305,26 @@ function RunnerLine({
 }) {
   return (
     <TableRow className="group/row">
-      <th
-        scope="row"
-        className="sticky left-0 z-10 bg-background px-3 py-2 text-left font-normal whitespace-nowrap group-hover/row:bg-[color-mix(in_oklab,var(--color-accent)_60%,var(--color-background))]"
+      <ProviderCell runner={runner} picked={picked} full={full} onPick={onPick} />
+      <TableCell
+        data-col="price"
+        data-selected={best.price ? '' : undefined}
+        className={cn('py-2 pr-2 font-mono text-mono-s', groupStart, best.price && bestCell)}
       >
-        <span className="flex items-center gap-2.5">
-          <input
-            type="checkbox"
-            aria-label={`Compare ${runner.name}`}
-            checked={picked}
-            disabled={full && !picked}
-            onChange={(event) => onPick(event.currentTarget.checked)}
-            className="size-3.5 shrink-0 cursor-pointer accent-foreground disabled:cursor-default disabled:opacity-40"
-          />
-          <a
-            href={`/runners/${runner.id}`}
-            className="group/name flex w-fit items-center gap-2.5 font-medium"
-          >
-            <RunnerMark id={runner.id} />
-            <span className="underline-offset-[0.15em] group-hover/name:underline">
-              {runner.name}
-            </span>
-          </a>
-        </span>
-      </th>
-      <TableCell className={cn('py-2 pr-2 font-mono text-mono-s', groupStart)}>
         {runner.usdAt4 === null ? (
           <span className="text-muted-foreground">not listed</span>
         ) : (
-          <CellMeasure share={runner.usdAt4 / dearest} className="w-[4.75rem]">
+          <CellMeasure
+            share={runner.usdAt4 / dearest}
+            said={best.price ? 'best' : undefined}
+            className="w-[4.75rem]"
+          >
             {`${perMinuteWords(runner.usdAt4)}${runner.armOnly ? '*' : ''}`}
           </CellMeasure>
         )}
       </TableCell>
       <TableCell
+        data-col="billed"
         className={cn(
           'px-2 py-2 font-mono text-mono-s',
           asked.includes('second') && 'bg-accent/60',
@@ -295,12 +332,14 @@ function RunnerLine({
       >
         <Billed runner={runner} />
       </TableCell>
-      {markGroups.map(({ columns }) =>
+      {markGroups.map(({ key: group, columns }) =>
         columns.map(({ key }, at) => (
           <TableCell
             key={key}
+            data-col={key}
             className={cn(
-              'px-1.5 py-2 text-center font-mono text-mono-s',
+              'py-2 text-center',
+              markPad(group),
               at === 0 && groupStart,
               asked.includes(key) && 'bg-accent/60',
             )}
@@ -309,15 +348,24 @@ function RunnerLine({
           </TableCell>
         )),
       )}
-      <TableCell className={cn('py-2 text-right font-mono text-mono-s tabular-nums', groupStart)}>
-        {repos === 0 ? <span className="text-muted-foreground/50">0</span> : repos}
+      <TableCell
+        data-col="repos"
+        data-selected={best.repos ? '' : undefined}
+        className={cn(
+          'py-2 text-right font-mono text-mono-s tabular-nums',
+          groupStart,
+          best.repos && bestCell,
+        )}
+      >
+        {repos === 0 ? <span className="text-muted-foreground">0</span> : repos}
+        {best.repos && <span className="sr-only"> best</span>}
       </TableCell>
     </TableRow>
   );
 }
 
-/** A group's name over its columns, in the words' sans: a scope, not a label. */
-function GroupHead({ span, children }: { readonly span: number; readonly children: ReactNode }) {
+/** A group's name over its columns, in the words' sans, with what its columns claim a press away. */
+function GroupHead({ span, group }: { readonly span: number; readonly group: NeedGroup }) {
   return (
     <th
       colSpan={span}
@@ -327,288 +375,261 @@ function GroupHead({ span, children }: { readonly span: number; readonly childre
         groupStart,
       )}
     >
-      {children}
+      <span className="inline-flex items-center gap-1">
+        {groupHeads[group]}
+        <Info label={`About ${groupHeads[group]}`}>
+          <GroupMeaning group={group} />
+        </Info>
+      </span>
     </th>
   );
 }
 
-/** What each mark in the table means, under it. */
-function Legend({ arm }: { readonly arm: boolean }) {
-  const marks: ReadonlyArray<readonly [Answer, string]> = [
-    ['yes', 'its pages say so'],
-    ['no', 'they say no'],
-    ['unknown', 'they don’t say, which isn’t a no'],
-    ['soon', 'announced, not out'],
-    ['cap', 'a limit that stops the spend'],
-    ['alert', 'a warning, and no stop'],
-  ];
+/** Where the table's answers come from, and where all of it is for an agent, in a line. */
+function Sources() {
+  return (
+    <p>
+      Prices and features read from provider pages as of{' '}
+      <time dateTime={FEATURES_READ}>{dateWords(FEATURES_READ)}</time>, using the same{' '}
+      <Link href={repoFile('scorer/src/providers.ts')}>catalogue</Link> as ci-doctor reports.
+      Sources are linked on each provider’s page; logos belong to their providers.{' '}
+      <Link href="https://github.com/ref-0/ci-doctor/issues">Report a mistake</Link> ·{' '}
+      <Link href="/runners.json">JSON</Link> · <Link href="/runners.md">Markdown</Link>
+    </p>
+  );
+}
+
+/** The table's bar: how many providers it shows, and what's picked to compare. */
+function TableAction({
+  view,
+  onView,
+}: {
+  readonly view: View;
+  readonly onView: (view: View) => void;
+}) {
+  const { asked, picked } = view;
 
   return (
-    <ul className="m-0 flex list-none flex-wrap gap-x-5 gap-y-1 p-0 font-mono text-caption text-muted-foreground">
-      {marks.map(([answer, means]) => (
-        <li key={answer} className="flex items-center gap-1.5">
-          <span aria-hidden="true" className="inline-flex min-w-3.5 justify-center">
-            <AnswerMark answer={answer} />
-          </span>
-          {means}
-        </li>
-      ))}
-      {arm && (
-        <li className="flex items-center gap-1.5">
-          <span aria-hidden="true">*</span>
-          an arm64 runner’s price, the only Linux it runs
-        </li>
+    <span className="flex flex-wrap items-center gap-1.5">
+      {asked.length > 0 && (
+        <Button variant="ghost" size="sm" onClick={() => onView({ ...view, asked: [] })}>
+          Clear filters
+        </Button>
       )}
-    </ul>
+      {picked.length > 0 && (
+        <>
+          <span className="px-1 text-body-s text-muted-foreground">
+            {picked.length} of {MAX_PICKED} selected
+          </span>
+          <Button variant="ghost" size="sm" onClick={() => onView({ ...view, picked: [] })}>
+            Clear selection
+          </Button>
+          <Button
+            size="sm"
+            disabled={picked.length < MIN_COMPARED}
+            onClick={() => onView({ ...view, side: true })}
+          >
+            Compare
+          </Button>
+        </>
+      )}
+      {picked.length === 0 && (
+        <span className="text-body-s text-muted-foreground">
+          Select up to {MAX_PICKED} to compare
+        </span>
+      )}
+    </span>
   );
 }
 
 /**
- * The Runners page: every provider ci-doctor knows in one table, a row each and a tick a feature,
- * GitHub's own first and then the cheapest at 4 vCPUs of Linux, with the needs to narrow it by and
- * heads to put it in order; then what each column claims, and where the answers come from. A
- * provider's name leads to its own page. Everything but the repos on each comes from the scorer's
- * catalogue, so the table and a report's cost can't disagree.
+ * The Runners page: every provider ci-doctor knows, in two tabs. Pricing & features, the usual
+ * one, is a table in a card, a row each and a tick a feature, the cheapest at 4 vCPUs of Linux
+ * first, GitHub's own among them; Benchmarks is runnersbench's medians, a row each runner it
+ * measured on the system picked. Both have the needs to narrow them by, the same on either, and
+ * heads to put them in order; what's picked to compare holds on either too. What a column claims
+ * is behind its head's information button, and the sources are a line at the table's foot. A
+ * provider's name leads to its own page. Everything but the repos on each and the medians comes
+ * from the scorer's catalogue, so the table and a report's cost can't disagree.
  */
 export function RunnersPage({
   counts,
-  asked,
-  sort,
-  picked,
-  side,
+  view,
   onView,
 }: {
   readonly counts: RunnersRead['counts'];
-  readonly asked: ReadonlyArray<Need>;
-  readonly sort: Sort;
-  readonly picked: ReadonlyArray<string>;
-  readonly side: boolean;
+  readonly view: View;
   readonly onView: (view: View) => void;
 }) {
-  const view = { asked, sort, picked, side };
-  const shown = inOrder(meeting(asked), sort, counts);
+  const { tab, asked, sort, picked, side } = view;
+  const left = meeting(asked);
+  const shown = inOrder(left, sort, counts);
+  const bestPrice = bestOf(
+    shown.map(({ usdAt4 }) => usdAt4),
+    'lower',
+  );
+  const bestRepos = bestOf(
+    shown.map(({ name }) => counts[name] ?? 0),
+    'higher',
+  );
+
   const onSort = (next: Sort) => onView({ ...view, sort: next });
+  const onPick = (id: string, on: boolean) =>
+    onView({ ...view, picked: on ? [...picked, id] : picked.filter((each) => each !== id) });
   const compared = runners.filter(({ id }) => picked.includes(id));
   if (side)
     return (
       <SitePage width="report">
         <div className="flex flex-col gap-8 pt-8">
-          <header className="flex flex-col gap-2">
-            <Button
-              variant="ghost"
-              size="sm"
-              className="-ml-2 w-fit text-muted-foreground"
-              onClick={() => onView({ ...view, side: false })}
-            >
-              <ChevronLeftIcon aria-hidden="true" className="size-4" />
+          <header className="flex flex-col gap-5">
+            <BackLink href="/runners" onClick={() => onView({ ...view, side: false })}>
               All {runners.length} providers
-            </Button>
-            <div className="flex flex-wrap items-center gap-3">
-              <h1 className="text-h2">{listed.format(compared.map(({ name }) => name))}</h1>
-              <ExperimentalBadge />
-            </div>
-            <p className="max-w-[44rem] text-body-m text-muted-foreground">
-              Side by side: what a minute costs on each, what each has beside the machine, and how
-              its runner measured.
-            </p>
+            </BackLink>
+            <h1 className="text-h2">{listed.format(compared.map(({ name }) => name))}</h1>
           </header>
           <Compared picked={compared} counts={counts} />
         </div>
       </SitePage>
     );
 
+  const needsPart = <Needs asked={asked} onAsk={(next) => onView({ ...view, asked: next })} />;
+
   return (
     <SitePage width="report">
-      <div className="flex flex-col gap-8 pt-8">
+      <div className="flex flex-col gap-6 pt-8">
         <header className="flex flex-col gap-2">
-          <div className="flex flex-wrap items-center gap-3">
-            <h1 className="text-h2">Runners</h1>
-            <ExperimentalBadge />
-          </div>
+          <h1 className="text-h2">Runners</h1>
           <p className="max-w-[44rem] text-body-m text-muted-foreground">
-            The machines a GitHub Actions job can run on, by who rents them: what a minute costs,
-            how it&rsquo;s billed, and what each provider has beside the machine.
+            Compare GitHub Actions runner providers: per-minute prices, billing, features and
+            benchmarks.
           </p>
         </header>
 
-        <Needs asked={asked} onAsk={(next) => onView({ ...view, asked: next })} />
-
-        <section aria-labelledby="providers" className="flex flex-col gap-3">
-          <h2 id="providers" className="sr-only">
-            Providers
-          </h2>
-          <div className="flex min-h-7 flex-wrap items-center gap-x-3 gap-y-1">
-            <p className="text-body-s text-muted-foreground" aria-live="polite">
-              {asked.length === 0
-                ? `${runners.length} providers. ${orderWords[sort]}`
-                : `${shown.length} of ${runners.length} providers’ pages say yes to ${['', 'it', 'both'][asked.length] ?? `all ${asked.length}`}. One whose pages don’t say is left out. ${orderWords[sort]}`}
-            </p>
-            {asked.length > 0 && (
-              <Button variant="ghost" size="sm" onClick={() => onView({ ...view, asked: [] })}>
-                Clear
-              </Button>
-            )}
-            {picked.length > 0 && (
-              <span className="ml-auto flex items-center gap-1.5">
-                <span className="text-body-s text-muted-foreground">
-                  {picked.length} of {MAX_PICKED} picked
-                </span>
-                <Button
-                  size="sm"
-                  disabled={picked.length < MIN_COMPARED}
-                  onClick={() => onView({ ...view, side: true })}
-                >
-                  Compare
-                </Button>
-                <Button variant="ghost" size="sm" onClick={() => onView({ ...view, picked: [] })}>
-                  Unpick
-                </Button>
-              </span>
-            )}
+        <Tabs value={tab} onValueChange={(next: Tab) => onView({ ...view, tab: next })}>
+          <div className="overflow-x-auto">
+            <TabsList aria-label="View">
+              <TabsTrigger value="prices">Pricing &amp; features</TabsTrigger>
+              <TabsTrigger value="bench">Benchmarks</TabsTrigger>
+            </TabsList>
           </div>
-          {shown.length > 0 && (
-            <>
-              <Table>
-                <TableHeader>
-                  <TableRow className="border-b-0 hover:bg-transparent">
-                    <SortHead
-                      by="name"
-                      sort={sort}
-                      onSort={onSort}
-                      className="sticky left-0 z-10 bg-background"
-                    >
-                      Provider
-                    </SortHead>
-                    <GroupHead span={2}>{groupHeads.bills}, a minute</GroupHead>
-                    {markGroups.map(({ key, columns }) => (
-                      <GroupHead key={key} span={columns.length}>
-                        {groupHeads[key]}
-                      </GroupHead>
-                    ))}
-                    <SortHead
-                      by="repos"
-                      sort={sort}
-                      onSort={onSort}
-                      className={cn('text-right', groupStart)}
-                    >
-                      Repos
-                    </SortHead>
-                  </TableRow>
-                  <TableRow className="hover:bg-transparent">
-                    <SortHead
-                      by="price"
-                      sort={sort}
-                      onSort={onSort}
-                      className={cn('pr-2', groupStart)}
-                    >
-                      List
-                    </SortHead>
-                    <TableHead
-                      className={cn('px-2', asked.includes('second') && 'text-foreground')}
-                    >
-                      Billed
-                    </TableHead>
-                    {markGroups.map(({ columns }) =>
-                      columns.map(({ key, head }, at) => (
+          <TabsContent value="prices" className="flex flex-col gap-8 pt-6">
+            {needsPart}
+
+            <TableCard
+              id="providers"
+              title={
+                <span aria-live="polite">
+                  {asked.length === 0
+                    ? `${runners.length} providers`
+                    : `${shown.length} of ${runners.length} providers`}
+                </span>
+              }
+              action={<TableAction view={view} onView={onView} />}
+              footer={
+                <>
+                  <AnswerLegend arm={shown.some((runner) => runner.armOnly)} />
+                  <Sources />
+                </>
+              }
+            >
+              {shown.length === 0 ? (
+                <p className="px-(--card-spacing) py-6 text-body-s text-muted-foreground">
+                  No providers match all selected filters.
+                </p>
+              ) : (
+                <>
+                  <ColumnHover scope="providers" keys={priceColumns} />
+                  <Table containerClassName={stickyFrame} data-columns="providers">
+                    <TableHeader className={stickyHead}>
+                      <TableRow className="hover:bg-transparent">
+                        <SortHead
+                          {...sortsBy(sort, 'name', onSort)}
+                          name="Provider"
+                          className={cn(stickyFirst, 'z-30 bg-card pl-3')}
+                        />
+                        <GroupHead span={2} group="bills" />
+                        {markGroups.map(({ key, columns }) => (
+                          <GroupHead key={key} span={columns.length} group={key} />
+                        ))}
+                        <SortHead
+                          {...sortsBy(sort, 'repos', onSort)}
+                          col="repos"
+                          name="Repos"
+                          className={cn('pr-3 text-right', groupStart)}
+                          info={
+                            <p>
+                              Public repos <Link href="/scores">scored by ci-doctor</Link> that ran
+                              PR jobs on this provider in their latest report.
+                            </p>
+                          }
+                        />
+                      </TableRow>
+                      <TableRow className="hover:bg-transparent">
+                        <SortHead
+                          {...sortsBy(sort, 'price', onSort)}
+                          col="price"
+                          name="$/min"
+                          className={cn('pr-2', groupStart)}
+                        />
                         <TableHead
-                          key={key}
-                          className={cn(
-                            'px-1.5 text-center',
-                            key === 'own' && 'w-14 leading-[14px] whitespace-normal',
-                            at === 0 && groupStart,
-                            asked.includes(key) && 'text-foreground',
-                          )}
+                          data-col="billed"
+                          className={cn('px-2', asked.includes('second') && 'text-foreground')}
                         >
-                          {head}
+                          Billed
                         </TableHead>
-                      )),
-                    )}
-                  </TableRow>
-                </TableHeader>
-                <TableBody>
-                  {shown.map((runner) => (
-                    <RunnerLine
-                      key={runner.id}
-                      runner={runner}
-                      repos={counts[runner.name] ?? 0}
-                      asked={asked}
-                      picked={picked.includes(runner.id)}
-                      full={picked.length >= MAX_PICKED}
-                      onPick={(on) =>
-                        onView({
-                          ...view,
-                          picked: on
-                            ? [...picked, runner.id]
-                            : picked.filter((id) => id !== runner.id),
-                        })
-                      }
-                    />
-                  ))}
-                </TableBody>
-              </Table>
-              <Legend arm={shown.some((runner) => runner.armOnly)} />
-            </>
-          )}
-        </section>
-
-        <section aria-labelledby="columns" className="flex max-w-[44rem] flex-col gap-4">
-          <h2 id="columns" className="text-h4">
-            What each column claims
-          </h2>
-          <dl className="m-0 flex flex-col gap-3">
-            <div className="flex flex-col gap-0.5">
-              <dt className="text-body-s font-medium">{COMPARED_VCPUS} vCPUs of Linux, a minute</dt>
-              <dd className="m-0 text-body-s text-muted-foreground">
-                The list price of a {COMPARED_VCPUS} vCPU x64 Linux runner for a minute, in US
-                dollars, over a bar of it against the dearest. A plan&rsquo;s included minutes, a
-                discount, storage and a monthly fee aren&rsquo;t in it: each provider&rsquo;s page
-                says what its price leaves out. Beside it, how a job&rsquo;s time is billed: by the
-                minute, a job pays for each minute it starts, so a 10-second job costs a whole one;
-                by the second, it costs what it ran.
-              </dd>
-            </div>
-            <div className="flex flex-col gap-0.5">
-              <dt className="text-body-s font-medium">Also runs</dt>
-              <dd className="m-0 text-body-s text-muted-foreground">
-                The systems it rents beside x64 Linux: arm64 Linux, Windows, macOS, and runners with
-                a GPU.
-              </dd>
-            </div>
-            {FEATURE_MEANINGS.map(({ key, name, means }) => (
-              <div key={key} className="flex flex-col gap-0.5">
-                <dt className="text-body-s font-medium">{name}</dt>
-                <dd className="m-0 text-body-s text-muted-foreground">{means.replace(/`/g, '')}</dd>
-              </div>
-            ))}
-            <div className="flex flex-col gap-0.5">
-              <dt className="text-body-s font-medium">Repos</dt>
-              <dd className="m-0 text-body-s text-muted-foreground">
-                The repos <Link href="/scores">ci-doctor has scored</Link> whose PR jobs ran on the
-                provider&rsquo;s runners, in each repo&rsquo;s newest report.
-              </dd>
-            </div>
-          </dl>
-        </section>
-
-        <section aria-labelledby="sources" className="flex max-w-[44rem] flex-col gap-2">
-          <h2 id="sources" className="text-h4">
-            Where this comes from
-          </h2>
-          <p className="text-body-s text-muted-foreground">
-            Each provider&rsquo;s own pricing page and docs, read{' '}
-            <time dateTime={FEATURES_READ}>{dateWords(FEATURES_READ)}</time>. Every answer links its
-            page on the provider&rsquo;s page here. The same{' '}
-            <Link href={repoFile('scorer/src/providers.ts')}>catalogue</Link> prices each
-            report&rsquo;s cost, so a wrong price is worth{' '}
-            <Link href="https://github.com/ref-0/ci-doctor/issues">an issue</Link>. Each mark is its
-            provider&rsquo;s own, from its site, here only to name it.
-          </p>
-          <p className="text-body-s text-muted-foreground">
-            One provider needn&rsquo;t run everything. A repo can send most jobs to the cheapest
-            runner that fits and keep the few that need macOS, arm64 or a disk kept between jobs on
-            a provider that has them.
-          </p>
-        </section>
+                        {markGroups.map(({ key: group, columns }) =>
+                          columns.map(({ key, head }, at) => (
+                            <TableHead
+                              key={key}
+                              data-col={key}
+                              className={cn(
+                                'text-center',
+                                markPad(group),
+                                key === 'own' && 'w-14 leading-[14px] whitespace-normal',
+                                at === 0 && groupStart,
+                                asked.includes(key) && 'text-foreground',
+                              )}
+                            >
+                              {head}
+                            </TableHead>
+                          )),
+                        )}
+                      </TableRow>
+                    </TableHeader>
+                    <TableBody>
+                      {shown.map((runner, at) => (
+                        <RunnerLine
+                          key={runner.id}
+                          runner={runner}
+                          repos={counts[runner.name] ?? 0}
+                          asked={asked}
+                          best={{ price: at === bestPrice, repos: at === bestRepos }}
+                          picked={picked.includes(runner.id)}
+                          full={picked.length >= MAX_PICKED}
+                          onPick={(on) => onPick(runner.id, on)}
+                        />
+                      ))}
+                    </TableBody>
+                  </Table>
+                </>
+              )}
+            </TableCard>
+          </TabsContent>
+          <TabsContent value="bench" className="flex flex-col gap-8 pt-6">
+            {needsPart}
+            <BenchCard
+              shown={left}
+              filtered={asked.length > 0}
+              system={view.system}
+              order={view.order}
+              picked={picked}
+              action={<TableAction view={view} onView={onView} />}
+              onPick={onPick}
+              onSystem={(system) => onView({ ...view, system })}
+              onOrder={(order) => onView({ ...view, order })}
+            />
+          </TabsContent>
+        </Tabs>
       </div>
     </SitePage>
   );

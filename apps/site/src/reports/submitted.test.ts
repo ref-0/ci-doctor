@@ -12,7 +12,7 @@ const sent: StoredReport = {
 };
 
 /** What a submitted report says of itself, in its Markdown and its block. */
-const line = "Submitted by @pip on 24 Nov 2026. ci-doctor didn't measure this one itself.";
+const line = 'Submitted by @pip on 24 Nov 2026 (not measured by ci-doctor).';
 
 it('says who submitted a report, and the day, from its own file', () => {
   expect(submittedOf(sent)).toEqual({

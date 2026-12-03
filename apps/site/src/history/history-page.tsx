@@ -31,10 +31,10 @@ import { InsetTile, TileLabel } from '../inset-tile';
 
 /** What each adoption signal is, in words. */
 const signalWords = new Map([
-  ['marker', "ci-doctor's marker in the repo"],
-  ['badge', 'the README badge'],
-  ['template', "ci-doctor's template files"],
-  ['mention', 'a commit or PR naming ci-doctor'],
+  ['marker', 'ci-doctor marker in repo'],
+  ['badge', 'README badge'],
+  ['template', 'ci-doctor template files'],
+  ['mention', 'commit or PR mentioning ci-doctor'],
 ]);
 
 /** A score in its colour, mono, or a dash for an unscored report. */
@@ -70,8 +70,8 @@ function AdoptionMark({ adoption }: { readonly adoption: ReadonlyArray<Adoption>
     <p className="flex flex-wrap items-baseline gap-x-2 gap-y-1 text-body-s text-muted-foreground">
       <Flag tone="done">Adopted ci-doctor</Flag>
       <span>
-        {dateWords(first.firstSeen.slice(0, 10))}, by{' '}
-        {signalWords.get(first.signal) ?? first.signal}. <Link href={first.evidence}>Evidence</Link>
+        {dateWords(first.firstSeen.slice(0, 10))} ({signalWords.get(first.signal) ?? first.signal}).{' '}
+        <Link href={first.evidence}>Source</Link>
       </span>
     </p>
   );
@@ -121,7 +121,7 @@ function Verdict({ change }: { readonly change: BeforeAfter }) {
 /** The minutes a PR waits less, or more, in words with its figure in ink, or that it waits the same. */
 function Saved({ saved }: { readonly saved: number }) {
   const shown = Math.round(Math.abs(saved) * 10) / 10;
-  if (shown === 0) return <span>The same PR wait p50</span>;
+  if (shown === 0) return <span>No change in PR wait p50</span>;
 
   return (
     <span>
@@ -140,7 +140,7 @@ function BeforeAndAfter({ change }: { readonly change: BeforeAfter }) {
     <ReportCard
       id="before-after"
       title="Before and after"
-      description="Its first measured day against its latest, by PR wait p50: how long half of PRs wait for CI."
+      description="First measured day vs. latest, by median PR wait (p50)."
     >
       <div className="flex flex-col items-stretch gap-3 md:flex-row md:items-center">
         <Side label="Before" report={change.before} />
@@ -165,8 +165,8 @@ function ReportList({ reports }: { readonly reports: ReadonlyArray<HistoryReport
   return (
     <ReportCard
       id="reports"
-      title="Every report"
-      description="Each measure of its PR runs, and each rescore of one by a newer scorer, which reads the same runs."
+      title="All reports"
+      description="Each measurement of PR runs, plus rescores when the scoring model changed (same underlying runs)."
     >
       <Table>
         <TableHeader>
@@ -176,7 +176,7 @@ function ReportList({ reports }: { readonly reports: ReadonlyArray<HistoryReport
             <TableHead className="text-right">p50 min</TableHead>
             <TableHead className="text-right max-sm:hidden">p90 min</TableHead>
             <TableHead className="text-right max-sm:hidden">PR runs</TableHead>
-            <TableHead className="max-sm:hidden">What changed</TableHead>
+            <TableHead className="max-sm:hidden">Changes</TableHead>
           </TableRow>
         </TableHeader>
         <TableBody>
@@ -218,21 +218,18 @@ function ReportList({ reports }: { readonly reports: ReadonlyArray<HistoryReport
 function CheckedOnce({ point }: { readonly point: HistoryReport }) {
   return (
     <Card className="gap-2 px-(--card-spacing)">
-      <h2 className="text-h4">Measured on one day so far</h2>
+      <h2 className="text-h4">Measured once so far</h2>
       <p className="text-body-m text-muted-foreground">
         On {dateWords(point.date)}
         {point.score === null ? (
           ', unscored'
         ) : (
           <>
-            , it scored <ScoreFigure score={point.score} />
+            , scored <ScoreFigure score={point.score} />
           </>
         )}
-        {point.waitP50 !== null && (
-          <>, and half of its PRs waited {minutesWords(point.waitP50)} or longer</>
-        )}
-        . Its score and wait over time, and a before and after, show once it&rsquo;s measured on a
-        second day.
+        {point.waitP50 !== null && <> with a median PR wait of {minutesWords(point.waitP50)}</>}.
+        Charts and before/after comparisons appear after a second day is measured.
       </p>
     </Card>
   );
@@ -284,10 +281,10 @@ export function HistoryPage({
             </a>
           </div>
           <p className="text-body-m text-muted-foreground">
-            {countOf(reports.length, 'stored report', 'stored reports')} over{' '}
+            {countOf(reports.length, 'report', 'reports')} across{' '}
             {countOf(points.length, 'day', 'days')}
             {first === undefined ? '' : `, since ${dateWords(first.date)}`}.{' '}
-            <Link href={`/${repo}`}>Its newest report</Link>
+            <Link href={`/${repo}`}>Latest report</Link>
           </p>
           <AdoptionMark adoption={adoption} />
         </header>
@@ -297,7 +294,7 @@ export function HistoryPage({
             <ReportCard
               id="over-time"
               title="Over time"
-              description="One point a day: that day's newest report, a rescore over the measure it rescored."
+              description="One point per day: that day's latest report (rescores replace the original)."
             >
               <HistoryChart points={points} adoption={adoption} />
             </ReportCard>
@@ -307,7 +304,7 @@ export function HistoryPage({
         )}
         <ReportList reports={reports} />
         <p className="text-body-s text-muted-foreground">
-          From GitHub&rsquo;s public API, each report over its own window of PR runs.
+          Data from GitHub&rsquo;s public API; each report covers its own window of PR runs.
         </p>
       </div>
     </SitePage>

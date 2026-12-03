@@ -1,9 +1,22 @@
-import { Link, Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@ref0/ui';
+import {
+  buttonVariants,
+  Link,
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from '@ref0/ui';
 import { countOf } from '@ref0/ui/lib';
 import type { ReactNode } from 'react';
 
 import { Plot } from '../history/history-chart';
 import { Info } from '../info';
+import { BENCH, medianOf } from '../runners/bench/bench';
+import { BuildAbout } from '../runners/bench/build-about';
+import { RunnerMark } from '../runners/runner-mark';
+import { needs } from '../runners/runners';
 import {
   type Cost,
   costOf,
@@ -20,6 +33,7 @@ import {
   usdTick,
   usdWords,
 } from './cost';
+import { type OtherRunner, otherRunnersOf, runnersHref } from './other-runners';
 import { PeerBars } from './peer-bars';
 import type { Peers, StoredReport } from './report';
 import { ReportCard } from './report-card';
@@ -42,7 +56,7 @@ function Part({
 }) {
   return (
     <section className="flex flex-col gap-3 border-t border-border pt-5">
-      <div className="flex items-center gap-1.5">
+      <div className="flex items-center gap-1">
         <h3 className="text-body-m font-medium">{title}</h3>
         {about !== undefined && <Info label={`About ${title.toLowerCase()}`}>{about}</Info>}
       </div>
@@ -60,25 +74,24 @@ function AboutTheCost({ cost }: { readonly cost: Cost }) {
   return (
     <>
       <p>
-        Each PR job&rsquo;s minutes at its runner&rsquo;s list price, for each merged PR. It&rsquo;s
-        an estimate and no part of the score: a plan&rsquo;s included minutes, credits and discounts
-        aren&rsquo;t in it.
+        Estimated from PR job minutes at public list prices per merged PR (excluded from the score).
+        Excludes free minutes, credits and discounts.
       </p>
       {cost.pricedShare !== null && cost.pricedShare < 0.995 && (
         <p>
-          {shareWords(cost.pricedShare)} of job minutes ran on a runner with a list price. The rest
-          aren&rsquo;t counted.
+          {shareWords(cost.pricedShare)} of job minutes ran on priced runners; the rest are
+          excluded.
         </p>
       )}
       {cost.freeShare > 0 && (
         <p>
-          A public repo pays nothing for GitHub&rsquo;s standard runners,{' '}
-          {shareWords(cost.freeShare)} of this.
+          Public repos pay nothing for GitHub&rsquo;s standard runners ({shareWords(cost.freeShare)}{' '}
+          of this estimate).
         </p>
       )}
       {linked.length > 0 && (
         <p className="flex flex-wrap gap-x-2 gap-y-0.5">
-          <span className="text-muted-foreground">Prices from</span>
+          <span className="text-muted-foreground">Price sources:</span>
           {linked.map(({ name, page }) => (
             <Link key={name} href={page}>
               {name}
@@ -99,7 +112,7 @@ function Headline({ cost, stands }: { readonly cost: Cost; readonly stands: stri
   if (cost.usd === null)
     return (
       <p className="text-body-m text-muted-foreground">
-        No list price: these runners are self-hosted, or of a size no provider&rsquo;s page prices.
+        No list price: runners are self-hosted or use unpriced machine sizes.
       </p>
     );
 
@@ -107,14 +120,14 @@ function Headline({ cost, stands }: { readonly cost: Cost; readonly stands: stri
     <div className="flex flex-col gap-1">
       <p className="flex items-baseline gap-2">
         <span className="font-mono text-h2 font-medium tabular-nums">{usdWords(cost.usd)}</span>
-        <span className="text-body-m text-muted-foreground">a merged PR</span>
+        <span className="text-body-m text-muted-foreground">per merged PR</span>
       </p>
-      <p className="flex flex-wrap items-center gap-x-1.5 text-body-s text-muted-foreground">
+      <p className="flex flex-wrap items-center gap-x-1 text-body-s text-muted-foreground">
         <span>
-          Estimate at list prices
+          Estimated at list prices
           {cost.pricesDate !== undefined && (
             <>
-              , read <time dateTime={cost.pricesDate}>{dateWords(cost.pricesDate)}</time>
+              , as of <time dateTime={cost.pricesDate}>{dateWords(cost.pricesDate)}</time>
             </>
           )}
           {stands !== undefined && ` · ${stands}`}
@@ -151,11 +164,11 @@ function Runners({
       about={
         <>
           <p>
-            Queue is the time from GitHub creating a job to a runner starting it. p50 is the middle
-            job&rsquo;s, and p90 the time 9 in 10 jobs started within, shown where at least 20 jobs
-            ran. A job held behind another, or by a concurrency group, isn&rsquo;t queueing yet.
+            Queue time is measured from job creation to runner start. p50 is the median; p90 is
+            shown when at least 20 jobs ran. Time waiting on upstream jobs or concurrency groups
+            isn&rsquo;t counted as queue time.
           </p>
-          <p>Setup is the minutes a job spends in its setup steps before its own work.</p>
+          <p>Setup is minutes per job spent on checkout, installs and caches before job work.</p>
         </>
       }
     >
@@ -168,7 +181,7 @@ function Runners({
             <TableHead className="text-right max-sm:hidden">Cost</TableHead>
             <TableHead className="text-right">Queue p50</TableHead>
             <TableHead className="text-right max-sm:hidden">Queue p90</TableHead>
-            <TableHead className="text-right max-sm:hidden">Setup a job</TableHead>
+            <TableHead className="text-right max-sm:hidden">Setup per job</TableHead>
           </TableRow>
         </TableHeader>
         <TableBody>
@@ -191,7 +204,7 @@ function Runners({
                 {orDash(runner.minutesShare, shareWords)}
               </TableCell>
               <TableCell className="text-right font-mono text-mono-s tabular-nums max-sm:hidden">
-                {runner.pricedShare === 0 ? 'no list price' : orDash(runner.usdShare, shareWords)}
+                {runner.pricedShare === 0 ? 'Not listed' : orDash(runner.usdShare, shareWords)}
               </TableCell>
               <TableCell className="text-right font-mono text-mono-s tabular-nums">
                 {orDash(runner.queueP50Sec, secondsWords)}
@@ -220,6 +233,151 @@ function Runners({
   );
 }
 
+/** How a cost sets against the cost now: "3.1× less", "1.4× more", or "Same". */
+const againstWords = (times: number) => {
+  if (Math.abs(times - 1) < 0.05) return 'Same';
+
+  return times < 1 ? `${(1 / times).toFixed(1)}× less` : `${times.toFixed(1)}× more`;
+};
+
+/** A need's words, as the Runners page's filters name it. */
+const needWords = (key: string) => needs.find((need) => need.key === key)?.words ?? key;
+
+/** One provider's row: its mark and name, leading to its page, and its estimate and benchmark. */
+function OtherLine({
+  row,
+  now = false,
+  free,
+}: {
+  readonly row: OtherRunner;
+  readonly now?: boolean;
+  readonly free: boolean;
+}) {
+  const queue = row.bench === undefined ? null : medianOf(row.bench, 'queueSec');
+  const build = row.bench === undefined ? null : medianOf(row.bench, 'redisBuildSec');
+
+  return (
+    <TableRow className={now ? 'bg-muted/50 hover:bg-muted/50' : undefined}>
+      <TableCell className="whitespace-normal">
+        <a
+          href={`/runners/${row.runner.id}`}
+          className="group/name flex w-fit items-center gap-2.5 font-medium"
+        >
+          <RunnerMark id={row.runner.id} />
+          <span className="flex flex-col">
+            <span className="underline-offset-[0.15em] group-hover/name:underline">
+              {row.runner.name}
+            </span>
+            {now ? (
+              <span className="text-caption font-normal text-muted-foreground">Now</span>
+            ) : (
+              row.unknown.length > 0 && (
+                <span className="text-caption font-normal text-muted-foreground">
+                  {row.unknown.map(needWords).join(', ')} unknown
+                </span>
+              )
+            )}
+          </span>
+        </a>
+      </TableCell>
+      <TableCell className="text-right font-mono text-mono-s tabular-nums">
+        {now && free ? 'Free' : usdWords(row.usd)}
+      </TableCell>
+      {!free && (
+        <TableCell className="text-right font-mono text-mono-s tabular-nums max-sm:hidden">
+          {now ? '–' : againstWords(row.times)}
+        </TableCell>
+      )}
+      <TableCell className="text-right font-mono text-mono-s tabular-nums max-sm:hidden">
+        {orDash(queue, secondsWords)}
+      </TableCell>
+      <TableCell className="text-right font-mono text-mono-s tabular-nums">
+        {orDash(build, secondsWords)}
+      </TableCell>
+    </TableRow>
+  );
+}
+
+/**
+ * The repo's CI priced on other providers that run what it needs, beside the one it's on now:
+ * cheapest first, or for a public repo that pays nothing now, fastest first, each with how long a
+ * job waited and its runner took to build Redis in runnersbench. Under them, the Runners page
+ * narrowed to the repo's needs, and its benchmarks.
+ */
+function OtherRunners({ report }: { readonly report: StoredReport }) {
+  const other = otherRunnersOf(report);
+  if (other === undefined || other.others.length === 0) return null;
+
+  return (
+    <Part
+      title="On other runners"
+      about={
+        <>
+          <p>
+            Each estimate is this repo&rsquo;s cost now, scaled by the provider&rsquo;s list price
+            for 4 vCPUs of Linux against {other.now.runner.name}&rsquo;s. Providers that bill by the
+            second drop the whole-minute rounding paid now. macOS and Windows minutes are scaled at
+            the Linux rate, so treat those as rough.
+          </p>
+          <p>
+            Queue and build are medians from <Link href={BENCH.site}>{BENCH.name}</Link>
+            &rsquo;s 4-vCPU Linux runners, not this repo&rsquo;s jobs. Runners whose jobs took over
+            a minute to start there are left out.
+          </p>
+        </>
+      }
+    >
+      <p className="text-body-s text-muted-foreground">
+        {other.by === 'speed'
+          ? 'GitHub’s standard runners are free for public repos, so any of these would cost more. Listed by how fast each one builds.'
+          : 'The same job minutes at each provider’s list price, cheapest first.'}
+        {other.needs.length > 0 && (
+          <>
+            {' '}
+            Only providers that run what this repo needs:{' '}
+            <span className="text-foreground">{other.needs.map(needWords).join(' · ')}</span>.
+          </>
+        )}
+      </p>
+      <Table>
+        <TableHeader>
+          <TableRow>
+            <TableHead>Provider</TableHead>
+            <TableHead className="text-right">
+              <span className="sm:hidden">Per PR</span>
+              <span className="max-sm:hidden">Per merged PR</span>
+            </TableHead>
+            {!other.free && <TableHead className="text-right max-sm:hidden">vs now</TableHead>}
+            <TableHead className="text-right max-sm:hidden">Queue</TableHead>
+            <TableHead className="text-right">
+              <span className="inline-flex items-center gap-1">
+                Build
+                <Info label="About Build" className="normal-case">
+                  <BuildAbout />
+                </Info>
+              </span>
+            </TableHead>
+          </TableRow>
+        </TableHeader>
+        <TableBody>
+          <OtherLine row={other.now} now free={other.free} />
+          {other.others.map((row) => (
+            <OtherLine key={row.runner.id} row={row} free={other.free} />
+          ))}
+        </TableBody>
+      </Table>
+      <div className="flex flex-wrap gap-2">
+        <a href={runnersHref(other.needs)} className={buttonVariants({ variant: 'outline' })}>
+          Compare runners for this repo
+        </a>
+        <a href="/runners?tab=bench" className={buttonVariants({ variant: 'ghost' })}>
+          See benchmarks
+        </a>
+      </div>
+    </Part>
+  );
+}
+
 /**
  * What the bill holds beside the work: rounding, the runs that were cancelled or failed, and an OS
  * matrix's other legs, a line each. Nothing for a report that holds none of them.
@@ -229,17 +387,15 @@ function Beside({ cost }: { readonly cost: Cost }) {
 
   return (
     <Part
-      title="Beside the work"
+      title="Overhead"
       about={
         <>
           <p>
-            What the bill holds that no check needed, estimated from the sampled runs. Rounding is
-            what a provider that bills whole minutes adds to each job. A cancelled run counts as
-            half a run, and a failed one as a whole one.
+            Non-work and extra spend estimated from sampled runs: whole-minute billing rounding,
+            cancelled runs (counted as half a run), failed runs and extra OS matrix legs.
           </p>
           <p>
-            A failed run can be the check doing its work: it&rsquo;s here to be seen, not as a
-            fault.
+            Failed runs can be checks doing their job&mdash;listed for visibility, not as a fault.
           </p>
         </>
       }
@@ -265,9 +421,8 @@ function Steps({ cost }: { readonly cost: Cost }) {
       title="Slowest steps"
       about={
         <p>
-          Each step&rsquo;s time across the sampled PR runs, slowest median first, from 30 seconds.
-          A matrix&rsquo;s legs and a group&rsquo;s shards are one row: <code>*</code> stands for
-          the operating system and <code>#</code> for a number.
+          Steps taking 30 seconds or longer across sampled PR runs, ordered by median duration.
+          Matrix legs and shards are grouped (<code>*</code> = OS, <code>#</code> = shard number).
         </p>
       }
     >
@@ -323,22 +478,22 @@ function OverTime({ history }: { readonly history: ReadonlyArray<CostPoint> }) {
       title="Over time"
       about={
         <p>
-          A point for each report with a cost. Reports from before {dateWords(first.date)} have
-          none, since the scorer didn&rsquo;t price them.
+          One point per report with pricing. Reports before {dateWords(first.date)} weren&rsquo;t
+          priced.
         </p>
       }
     >
       {history.length < 2 ? (
         <p className="text-body-s text-muted-foreground">
-          Tracked since {dateWords(first.date)}. A line draws from the next report.
+          Tracked since {dateWords(first.date)}. Trend chart appears after the next report.
         </p>
       ) : (
         <Plot
-          label={`Cost a merged PR by date: ${words.join(', ')}.`}
+          label={`Cost per merged PR by date: ${words.join(', ')}.`}
           scale={usdScale(history.map((point) => point.usd))}
           series={[
             {
-              name: 'Cost a merged PR',
+              name: 'Cost per merged PR',
               line: 'stroke-chart-1',
               dot: 'bg-chart-1',
               values: history.map((point) => point.usd),
@@ -369,14 +524,14 @@ function Compared({
   const rows = costRows(report, usd, peers.similar.slice(0, SIMILAR));
 
   return (
-    <Part title="Against similar repos">
+    <Part title="Compared with similar repos">
       {rows.length < 2 ? (
         <p className="text-body-s text-muted-foreground">
-          No similar repo has a cost yet. Each gains one when it&rsquo;s next measured.
+          No similar repos have pricing yet; costs appear as they are re-measured.
         </p>
       ) : (
         <PeerBars
-          caption="Cost a merged PR, cheapest first"
+          caption="Cost per merged PR, lowest first"
           rows={rows}
           words={usdWords}
           score={report.score}
@@ -389,6 +544,7 @@ function Compared({
 /**
  * Cost: what a merged PR's CI costs at list prices and the day they were read; the runners it ran
  * on, with their jobs, shares, queue and setup, and each provider's queue across the scored repos;
+ * what it would cost on other providers that run what it needs;
  * what the bill holds beside the work; the slowest steps; the cost by date; and the cost beside similar repos'. An estimate, and no part of the score: what
  * it counts and its prices' pages are behind its information button. A report from a scorer before
  * it wrote a cost draws nothing.
@@ -410,13 +566,14 @@ export function CostCard({
       id="cost"
       title="Cost"
       about="About Cost"
-      description="What a merged PR's CI costs at list prices, and the runners it ran on."
+      description="Estimated CI cost per merged PR at list prices, plus runner breakdown."
     >
       <Headline
         cost={cost}
         stands={cost.usd === null ? undefined : costStanding(cost.usd, read.peers, report.size)}
       />
       <Runners cost={cost} providers={read.providers} />
+      <OtherRunners report={report} />
       <Beside cost={cost} />
       <Steps cost={cost} />
       {cost.usd !== null && <OverTime history={read.history} />}

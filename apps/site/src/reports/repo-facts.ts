@@ -33,7 +33,7 @@ export interface Figure {
 export const repoFigures = ({ profile }: StoredReport): ReadonlyArray<Figure> => [
   { value: linesWords(profile.linesOfCode), words: 'Lines of code' },
   { value: `${Math.round(profile.testShare * 100)}%`, words: 'Test code' },
-  { value: counted(profile.commitsPerWeek), words: 'Commits a week' },
+  { value: counted(profile.commitsPerWeek), words: 'Commits per week' },
 ];
 
 /** A note, where there is one, as a fact's optional field. */
@@ -72,12 +72,12 @@ export const repoDetails = ({ profile }: StoredReport): ReadonlyArray<Fact> => [
     value: packageCount(profile.packages).toLocaleString('en'),
     ...noted(packageKindsWords(profile.packages)),
   },
-  { name: 'People, 28 days', value: counted(profile.activeAuthors28d) },
+  { name: 'Contributors (28d)', value: counted(profile.activeAuthors28d) },
   ...(profile.pace === null || profile.pace === undefined
     ? []
-    : [{ name: 'Pace', value: `${profile.pace}×`, note: 'against its year' }]),
+    : [{ name: 'Pace', value: `${profile.pace}×`, note: 'vs. 1-year avg' }]),
   ...fact(
-    'PRs merged a week',
+    'PRs merged per week',
     profile.prsMergedPerWeek === null ? undefined : profile.prsMergedPerWeek.toLocaleString('en'),
   ),
   ...fact(

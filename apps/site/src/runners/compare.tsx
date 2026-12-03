@@ -19,63 +19,65 @@ import {
   billedWords,
   needGroups,
   needs,
+  bestOf,
   perMinuteWords,
   type Runner,
   type RunnersRead,
   systemWords,
 } from './runners';
-import { AnswerMark } from './answer-mark';
+import { AnswerLegend, AnswerMark } from './answer-mark';
+import { RunnerLabel } from './runner-label';
+import { bestCell, stickyFirst, stickyFrame, stickyHead, TableCard } from './table-card';
 
 const dash = <span className="text-muted-foreground/60">–</span>;
 
-/** The place of the best of a row's numbers, or none where fewer than two have one or they tie. */
-export const bestOf = (
-  values: ReadonlyArray<number | null>,
-  better: 'higher' | 'lower',
-): number | undefined => {
-  const had = values.flatMap((value) => (value === null ? [] : [value]));
-  if (had.length < 2) return undefined;
+/** The column of row names: held at the left, on the inset ground, in ink, so a row reads from its name. */
+const nameCell = cn(
+  stickyFirst,
+  'w-[9.5rem] border-r bg-muted px-3 py-2.5 text-left align-top font-medium text-foreground sm:w-[13rem]',
+);
 
-  const best = better === 'higher' ? Math.max(...had) : Math.min(...had);
-  if (had.filter((value) => value === best).length > 1) return undefined;
-
-  return values.indexOf(best);
-};
-
-/** A group's name across the table, over its rows. */
+/** A group's name across the table, over its rows, its words held at the left as the table scrolls. */
 function Group({ span, children }: { readonly span: number; readonly children: ReactNode }) {
   return (
     <TableRow className="border-b-0 hover:bg-transparent">
       <th
         colSpan={span}
         scope="colgroup"
-        className="px-3 pt-6 pb-1 text-left font-mono text-label font-normal text-muted-foreground uppercase"
+        className="p-0 pt-6 text-left font-mono text-label font-normal text-muted-foreground uppercase"
       >
-        {children}
+        <span className="sticky left-0 inline-block px-3 pb-1.5">{children}</span>
       </th>
     </TableRow>
   );
 }
 
-/** One row: what it's of, then a cell a provider. */
+/** One row: what it's of, then a cell a provider, the best of them drawn selected where there's one. */
 function Row({
   name,
   cells,
   mono = false,
+  best,
 }: {
   readonly name: ReactNode;
   readonly cells: ReadonlyArray<ReactNode>;
   readonly mono?: boolean;
+  readonly best?: number | undefined;
 }) {
   return (
-    <TableRow>
-      <th scope="row" className="px-3 py-2.5 text-left font-normal">
+    <TableRow className="hover:bg-transparent">
+      <th scope="row" className={nameCell}>
         {name}
       </th>
       {cells.map((cell, at) => (
         <TableCell
           key={at}
-          className={cn('whitespace-normal', mono && 'font-mono text-mono-s tabular-nums')}
+          data-selected={at === best ? '' : undefined}
+          className={cn(
+            'align-top whitespace-normal',
+            mono && 'font-mono text-mono-s tabular-nums',
+            at === best && bestCell,
+          )}
         >
           {cell}
         </TableCell>
@@ -84,7 +86,7 @@ function Row({
   );
 }
 
-/** A row of numbers, the best of them in ink and the rest quieter. */
+/** A row of numbers, its best cell drawn selected and said "best" to a screen reader. */
 function Numbers({
   name,
   values,
@@ -105,18 +107,15 @@ function Numbers({
     <Row
       mono
       name={name}
+      best={best}
       cells={values.map((value, at) =>
         value === null ? (
           dash
         ) : (
-          <span
-            className={cn(
-              at === best && 'font-medium text-foreground',
-              ranked && at !== best && 'text-muted-foreground',
-            )}
-          >
+          <>
             {words(value)}
-          </span>
+            {at === best && <span className="sr-only"> best</span>}
+          </>
         ),
       )}
     />
@@ -151,9 +150,10 @@ const measuredFor = (runner: Runner): Measured | undefined => {
 };
 
 /**
- * The picked providers side by side, a column each: what 4 vCPUs cost on each system and how a job
- * is billed, every answer, what runnersbench measured, and the scored repos on it. The best of a
- * row of numbers is in ink.
+ * The picked providers side by side, in a card, a column each under a head that holds as the page
+ * scrolls: what 4 vCPUs cost on each system and how a job is billed, every answer, what
+ * runnersbench measured, and the scored repos on it. The best of a row of numbers is drawn as a
+ * selected cell, and the row names hold at the left on the inset ground.
  */
 export function Compared({
   picked,
@@ -170,18 +170,40 @@ export function Compared({
   const alike = kinds.size <= 1;
 
   return (
-    <section aria-labelledby="compared" className="flex flex-col gap-3">
-      <h2 id="compared" className="sr-only">
-        Side by side
-      </h2>
-      <Table className="table-fixed" style={{ minWidth: `${13 + picked.length * 9.5}rem` }}>
-        <TableHeader>
+    <TableCard
+      id="compared"
+      title="Side by side"
+      footer={
+        <>
+          <AnswerLegend />
+          <p>
+            Best value in each row is highlighted
+            {alike ? '' : ' (omitted when comparing runners of different platforms or sizes)'}. List
+            prices are per minute in USD, before free minutes or discounts; a dash means not listed
+            or not measured.
+          </p>
+          <p>
+            Benchmarks by <Link href={BENCH.site}>{BENCH.name}</Link>, not ci-doctor: median of a
+            few runs per runner, as of{' '}
+            <time dateTime={BENCH.generatedOn}>{dateWords(BENCH.generatedOn)}</time>.
+          </p>
+        </>
+      }
+    >
+      <Table
+        containerClassName={stickyFrame}
+        className="table-fixed"
+        style={{ minWidth: `${9.5 + picked.length * 9.5}rem` }}
+      >
+        <TableHeader className={stickyHead}>
           <TableRow className="hover:bg-transparent">
-            <TableHead className="w-[13rem]">
-              <span className="sr-only">What</span>
+            <TableHead
+              className={cn(stickyFirst, 'z-30 w-[9.5rem] border-r bg-muted sm:w-[13rem]')}
+            >
+              <span className="sr-only">Feature</span>
             </TableHead>
             {picked.map((runner) => (
-              <TableHead key={runner.id} className="tracking-normal normal-case">
+              <TableHead key={runner.id} className="h-12 bg-card tracking-normal normal-case">
                 <a
                   href={`/runners/${runner.id}`}
                   className="group/name flex w-fit items-center gap-2.5 font-sans text-body-m font-medium text-foreground"
@@ -196,18 +218,18 @@ export function Compared({
           </TableRow>
         </TableHeader>
         <TableBody>
-          <Group span={span}>{COMPARED_VCPUS} vCPUs, a minute at list price</Group>
+          <Group span={span}>Pricing (USD/min) &amp; billing</Group>
           {SYSTEMS.filter((system) => system !== 'macos').map((system) => (
             <Numbers
               key={system}
-              name={systemWords[system]}
+              name={`${systemWords[system]} (${COMPARED_VCPUS} vCPUs)`}
               values={picked.map((runner) => runner.at4[system])}
               better="lower"
               words={perMinuteWords}
             />
           ))}
           <Row
-            name="macOS, its lowest price"
+            name="macOS (lowest)"
             cells={picked.map((runner) => {
               const line = cheapestMac(runner);
 
@@ -221,7 +243,7 @@ export function Compared({
               );
             })}
           />
-          <Row name="A job is billed" cells={picked.map((runner) => billedWords(runner) ?? dash)} />
+          <Row name="Billing" cells={picked.map((runner) => billedWords(runner) ?? dash)} />
 
           {needGroups.flatMap(({ key, words }) => {
             const rows = needs.filter((need) => need.group === key && need.key !== 'second');
@@ -234,7 +256,7 @@ export function Compared({
               ...rows.map((need) => (
                 <Row
                   key={need.key}
-                  name={need.words}
+                  name={need.key === 'cap' ? 'Spend limit' : need.words}
                   cells={picked.map((runner) => (
                     <AnswerMark key={runner.id} answer={answerTo(runner, need.key)} />
                   ))}
@@ -250,11 +272,11 @@ export function Compared({
               each === undefined ? (
                 <span className="text-muted-foreground">Not measured</span>
               ) : (
-                <span key={each.label}>
-                  <span className="block font-mono text-mono-s break-all">{each.label}</span>
-                  <span className="block text-body-s text-muted-foreground">
+                <span key={each.label} className="flex flex-col items-start gap-1.5">
+                  <span className="text-body-s">
                     {systemOf(each)}, {countOf(each.vcpus, 'vCPU', 'vCPUs')}
                   </span>
+                  <RunnerLabel label={each.label} />
                 </span>
               ),
             )}
@@ -265,7 +287,7 @@ export function Compared({
               name={
                 <>
                   {metric.name}
-                  <span className="text-muted-foreground">, {metric.unit}</span>
+                  <span className="font-normal text-muted-foreground">, {metric.unit}</span>
                 </>
               }
               values={runs.map((each) => (each === undefined ? null : medianOf(each, metric.key)))}
@@ -275,7 +297,7 @@ export function Compared({
             />
           ))}
           <Numbers
-            name="That Redis build, at list price"
+            name="Build cost (list)"
             values={runs.map((each) => (each === undefined ? null : buildUsd(each)))}
             better="lower"
             words={perMinuteWords}
@@ -284,25 +306,13 @@ export function Compared({
 
           <Group span={span}>On ci-doctor</Group>
           <Numbers
-            name="Scored repos on it"
+            name="Scored repos"
             values={picked.map((runner) => counts[runner.name] ?? 0)}
             better="higher"
             words={String}
           />
         </TableBody>
       </Table>
-      <p className="max-w-[44rem] text-body-s text-muted-foreground">
-        The best of a row&rsquo;s numbers is in ink, where they&rsquo;re of like things. Prices are
-        list prices in US dollars, without a plan&rsquo;s included minutes, a discount or a monthly
-        fee. The measurements are <Link href={BENCH.site}>{BENCH.name}</Link>&rsquo;s, not
-        ci-doctor&rsquo;s: the median of a few runs of the same jobs on each runner, as of{' '}
-        <time dateTime={BENCH.generatedOn}>{dateWords(BENCH.generatedOn)}</time>, so how each did
-        then.
-        {!alike &&
-          ' The runners measured here aren’t all the same system and size, so none of their rows names a best.'}{' '}
-        A dash is a price a provider doesn&rsquo;t list or a job that wasn&rsquo;t measured, and a
-        dot an answer its pages don&rsquo;t give.
-      </p>
-    </section>
+    </TableCard>
   );
 }

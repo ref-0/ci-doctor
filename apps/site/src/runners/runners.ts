@@ -181,13 +181,13 @@ const github = (): Runner => {
   };
 };
 
-/** Every provider, GitHub first, then the cheapest at 4 vCPUs of Linux, those with no list price last. */
-export const runners: ReadonlyArray<Runner> = [
-  github(),
-  ...PROVIDERS.map(runnerOf).toSorted(
-    (a, b) => (a.usdAt4 ?? Infinity) - (b.usdAt4 ?? Infinity) || a.name.localeCompare(b.name),
-  ),
-];
+/**
+ * Every provider, GitHub's own among them, the cheapest at 4 vCPUs of Linux first, those with no
+ * list price last, and a tie by name.
+ */
+export const runners: ReadonlyArray<Runner> = [github(), ...PROVIDERS.map(runnerOf)].toSorted(
+  (a, b) => (a.usdAt4 ?? Infinity) - (b.usdAt4 ?? Infinity) || a.name.localeCompare(b.name),
+);
 
 /** The provider a path's id names, or undefined. */
 export const runnerById = (id: string) => runners.find((runner) => runner.id === id);
@@ -208,12 +208,12 @@ const secondAnswer = ({ billedBy }: Runner): Answer => {
 
 /** The groups the table's columns and the page's filters are in, in the table's order. */
 export const needGroups = [
-  { key: 'bills', words: 'Bills' },
+  { key: 'bills', words: 'Billing' },
   { key: 'runs', words: 'Also runs' },
-  { key: 'keeps', words: 'Keeps between jobs' },
+  { key: 'keeps', words: 'Caching & storage' },
   { key: 'access', words: 'Access' },
   { key: 'control', words: 'Control' },
-  { key: 'agents', words: 'For agents' },
+  { key: 'agents', words: 'Agents' },
 ] as const;
 
 export type NeedGroup = (typeof needGroups)[number]['key'];
@@ -238,12 +238,12 @@ interface Asked {
  * isn't one: every provider but one runs it, and that one's price says so.
  */
 export const needs = [
-  { key: 'second', group: 'bills', head: 'Billed', words: 'By the second', answer: secondAnswer },
+  { key: 'second', group: 'bills', head: 'Billed', words: 'Per-second', answer: secondAnswer },
   {
     key: 'arm64',
     group: 'runs',
     head: 'arm64',
-    words: 'arm64',
+    words: 'Linux arm64',
     answer: ({ runs }) => ranAnswer(runs.linuxArm),
   },
   {
@@ -271,21 +271,21 @@ export const needs = [
     key: 'docker',
     group: 'keeps',
     head: 'Docker',
-    words: 'Docker layers',
+    words: 'Docker layer cache',
     answer: ({ answers }) => answers.dockerLayerCache,
   },
   {
     key: 'disks',
     group: 'keeps',
     head: 'Disks',
-    words: 'Disks',
+    words: 'Persistent disks',
     answer: ({ answers }) => answers.persistentDisks,
   },
   {
     key: 'cache',
     group: 'keeps',
     head: 'Cache',
-    words: 'Its own cache',
+    words: 'Built-in cache',
     answer: ({ answers }) => answers.cacheBackend,
   },
   {
@@ -321,7 +321,7 @@ export const needs = [
     key: 'own',
     group: 'control',
     head: 'Own cloud',
-    words: 'Your own cloud',
+    words: 'Own cloud',
     answer: ({ answers }) => answers.ownCloud,
   },
   { key: 'mcp', group: 'agents', head: 'MCP', words: 'MCP', answer: ({ answers }) => answers.mcp },
@@ -368,7 +368,7 @@ export const leftWith = (asked: ReadonlyArray<Need>): ReadonlyMap<Need, number> 
 export const sorts = ['price', '-price', 'repos', '-repos', 'name', '-name'] as const;
 
 /**
- * The table's order: `price`, the cheapest first with GitHub's own leading, as the catalogue is;
+ * The table's order: `price`, the cheapest first, GitHub's own among the rest, as `runners` is;
  * `repos`, the most scored repos first; `name`, by the alphabet; and each one's reverse, with a
  * hyphen before it.
  */
@@ -416,6 +416,20 @@ export const inOrder = (
   return shown.toSorted(orders[sort]);
 };
 
+/** The place of the best of a row's numbers, or none where fewer than two have one or they tie. */
+export const bestOf = (
+  values: ReadonlyArray<number | null>,
+  better: 'higher' | 'lower',
+): number | undefined => {
+  const had = values.flatMap((value) => (value === null ? [] : [value]));
+  if (had.length < 2) return undefined;
+
+  const best = better === 'higher' ? Math.max(...had) : Math.min(...had);
+  if (had.filter((value) => value === best).length > 1) return undefined;
+
+  return values.indexOf(best);
+};
+
 /** The most providers set side by side: what a screen's width holds a column each of. */
 export const MAX_PICKED = 4;
 
@@ -441,7 +455,7 @@ export interface RunnersSearch {
 }
 
 /** The string a query's value is, from JSON's text of it, or none for a list, an object or a number. */
-const textIn = (json: string) => (/^"[^"\\]*"$/.test(json) ? json.slice(1, -1) : '');
+export const textIn = (json: string) => (/^"[^"\\]*"$/.test(json) ? json.slice(1, -1) : '');
 
 /**
  * The page's view from its query: the needs asked, the order, the providers picked, and whether
@@ -641,9 +655,9 @@ export const perMinuteWords = (usd: number) => {
 export const billedWords = (runner: Runner) => {
   if (runner.billedBy === undefined) return undefined;
 
-  if (runner.billedBy === 'second') return 'by the second';
+  if (runner.billedBy === 'second') return 'per second';
 
   return runner.graceSeconds === undefined
-    ? 'by the whole minute'
-    : `by the whole minute, past ${runner.graceSeconds} s`;
+    ? 'per minute'
+    : `per minute, ${runner.graceSeconds} s grace`;
 };

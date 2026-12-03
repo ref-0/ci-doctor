@@ -4,7 +4,7 @@ import type { ReactNode } from 'react';
 
 /**
  * More about what it sits beside, a press away: a small information button that opens a popover
- * with the words. `label` names the button for a screen reader, such as "About Cost".
+ * with the words. It pulls in by the space round its mark, so the gap beside it is the one its row sets. `label` names the button for a screen reader, such as "About Cost".
  */
 export function Info({
   label,
@@ -23,7 +23,7 @@ export function Info({
             variant="ghost"
             size="icon-xs"
             aria-label={label}
-            className={`shrink-0 text-muted-foreground hover:text-foreground ${className ?? ''}`}
+            className={`-ml-1 shrink-0 text-muted-foreground hover:text-foreground ${className ?? ''}`}
           />
         }
       >

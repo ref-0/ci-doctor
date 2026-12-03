@@ -336,13 +336,13 @@ export const packagesFigure = (graph: PackagesGraph | null | undefined, room = b
       depth: node.depth ?? 0,
       weight: dependents,
       flagged: cycle.has(node.id),
-      meta: dependents === 0 ? 'none depend on it' : `${dependents} depend on it`,
+      meta: dependents === 0 ? '0 dependents' : countOf(dependents, 'dependent', 'dependents'),
       readout: [
         node.id,
-        `${countOf(dependents, 'package depends', 'packages depend')} on it`,
+        `${countOf(dependents, 'dependent', 'dependents')}`,
         ...(node.dependencies === undefined
           ? []
-          : [`it depends on ${countOf(node.dependencies, 'package', 'packages')}`]),
+          : [`depends on ${countOf(node.dependencies, 'package', 'packages')}`]),
         ...(cycle.has(node.id) ? ['in a cycle'] : []),
       ].join(' · '),
     };
@@ -385,10 +385,10 @@ export const tasksFigure = (graph: TasksGraph | null | undefined, room = boxRoom
       depth: node.depth ?? 0,
       weight: needing,
       flagged: flagged.has(node.id),
-      meta: needing === 0 ? 'none need it' : `${countOf(needing, 'task needs', 'tasks need')} it`,
+      meta: needing === 0 ? '0 dependents' : countOf(needing, 'dependent task', 'dependent tasks'),
       readout: [
         node.id,
-        `${countOf(needing, 'task needs', 'tasks need')} it first`,
+        `required by ${countOf(needing, 'task', 'tasks')}`,
         ...(node.cached === undefined ? [] : [node.cached ? 'cached' : 'not cached']),
         ...(flagged.has(node.id) ? ['flagged'] : []),
       ].join(' · '),
