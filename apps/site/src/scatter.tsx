@@ -106,16 +106,12 @@ export function Scatter({
 
   const xAxis = amountAxis(points.map((point) => point.x));
   const yAxis = amountAxis(points.map((point) => point.y));
-  /** The tick column fits its longest tick shown, so the plot starts as far left as it can. */
-  const widest = (ticks: ReadonlyArray<number>) =>
-    `${Math.max(0, ...ticks.map((tick) => y.tick(tick).length))}ch`;
-  const phoneTicks = yAxis.ticks.filter((tick) => isDecade(tick) || yAxis.ticks.length <= 4);
-  const tickWidths: CSSProperties & {
-    readonly '--ticks': string;
-    readonly '--ticks-phone': string;
-  } = {
-    '--ticks': widest(yAxis.ticks),
-    '--ticks-phone': widest(phoneTicks),
+  /**
+   * The tick column fits its longest tick, so the plot starts as far left as it can. On a phone it
+   * takes no room: each tick sits inside the plot, over its rule's left end.
+   */
+  const tickWidth: CSSProperties & { readonly '--ticks': string } = {
+    '--ticks': `${Math.max(...yAxis.ticks.map((tick) => y.tick(tick).length))}ch`,
   };
   const drawn = points.toSorted((a, b) => Number(a.marked) - Number(b.marked));
   /** What the names' places hang on, so a caller's new array of the same points places nothing again. */
@@ -163,15 +159,15 @@ export function Scatter({
     <figure className="m-0 [--tone:var(--primary)]" style={tone} aria-label={label}>
       <div
         aria-hidden
-        className="grid grid-cols-[var(--ticks-phone)_minmax(0,1fr)] gap-x-2 font-mono text-mono-s sm:grid-cols-[var(--ticks)_minmax(0,1fr)]"
-        style={tickWidths}
+        className="grid grid-cols-[0_minmax(0,1fr)] font-mono text-mono-s sm:grid-cols-[var(--ticks)_minmax(0,1fr)] sm:gap-x-2"
+        style={tickWidth}
       >
         <div className="relative h-56 text-muted-foreground tabular-nums sm:h-72">
           {yAxis.ticks.map((tick) => (
             <span
               key={tick}
               className={cn(
-                'absolute right-0 -translate-y-1/2 whitespace-nowrap',
+                'absolute left-1 -translate-y-[calc(100%+2px)] whitespace-nowrap sm:right-0 sm:left-auto sm:-translate-y-1/2',
                 !isDecade(tick) && yAxis.ticks.length > 4 && 'max-sm:hidden',
               )}
               style={{ top: along(1 - placeOn(yAxis, tick)) }}
