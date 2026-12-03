@@ -14,9 +14,18 @@ import type { ReactNode } from 'react';
 import { secondsWords, shareWords } from '../reports/cost';
 import { ReportCard } from '../reports/report-card';
 import { RepoName } from '../reports/similar-repos';
+import { Info } from '../info';
 import { SitePage } from '../site-page';
 import { AnswerMark } from './answer-mark';
-import { againstGithub, githubOn, measuredOf, medianOf, medianWords, metrics } from './bench/bench';
+import {
+  againstGithub,
+  BENCH,
+  githubOn,
+  measuredOf,
+  medianOf,
+  medianWords,
+  metrics,
+} from './bench/bench';
 import { MeasuredPart, systemOf } from './bench/measured-part';
 import { COMPARED_VCPUS } from './catalogue';
 import { FeaturesCard } from './features-card';
@@ -78,6 +87,7 @@ function Fact({
   unit,
   line,
   more,
+  info,
   children,
 }: {
   readonly label: string;
@@ -86,11 +96,16 @@ function Fact({
   readonly line: ReactNode;
   /** Where the rest of it is on the page, as a link at the tile's foot. */
   readonly more?: { readonly href: string; readonly words: string } | undefined;
+  /** What the fact is and where it's from, behind an information button beside its label. */
+  readonly info?: ReactNode;
   readonly children?: ReactNode;
 }) {
   return (
     <Card render={<li />} size="sm" className="gap-3 px-(--card-spacing)">
-      <h2 className="text-body-s text-muted-foreground">{label}</h2>
+      <div className="flex items-center gap-1">
+        <h2 className="text-body-s text-muted-foreground">{label}</h2>
+        {info !== undefined && <Info label={`About ${label}`}>{info}</Info>}
+      </div>
       <p className="flex flex-wrap items-baseline gap-x-1.5">
         <span className={cn('text-h2 font-medium', /\d/.test(value) && 'font-mono tabular-nums')}>
           {value}
@@ -172,19 +187,35 @@ function BillingFact({ runner }: { readonly runner: Runner }) {
 
 const redis = metrics.find(({ key }) => key === 'redisBuildSec');
 
+/** What the Build tile measures, behind its information button. */
+const buildInfo = (
+  <>
+    <p>
+      How long the runner took to compile Redis from source with every core, the median of{' '}
+      <Link href={BENCH.site}>{BENCH.name}</Link>’s runs. It stands in for a CPU-heavy build step:
+      lower is faster.
+    </p>
+    <p className="text-muted-foreground">
+      Compared with GitHub’s runner on the same system. Your own build’s speed also depends on its
+      cache, disk and how much of it runs in parallel.
+    </p>
+  </>
+);
+
 /** How its runner did on runnersbench's Redis build, a build that uses every core, against GitHub's. */
 function MeasuredFact({ runner }: { readonly runner: Runner }) {
   const [first] = measuredOf(runner.id);
-  const label = 'Redis build';
+  const label = 'Build';
   const more = { href: '#measured', words: 'All benchmarks' };
   if (first === undefined || redis === undefined)
-    return <Fact label={label} value="–" line="Not measured by runnersbench." />;
+    return <Fact label={label} value="–" line="Not measured by runnersbench." info={buildInfo} />;
 
   const ours = medianOf(first, 'redisBuildSec');
   const theirs = githubOn(first.system);
   const theirsSec = theirs === undefined ? null : medianOf(theirs, 'redisBuildSec');
   const times = againstGithub(first, redis);
-  if (ours === null) return <Fact label={label} value="–" line="No Redis build benchmark yet." />;
+  if (ours === null)
+    return <Fact label={label} value="–" line="No build benchmark yet." info={buildInfo} />;
 
   if (times === null || theirsSec === null)
     return (
@@ -194,6 +225,7 @@ function MeasuredFact({ runner }: { readonly runner: Runner }) {
         unit="s"
         line={`Baseline on ${first.label}.`}
         more={more}
+        info={buildInfo}
       />
     );
 
@@ -209,6 +241,7 @@ function MeasuredFact({ runner }: { readonly runner: Runner }) {
       unit={times >= 1 ? 'faster' : 'slower'}
       line={line}
       more={more}
+      info={buildInfo}
     >
       <VersusBars
         ours={{ name: runner.name, value: ours, words: `${medianWords(ours)} s` }}
