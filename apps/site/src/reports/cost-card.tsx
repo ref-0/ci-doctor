@@ -7,10 +7,8 @@ import {
   TableHead,
   TableHeader,
   TableRow,
-  Tooltip,
-  TooltipContent,
-  TooltipTrigger,
 } from '@ref0/ui';
+import { WarnIcon } from '@ref0/ui/icons';
 import { cn, countOf } from '@ref0/ui/lib';
 import type { ReactNode } from 'react';
 
@@ -560,31 +558,25 @@ function Spread({
 const timesWords = (times: number) => `${Math.round(times * 10) / 10}×`;
 
 /**
- * An unsteady step's amber mark beside its name, saying in a tooltip how many times its median its
- * p90 is; nothing for a steady one.
+ * An unsteady step's line under its name, in amber behind a warning mark: how many times its median
+ * its p90 is. A screen reader hears "Unsteady" for the mark. Nothing for a steady one.
  */
 function Unsteady({ p50, p90 }: { readonly p50: number; readonly p90: number }) {
   const times = unsteadyBy({ p50Sec: p50, p90Sec: p90 });
   if (times === undefined) return null;
 
-  const words = `Unsteady: p90 is ${timesWords(times)} the median`;
-
   return (
-    <Tooltip>
-      <TooltipTrigger
-        render={<span className="ml-1.5 inline-flex translate-y-0.5 align-baseline" />}
-      >
-        <ConcernMark concern="watch" />
-        <span className="sr-only">{words}</span>
-      </TooltipTrigger>
-      <TooltipContent>{words}</TooltipContent>
-    </Tooltip>
+    <span className="mt-1 flex items-start gap-1.5 text-body-s text-attention min-[380px]:whitespace-nowrap">
+      <WarnIcon aria-hidden="true" className="mt-0.75 size-3.5 shrink-0" />
+      <span className="sr-only">Unsteady:</span>
+      p90 {timesWords(times)} median
+    </span>
   );
 }
 
 /**
  * The sampled PR jobs' slowest steps, by their median: where a job's minutes go, each with its
- * spread as a bar and an unsteady one marked. A matrix's legs and a group's shards are one row.
+ * spread as a bar and an unsteady one said so. A matrix's legs and a group's shards are one row.
  */
 function Steps({ cost }: { readonly cost: Cost }) {
   if (cost.steps.length === 0) return null;
@@ -599,7 +591,7 @@ function Steps({ cost }: { readonly cost: Cost }) {
           Steps taking 30 seconds or longer across sampled PR runs, ordered by median duration.
           Matrix legs and shards are grouped (<code>*</code> = OS, <code>#</code> = shard number).
           Each bar is solid to the median and lighter on to the p90, on one scale. A step whose p90
-          is 3× its median or more is marked unsteady: some runs take far longer, from retries,
+          is 3× its median or more is called unsteady: some runs take far longer, from retries,
           contention or missed caches.
         </p>
       }
@@ -621,13 +613,11 @@ function Steps({ cost }: { readonly cost: Cost }) {
             <TableRow key={`${each.workflow} ${each.job} ${each.step}`}>
               <TableCell className="whitespace-normal">
                 <div className="flex min-w-0 flex-col gap-0.5">
-                  <span className="font-medium break-words">
-                    {each.step}
-                    <Unsteady p50={each.p50Sec} p90={each.p90Sec} />
-                  </span>
+                  <span className="font-medium break-words">{each.step}</span>
                   <span className="font-mono text-mono-s break-all text-muted-foreground">
                     {each.workflow} / {each.job}
                   </span>
+                  <Unsteady p50={each.p50Sec} p90={each.p90Sec} />
                 </div>
               </TableCell>
               <TableCell className="text-right font-mono text-mono-s tabular-nums max-sm:hidden">
