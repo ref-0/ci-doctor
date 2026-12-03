@@ -312,7 +312,7 @@ function RunnerLine({
         className={cn('py-2 pr-2 font-mono text-mono-s', groupStart, best.price && bestCell)}
       >
         {runner.usdAt4 === null ? (
-          <span className="text-muted-foreground">not listed</span>
+          <span className="text-muted-foreground">n/a</span>
         ) : (
           <CellMeasure
             share={runner.usdAt4 / dearest}
@@ -506,7 +506,7 @@ export function RunnersPage({
         </header>
 
         <Tabs value={tab} onValueChange={(next: Tab) => onView({ ...view, tab: next })}>
-          <div className="overflow-x-auto">
+          <div className="overflow-x-auto overflow-y-hidden">
             <TabsList aria-label="View">
               <TabsTrigger value="prices">Pricing &amp; features</TabsTrigger>
               <TabsTrigger value="bench">Benchmarks</TabsTrigger>

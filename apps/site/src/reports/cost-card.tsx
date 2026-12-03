@@ -202,7 +202,7 @@ function Runners({
                 {orDash(runner.minutesShare, shareWords)}
               </TableCell>
               <TableCell className="text-right font-mono text-mono-s tabular-nums max-sm:hidden">
-                {runner.pricedShare === 0 ? 'Not listed' : orDash(runner.usdShare, shareWords)}
+                {runner.pricedShare === 0 ? 'n/a' : orDash(runner.usdShare, shareWords)}
               </TableCell>
               <TableCell className="text-right font-mono text-mono-s tabular-nums">
                 {orDash(runner.queueP50Sec, secondsWords)}
