@@ -26,8 +26,8 @@ const more = [
  * robots work in. Below that the hero is its words and buttons alone, and Browse skills goes to
  * the skills' grid. Then the Quickstart prompt that installs them, picked by agent, every skill as
  * a card in a grid, on every screen, and a short pitch for scores, marked experimental: what one
- * is, a link to the Scores page, the command that scores a repo on the visitor's machine, and an
- * example repo's score before and after the skills; then the Runners pages at a glance, leading
+ * is, a link to the Scores page, an example repo's score before and after the skills, and the
+ * command that scores a repo on the visitor's machine; then the Runners pages at a glance, leading
  * to them. What CI costs the stored reports' repos is on Findings. The
  * workshop treats the hero's headline, subtitle and buttons, marked `data-ledge` and
  * `data-ledges`, as ledges things thrown up over the page land on, reads the headline, marked
@@ -96,16 +96,16 @@ export function LandingPage({ play }: { readonly play?: boolean | undefined }) {
             Get a CI score out of 100 against similar-sized repos. Run this in your repo, or look up
             a public repo. <Link href="/scores">View Scores</Link>
           </p>
-          <div className="flex flex-col gap-2 pt-2">
+          <div className="pt-6">
+            <ScoreCards />
+          </div>
+          <div className="flex flex-col gap-2 pt-6">
             <ScoreBlock />
             <p className="text-caption text-muted-foreground">
               Requires Node 24+ and a signed-in GitHub CLI. Add{' '}
               <code className="font-mono whitespace-nowrap text-foreground">--submit</code> to list
               a public repo on Scores.
             </p>
-          </div>
-          <div className="pt-4">
-            <ScoreCards />
           </div>
         </section>
 
