@@ -23,11 +23,10 @@ import { dateWords } from '../reports/report-words';
 import { InsetTile, TileLabel } from '../inset-tile';
 import { ReportCard } from '../reports/report-card';
 import {
+  besideOf,
   billedMinutes,
   choicesOn,
   dollarsWords,
-  githubBeside,
-  githubMonthOf,
   monthOf,
   type Priced,
   pricedOf,
@@ -38,8 +37,8 @@ import {
   USUAL_RUNS,
 } from './price-view';
 import { RunnerLabel } from './runner-label';
-import { billedWords, GITHUB, perMinuteWords, type Runner, systemWords } from './runners';
-import { priceRatioWords, VersusBars } from './versus-bars';
+import { billedWords, perMinuteWords, type Runner, systemWords } from './runners';
+import { priceRatioWords, rankWords, VersusBars } from './versus-bars';
 
 /** A size's name in the size picker: its words, or "Custom size (per vCPU)" for a per-vCPU rate. */
 const choiceWords = ({ line, perVcpu }: SizeChoice) =>
@@ -90,7 +89,16 @@ function NumberField({
   );
 }
 
-/** One worked-out amount: what it's of, the provider's, and GitHub's beside it. */
+/** One amount on another provider, beside the page's own. */
+interface Theirs {
+  readonly name: string;
+  readonly usd: number;
+}
+
+/**
+ * One worked-out amount: what it's of, the provider's, and each compared provider's beside it, one
+ * in words, several by where it places.
+ */
 function Amount({
   label,
   ours,
@@ -100,26 +108,34 @@ function Amount({
 }: {
   readonly label: string;
   readonly ours: number;
-  readonly theirs: number | undefined;
+  readonly theirs: ReadonlyArray<Theirs>;
   readonly runner: Runner;
   readonly detail?: string | undefined;
 }) {
+  const [only] = theirs;
+  const words =
+    theirs.length > 1
+      ? rankWords(
+          ours,
+          theirs.map(({ usd }) => usd),
+          { best: 'cheapest', worst: 'priciest', lower: true },
+        )
+      : only === undefined
+        ? undefined
+        : `${priceRatioWords(ours, only.usd)} ${only.name}`;
+
   return (
     <InsetTile className="flex flex-col gap-2 p-3">
       <TileLabel>{label}</TileLabel>
       <p className="flex flex-wrap items-baseline gap-x-2">
         <span className="font-mono text-h3 font-medium tabular-nums">{dollarsWords(ours)}</span>
-        {theirs !== undefined && (
-          <span className="text-body-s text-muted-foreground">
-            {priceRatioWords(ours, theirs)} GitHub
-          </span>
-        )}
+        {words !== undefined && <span className="text-body-s text-muted-foreground">{words}</span>}
       </p>
       {detail !== undefined && <p className="text-caption text-muted-foreground">{detail}</p>}
-      {theirs !== undefined && (
+      {theirs.length > 0 && (
         <VersusBars
           ours={{ name: runner.name, value: ours, words: dollarsWords(ours) }}
-          theirs={{ name: GITHUB, value: theirs, words: dollarsWords(theirs) }}
+          theirs={theirs.map(({ name, usd }) => ({ name, value: usd, words: dollarsWords(usd) }))}
         />
       )}
     </InsetTile>
@@ -270,24 +286,32 @@ function Pickers({
 /**
  * The provider's price, worked out for the visitor: they pick a system and a size, and put in a
  * job's minutes and its runs a month; the card gives the price a minute, a job and a month, each
- * beside GitHub's for the same size, or its nearest, billed as each bills. Every list price is
+ * beside every compared provider's for the same size, or its nearest, billed as each bills. Every list price is
  * under it, past five held under a scrim with Show more. The picks are the page's query, so a price can be shared.
  */
 export function PriceCard({
   runner,
+  compared,
   search,
   onSearch,
 }: {
   readonly runner: Runner;
+  readonly compared: ReadonlyArray<Runner>;
   readonly search: ProviderSearch;
   readonly onSearch: (search: ProviderSearch) => void;
 }) {
   const priced = pricedOf(runner, search);
   const minutes = search.minutes ?? USUAL_MINUTES;
   const runs = search.runs ?? USUAL_RUNS;
-  const own = runner.name === GITHUB;
-  const github =
-    priced === undefined || own ? undefined : githubBeside(priced.system, priced.vcpus);
+  const besides =
+    priced === undefined
+      ? []
+      : compared.flatMap((other) => besideOf(other, priced.system, priced.vcpus) ?? []);
+  const each = (count: number): ReadonlyArray<Theirs> =>
+    besides.map((beside) => ({
+      name: beside.runner.name,
+      usd: monthOf(beside.runner, beside.usd, minutes, count),
+    }));
   const billed = billedWords(runner);
 
   return (
@@ -331,32 +355,36 @@ export function PriceCard({
             <Amount
               label="Per minute"
               ours={priced.usd}
-              theirs={github?.usd}
+              theirs={besides.map((beside) => ({ name: beside.runner.name, usd: beside.usd }))}
               runner={runner}
               detail={
-                github === undefined
+                besides.length === 0
                   ? undefined
-                  : `vs. GitHub${github.same ? '' : ' nearest'} (${countOf(github.vcpus, 'vCPU', 'vCPUs')}: ${github.label})`
+                  : `vs. ${besides
+                      .map(
+                        (beside) =>
+                          `${beside.runner.name}${beside.same ? '' : ' nearest'} (${countOf(beside.vcpus, 'vCPU', 'vCPUs')}${beside.label === undefined ? '' : `: ${beside.label}`})`,
+                      )
+                      .join('; ')}`
               }
             />
             <Amount
               label={`Per job (${minutesWords(minutes)})`}
               ours={monthOf(runner, priced.usd, minutes, 1)}
-              theirs={github === undefined ? undefined : githubMonthOf(github.usd, minutes, 1)}
+              theirs={each(1)}
               runner={runner}
               detail={[
                 `Billed ${minutesWords(billedMinutes(runner, minutes))} (${billed ?? 'increment unknown'})`,
-                github === undefined
-                  ? undefined
-                  : `${minutesWords(githubMonthOf(1, minutes, 1))} on GitHub`,
-              ]
-                .flatMap((each) => (each === undefined ? [] : [each]))
-                .join('; ')}
+                ...besides.map(
+                  (beside) =>
+                    `${minutesWords(billedMinutes(beside.runner, minutes))} on ${beside.runner.name}`,
+                ),
+              ].join('; ')}
             />
             <Amount
               label={`${runs.toLocaleString('en-US')} runs per month`}
               ours={monthOf(runner, priced.usd, minutes, runs)}
-              theirs={github === undefined ? undefined : githubMonthOf(github.usd, minutes, runs)}
+              theirs={each(runs)}
               runner={runner}
             />
           </div>

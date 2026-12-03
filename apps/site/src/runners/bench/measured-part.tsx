@@ -7,15 +7,15 @@ import { Info } from '../../info';
 import { dateWords } from '../../reports/report-words';
 import { ReportCard } from '../../reports/report-card';
 import { RunnerLabel } from '../runner-label';
-import { GITHUB, perMinuteWords, type Runner, systemWords } from '../runners';
-import { type Side, VersusBars } from '../versus-bars';
+import { perMinuteWords, type Runner, systemWords } from '../runners';
+import { namesWords, type Side, VersusBars } from '../versus-bars';
 import {
-  againstGithub,
+  against,
   BENCH,
   benchSystems,
   buildUsd,
-  githubOn,
   type Measured,
+  measuredBeside,
   measuredOf,
   medianOf,
   medianWords,
@@ -45,8 +45,9 @@ const ratioWords = (times: number, key: string) => {
 
 /**
  * One measure's row: its name, with what it is behind an information button, and the ratio in
- * words; under them the provider's median and GitHub's, each a bar on one scale, the provider's in
- * blue and GitHub's in gray. Without GitHub's, its own median alone.
+ * words where one provider is compared; under them the provider's median and each compared one's,
+ * a bar each on one scale, the provider's in blue and the others in gray. With none, its own
+ * median alone.
  */
 function VersusRow({
   name,
@@ -60,7 +61,7 @@ function VersusRow({
   readonly name: string;
   readonly unit: string | undefined;
   readonly ours: Side;
-  readonly theirs: Side | undefined;
+  readonly theirs: ReadonlyArray<Side>;
   readonly times: number | null;
   readonly keyed: string;
   readonly about: ReactNode;
@@ -90,13 +91,13 @@ function VersusRow({
           </span>
         )}
       </span>
-      {theirs === undefined ? (
+      {theirs.length === 0 ? (
         <span className="font-mono text-caption tabular-nums">{ours.words}</span>
       ) : (
         <>
           <VersusBars ours={ours} theirs={theirs} />
           <span className="sr-only">
-            {ours.name} {ours.words}, {theirs.name} {theirs.words}
+            {[ours, ...theirs].map((side) => `${side.name} ${side.words}`).join(', ')}
           </span>
         </>
       )}
@@ -104,12 +105,33 @@ function VersusRow({
   );
 }
 
-/** One measured runner: what it is, then its medians, each against GitHub's where there's one. */
-function MeasuredRunner({ name, each }: { readonly name: string; readonly each: Measured }) {
-  const github = githubOn(each.system);
-  const own = github === each;
+/**
+ * One measured runner: what it is, then its medians, each against every compared provider's
+ * nearest runner of the same system where it measured one.
+ */
+function MeasuredRunner({
+  name,
+  each,
+  compared,
+}: {
+  readonly name: string;
+  readonly each: Measured;
+  readonly compared: ReadonlyArray<Runner>;
+}) {
+  const besides = compared.flatMap((other) => {
+    const beside = measuredBeside(other.id, each);
+
+    return beside === undefined ? [] : [{ name: other.name, beside }];
+  });
+  const [only] = besides;
+  const one = besides.length === 1 ? only : undefined;
   const cost = buildUsd(each);
-  const githubCost = github === undefined || own ? null : buildUsd(github);
+  const [onlyCost, ...moreCosts] = besides.flatMap(({ name: their, beside }) => {
+    const usd = buildUsd(beside);
+
+    return usd === null ? [] : [{ name: their, value: usd, words: perMinuteWords(usd) }];
+  });
+  const costs = onlyCost === undefined ? [] : [onlyCost, ...moreCosts];
 
   return (
     <div className="flex flex-col gap-4">
@@ -136,7 +158,13 @@ function MeasuredRunner({ name, each }: { readonly name: string; readonly each: 
       <ul className="m-0 flex list-none flex-col p-0">
         {shownMetrics.map((metric: Metric) => {
           const value = medianOf(each, metric.key);
-          const theirs = github === undefined || own ? null : medianOf(github, metric.key);
+          const theirs = besides.flatMap(({ name: their, beside }) => {
+            const median = medianOf(beside, metric.key);
+
+            return median === null
+              ? []
+              : [{ name: their, value: median, words: medianWords(median) }];
+          });
 
           return value === null ? null : (
             <VersusRow
@@ -144,12 +172,8 @@ function MeasuredRunner({ name, each }: { readonly name: string; readonly each: 
               name={metric.name}
               unit={metric.unit}
               ours={{ name, value, words: medianWords(value) }}
-              theirs={
-                theirs === null
-                  ? undefined
-                  : { name: GITHUB, value: theirs, words: medianWords(theirs) }
-              }
-              times={againstGithub(each, metric)}
+              theirs={theirs}
+              times={one === undefined ? null : against(each, one.beside, metric)}
               keyed={metric.key}
               about={<MetricAbout metric={metric} />}
             />
@@ -160,12 +184,12 @@ function MeasuredRunner({ name, each }: { readonly name: string; readonly each: 
             name="Build cost (list)"
             unit={undefined}
             ours={{ name, value: cost, words: perMinuteWords(cost) }}
-            theirs={
-              githubCost === null
-                ? undefined
-                : { name: GITHUB, value: githubCost, words: perMinuteWords(githubCost) }
+            theirs={costs}
+            times={
+              one === undefined || onlyCost === undefined || moreCosts.length > 0 || cost === 0
+                ? null
+                : onlyCost.value / cost
             }
-            times={githubCost === null || cost === 0 ? null : githubCost / cost}
             keyed="cost"
             about={<BuildCostAbout />}
           />
@@ -177,21 +201,23 @@ function MeasuredRunner({ name, each }: { readonly name: string; readonly each: 
 
 /**
  * What runnersbench measured of a provider, credited and linked: the runner, picked from a row of
- * them where it measured more than one, then each median beside GitHub's runner of the same
- * system, a bar each. The pick is the page's query. GitHub's own page shows its medians alone.
+ * them where it measured more than one, then each median beside each compared provider's nearest
+ * runner of the same system, a bar each. The pick is the page's query. Compared with no one, it
+ * shows its medians alone.
  */
 export function MeasuredPart({
   runner,
+  compared,
   measured,
   onMeasured,
 }: {
   readonly runner: Runner;
+  readonly compared: ReadonlyArray<Runner>;
   readonly measured: string | undefined;
   readonly onMeasured: (label: string) => void;
 }) {
   const rows = measuredOf(runner.id);
   const shown = rows.find((each) => each.label === measured) ?? rows[0];
-  const own = runner.id === 'github';
 
   return (
     <ReportCard
@@ -233,12 +259,12 @@ export function MeasuredPart({
         </p>
       ) : (
         <>
-          <MeasuredRunner name={runner.name} each={shown} />
+          <MeasuredRunner name={runner.name} each={shown} compared={compared} />
           <p className="text-caption text-muted-foreground">
             Data from <Link href={BENCH.site}>{BENCH.name}</Link>
-            {own
+            {compared.length === 0
               ? '. '
-              : `. Blue bars are ${runner.name}, gray ones GitHub’s runner of the same system. `}
+              : `. Blue bars are ${runner.name}, gray ones the nearest runner of the same system from ${namesWords(compared.map(({ name }) => name))}. `}
             All metrics in <Link href="/runners.json">/runners.json</Link>.
           </p>
         </>

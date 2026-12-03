@@ -6,7 +6,7 @@ import {
   BENCH,
   benchSystems,
   buildUsd,
-  githubOn,
+  measuredBeside,
   measured,
   measuredOf,
   medianOf,
@@ -71,9 +71,9 @@ describe('a measured runner', () => {
     expect(measuredOf('jog')).toEqual([]);
   });
 
-  it('is set against GitHub’s runner of the same system, more than 1 being better either way', () => {
+  it('is set against GitHub’s nearest runner of the same system, more than 1 being better either way', () => {
     const [runner] = blacksmith;
-    const github = githubOn('linux');
+    const github = runner === undefined ? undefined : measuredBeside('github', runner);
     const [queue, cpu] = [metricOf('queueSec'), metricOf('cpuSingle')];
     if (runner === undefined || github === undefined || queue === undefined || cpu === undefined)
       throw new Error('the copy has no x64 Linux runner of Blacksmith’s or GitHub’s');

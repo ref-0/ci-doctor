@@ -1,10 +1,11 @@
-import { costOf, githubLines, type PriceLine, type System, SYSTEMS } from './catalogue';
-import { idOf, perMinuteWords, type Runner } from './runners';
+import { costOf, type PriceLine, type System, SYSTEMS } from './catalogue';
+import { idOf, perMinuteWords, type Runner, runnerById } from './runners';
 
 /**
  * A provider page's query: the price worked out, by its system, its size and, for a price a
- * vCPU, how many; a job's minutes and its runs a month; and the measured runner shown. Each is
- * left out when it's the usual one.
+ * vCPU, how many; a job's minutes and its runs a month; the measured runner shown; and the
+ * providers it's compared with, their ids joined by commas, or "none". Each is left out when it's
+ * the usual one.
  */
 export interface ProviderSearch {
   readonly system?: System | undefined;
@@ -13,6 +14,7 @@ export interface ProviderSearch {
   readonly minutes?: number | undefined;
   readonly runs?: number | undefined;
   readonly measured?: string | undefined;
+  readonly vs?: string | undefined;
 }
 
 /** A job's minutes and its runs a month, when a query names none: a short job, run often. */
@@ -22,6 +24,9 @@ export const USUAL_RUNS = 1000;
 
 /** The size a price is worked out at, when nothing else says: what every provider is compared at. */
 const USUAL_VCPUS = 4;
+
+/** The most providers a page compares with at once. */
+export const MOST_COMPARED = 3;
 
 /** The most of each a query may name. */
 const MOST = { vcpus: 192, minutes: 600, runs: 1_000_000 } as const;
@@ -48,12 +53,15 @@ export const providerSearchOf = (search: {
   readonly minutes?: unknown;
   readonly runs?: unknown;
   readonly measured?: unknown;
+  readonly vs?: unknown;
 }): ProviderSearch => {
   const system = SYSTEMS.find((each) => each === textIn(JSON.stringify(search.system ?? '')));
   const size = textIn(JSON.stringify(search.size ?? ''));
   const measured = textIn(JSON.stringify(search.measured ?? ''));
   const minutes = numberIn(JSON.stringify(search.minutes ?? ''), MOST.minutes, false);
   const runs = numberIn(JSON.stringify(search.runs ?? ''), MOST.runs, true);
+  const vs = textIn(JSON.stringify(search.vs ?? ''));
+  const ids = [...new Set(vs.split(','))].filter((id) => runnerById(id) !== undefined);
 
   return {
     system,
@@ -62,7 +70,26 @@ export const providerSearchOf = (search: {
     minutes: minutes === USUAL_MINUTES ? undefined : minutes,
     runs: runs === USUAL_RUNS ? undefined : runs,
     measured: /^[\w.-]+$/.test(measured) ? measured : undefined,
+    vs: vs === 'none' ? vs : ids.length === 0 ? undefined : ids.slice(0, MOST_COMPARED).join(','),
   };
+};
+
+/** Who a provider's page compares with, when its query names none: GitHub, but on GitHub's own. */
+const usualCompared = (runner: Runner) => (runner.id === 'github' ? [] : ['github']);
+
+/** The providers a page compares its own with, in the query's order, never itself. */
+export const comparedOf = (runner: Runner, vs: string | undefined): ReadonlyArray<Runner> =>
+  (vs === undefined ? usualCompared(runner) : vs.split(',')).flatMap((id) => {
+    const other = runnerById(id);
+
+    return other === undefined || other.id === runner.id ? [] : [other];
+  });
+
+/** The query's words for comparing with these providers: left out for the usual ones. */
+export const vsOf = (runner: Runner, ids: ReadonlyArray<string>): string | undefined => {
+  if (ids.join(',') === usualCompared(runner).join(',')) return undefined;
+
+  return ids.length === 0 ? 'none' : ids.join(',');
 };
 
 /** One size a provider prices: its line, its name in a query, and whether it's a price a vCPU. */
@@ -128,23 +155,27 @@ export const pricedOf = (runner: Runner, search: ProviderSearch): Priced | undef
 };
 
 /**
- * GitHub's runner to set a price against: its size of the same system with as many vCPUs, else
- * the nearest, the larger on a tie. Undefined where GitHub prices none of the system or the size
- * has no count.
+ * Another provider's size to set a price against: its size of the same system with as many vCPUs,
+ * a rate a vCPU at that many, else the nearest, the larger on a tie. Undefined where it prices
+ * none of the system or the size has no count.
  */
-export const githubBeside = (system: System, vcpus: number | undefined) => {
+export const besideOf = (other: Runner, system: System, vcpus: number | undefined) => {
   if (vcpus === undefined) return undefined;
 
-  const lines = githubLines().flatMap((line) =>
-    line.system === system && line.vcpus !== undefined && line.usd !== null
-      ? [{ ...line, vcpus: line.vcpus, usd: line.usd }]
-      : [],
-  );
+  const lines = other.prices.flatMap((line) => {
+    if (line.system !== system || line.usd === null) return [];
+
+    if (isRate(line)) return [{ ...line, vcpus, usd: Math.round(line.usd * vcpus * 1e6) / 1e6 }];
+
+    return line.vcpus === undefined ? [] : [{ ...line, vcpus: line.vcpus, usd: line.usd }];
+  });
   const [nearest] = lines.toSorted(
     (a, b) => Math.abs(a.vcpus - vcpus) - Math.abs(b.vcpus - vcpus) || b.vcpus - a.vcpus,
   );
 
-  return nearest === undefined ? undefined : { ...nearest, same: nearest.vcpus === vcpus };
+  return nearest === undefined
+    ? undefined
+    : { ...nearest, runner: other, same: nearest.vcpus === vcpus };
 };
 
 /** How a provider bills a job, as the scorer prices one: by the whole minute, or as it ran where its pages say so or don't say. */
@@ -160,10 +191,6 @@ export const billedMinutes = (runner: Runner, minutes: number) =>
 /** What `runs` jobs of `minutes` cost at `usd` a minute, as the provider bills them. */
 export const monthOf = (runner: Runner, usd: number, minutes: number, runs: number) =>
   costOf(minutes, { usdPerMinute: usd, ...billingOf(runner) }) * runs;
-
-/** The same on GitHub's own runners, which bill by the whole minute. */
-export const githubMonthOf = (usd: number, minutes: number, runs: number) =>
-  costOf(minutes, { usdPerMinute: usd, wholeMinutes: true }) * runs;
 
 /** Dollars in words: to the cent from a dollar, "$1,240.00", and as a price a minute under one, "$0.075". */
 export const dollarsWords = (usd: number) =>

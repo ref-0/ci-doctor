@@ -33,7 +33,7 @@ import {
   usdTick,
   usdWords,
 } from './cost';
-import { type OtherRunner, otherRunnersOf, runnersHref } from './other-runners';
+import { compareHref, type OtherRunner, otherRunnersOf } from './other-runners';
 import type { StoredReport } from './report';
 import { ReportCard } from './report-card';
 import { dateWords } from './report-words';
@@ -426,7 +426,7 @@ function OtherRunners({ report }: { readonly report: StoredReport }) {
         </TableBody>
       </Table>
       <div className="flex flex-wrap gap-2">
-        <a href={runnersHref(other.needs)} className={buttonVariants({ variant: 'outline' })}>
+        <a href={compareHref(other)} className={buttonVariants({ variant: 'outline' })}>
           Compare runners for this repo
         </a>
         <a href="/runners?tab=bench" className={buttonVariants({ variant: 'ghost' })}>

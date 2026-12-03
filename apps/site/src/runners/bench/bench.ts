@@ -175,23 +175,42 @@ export const measuredOf = (id: string): ReadonlyArray<Measured> =>
 /** One median, or null where runnersbench has none. */
 export const medianOf = (runner: Measured, key: MetricKey) => runner.medians[key] ?? null;
 
-/** GitHub's own runner of a system, which every other is set against. */
-export const githubOn = (system: string) =>
-  measured.find((each) => each.provider === 'github' && each.system === system);
+/**
+ * A provider's measured runner to set another against: its runner of the same system with as many
+ * vCPUs, else the nearest, the larger on a tie. Undefined where it measured none of the system,
+ * and for the provider's own.
+ */
+export const measuredBeside = (id: string, runner: Measured): Measured | undefined => {
+  if (runner.provider === id) return undefined;
+
+  return measured
+    .filter((each) => each.provider === id && each.system === runner.system)
+    .toSorted(
+      (a, b) =>
+        Math.abs(a.vcpus - runner.vcpus) - Math.abs(b.vcpus - runner.vcpus) || b.vcpus - a.vcpus,
+    )[0];
+};
 
 /**
- * How many times better than GitHub's runner of the same system a median is: 2 is twice as fast,
- * 0.5 half. Null where either has no median, and for GitHub's own.
+ * How many times better than another runner a median is: 2 is twice as fast, 0.5 half. Null
+ * where there's no other or either has no median.
  */
-export const againstGithub = (runner: Measured, { key, better }: Metric): number | null => {
-  const github = githubOn(runner.system);
-  if (github === undefined || github === runner) return null;
+export const against = (
+  runner: Measured,
+  other: Measured | undefined,
+  { key, better }: Metric,
+): number | null => {
+  if (other === undefined) return null;
 
-  const [ours, theirs] = [medianOf(runner, key), medianOf(github, key)];
+  const [ours, theirs] = [medianOf(runner, key), medianOf(other, key)];
   if (ours === null || theirs === null || ours === 0 || theirs === 0) return null;
 
   return better === 'higher' ? ours / theirs : theirs / ours;
 };
+
+/** The same against GitHub's runner of the system, which every other is set against: null for GitHub's own. */
+export const againstGithub = (runner: Measured, metric: Metric): number | null =>
+  against(runner, measuredBeside('github', runner), metric);
 
 /**
  * What the Redis build costs on a runner at its list price, as its provider bills it, a whole
