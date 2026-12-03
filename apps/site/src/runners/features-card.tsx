@@ -6,6 +6,7 @@ import {
   Link,
 } from '@ref0/ui';
 import { CheckIcon } from '@ref0/ui/icons';
+import { cn } from '@ref0/ui/lib';
 import type { ReactNode } from 'react';
 
 import { dateWords } from '../reports/report-words';
@@ -33,27 +34,53 @@ const meanings: ReadonlyMap<FeatureKey, { readonly name: string; readonly means:
     FEATURE_MEANINGS.map(({ key, name, means }) => [key, { name, means: means.replace(/`/g, '') }]),
   );
 
-/** An answer in a row, spelled: a tick or a cross with its word, or the words for the rest. */
-function Answered({ answer }: { readonly answer: Answer }) {
+/** The answers a mark alone can't carry, in the words a row adds after its name. */
+const answerNotes: Partial<Record<Answer, string>> = {
+  cap: 'Hard cap',
+  alert: 'Alerts only',
+  soon: 'Coming soon',
+};
+
+/**
+ * An answer as the mark before a row's name: a tick for yes and a hard cap, a cross for no, and
+ * the faint dot for the rest, whose words follow the name.
+ */
+function Lead({ answer }: { readonly answer: Answer }) {
   if (answer === 'cap')
     return (
-      <span className="inline-flex items-center gap-1.5">
+      <span className="inline-flex w-4 justify-center">
         <CheckIcon aria-hidden="true" className="size-4 text-done" />
-        <span className="text-body-s">Hard cap</span>
       </span>
     );
 
-  if (answer === 'alert')
-    return <span className="text-body-s text-muted-foreground">Alerts only</span>;
-
-  if (answer === 'soon')
-    return <span className="text-body-s text-muted-foreground">Coming soon</span>;
-
-  return <AnswerMark answer={answer} spelled />;
+  return (
+    <span className="inline-flex w-4 justify-center">
+      <AnswerMark answer={answer === 'alert' || answer === 'soon' ? 'unknown' : answer} />
+    </span>
+  );
 }
 
-/** The grid every row lines up on: the question, its answer, and the chevron that opens it. */
-const rowGrid = 'grid grid-cols-[minmax(0,1fr)_minmax(0,11rem)_1rem] items-center gap-3';
+/** A row's name after its mark, with the words a mark can't carry; a name its pages don't answer is muted. */
+function Named({ name, answer }: { readonly name: string; readonly answer: Answer }) {
+  const note = answerNotes[answer];
+
+  return (
+    <span className="flex min-w-0 items-baseline gap-2">
+      <span
+        className={cn(
+          'text-body-s font-medium',
+          answer === 'unknown' && 'font-normal text-muted-foreground',
+        )}
+      >
+        {name}
+      </span>
+      {note !== undefined && <span className="text-body-s text-muted-foreground">{note}</span>}
+    </span>
+  );
+}
+
+/** The grid every row lines up on: its mark, its name, and the chevron that opens it. */
+const rowGrid = 'grid grid-cols-[1rem_minmax(0,1fr)_1rem] items-center gap-2.5';
 
 /**
  * One question's row: its name and its answer; pressed, how it works there, what it's for, and
@@ -68,8 +95,8 @@ function FeatureRow({ runner, at }: { readonly runner: Runner; readonly at: Feat
       <CollapsibleTrigger
         className={`${rowGrid} -mx-2 w-[calc(100%+1rem)] rounded-sm px-2 py-2.5 text-left outline-none hover:bg-accent/60 focus-visible:outline-[1.5px] focus-visible:outline-ring focus-visible:outline-solid`}
       >
-        <span className="text-body-s font-medium">{meaning?.name ?? at}</span>
-        <Answered answer={runner.answers[at]} />
+        <Lead answer={runner.answers[at]} />
+        <Named name={meaning?.name ?? at} answer={runner.answers[at]} />
         <CollapsibleChevron />
       </CollapsibleTrigger>
       <CollapsibleContent>
@@ -92,12 +119,12 @@ function FeatureRow({ runner, at }: { readonly runner: Runner; readonly at: Feat
   );
 }
 
-/** A row that doesn't open: a question and its answer, with room where the chevron would be. */
-function PlainRow({ name, children }: { readonly name: string; readonly children: ReactNode }) {
+/** A row that doesn't open: its mark and its name, with room where the chevron would be. */
+function PlainRow({ name, answer }: { readonly name: string; readonly answer: Answer }) {
   return (
     <li className={`${rowGrid} border-b py-2.5 last:border-b-0`}>
-      <span className="text-body-s font-medium">{name}</span>
-      {children}
+      <Lead answer={answer} />
+      <Named name={name} answer={answer} />
       <span />
     </li>
   );
@@ -158,7 +185,7 @@ const tallyOf = (runner: Runner) => {
 
 /**
  * What a provider has beside the machine, in the Runners table's groups: the systems it runs,
- * then each question a row with its answer in words, which opens on how it works there and the
+ * then each question a row, its answer a mark before its name, which opens on how it works there and the
  * page that says so; then what it says of itself. The bar counts the yeses.
  */
 export function FeaturesCard({ runner }: { readonly runner: Runner }) {
@@ -187,9 +214,7 @@ export function FeaturesCard({ runner }: { readonly runner: Runner }) {
       <div className="grid grid-cols-1 gap-x-12 gap-y-6 md:grid-cols-2">
         <Group name="Platforms">
           {systemRows(runner).map(({ name, runs }) => (
-            <PlainRow key={name} name={name}>
-              <AnswerMark answer={ranOf(runs)} spelled />
-            </PlainRow>
+            <PlainRow key={name} name={name} answer={ranOf(runs)} />
           ))}
         </Group>
         {groups.map(({ name, keys }) => (

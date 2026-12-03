@@ -3,7 +3,7 @@ import { cn } from '@ref0/ui/lib';
 
 import type { Answer } from './runners';
 
-/** An answer's words, for a screen reader and for the ones a table spells out. */
+/** An answer's words, for a screen reader. */
 export const answerWords: Readonly<Record<Answer, string>> = {
   yes: 'Yes',
   no: 'No',
@@ -16,21 +16,10 @@ export const answerWords: Readonly<Record<Answer, string>> = {
 /**
  * One answer in a cell: a tick for yes, in the done green, and a cross for no, in the conflict
  * red, so the two differ by shape as well as colour; a faint dot where the provider's pages don't
- * say, which isn't a no; and the word for the rest, in the system's mono. `spelled` writes the
- * word beside the tick or the cross, where a row has room.
+ * say, which isn't a no; and the word for the rest, in the system's mono.
  */
-export function AnswerMark({
-  answer,
-  spelled = false,
-}: {
-  readonly answer: Answer;
-  readonly spelled?: boolean;
-}) {
-  const word = spelled ? (
-    <span className="font-sans text-body-s text-foreground">{answerWords[answer]}</span>
-  ) : (
-    <span className="sr-only">{answerWords[answer]}</span>
-  );
+export function AnswerMark({ answer }: { readonly answer: Answer }) {
+  const word = <span className="sr-only">{answerWords[answer]}</span>;
   if (answer === 'yes')
     return (
       <span className="inline-flex items-center gap-1.5 align-middle">
@@ -48,14 +37,7 @@ export function AnswerMark({
     );
 
   if (answer === 'unknown')
-    return spelled ? (
-      <span className="inline-flex items-center gap-1.5 align-middle">
-        <span aria-hidden="true" className="inline-flex w-4 justify-center text-faint">
-          ·
-        </span>
-        <span className="font-sans text-body-s text-muted-foreground">{answerWords.unknown}</span>
-      </span>
-    ) : (
+    return (
       <span className="text-faint">
         <span aria-hidden="true">·</span>
         <span className="sr-only">{answerWords.unknown}</span>
