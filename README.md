@@ -11,6 +11,9 @@ It's what we learned taking CI in two monorepos of over 1M lines each to a media
 
 ## Score your CI
 
+> [!NOTE]
+> **Experimental.** Scores may change as the scoring and the data behind it do.
+
 Run the scorer from any GitHub repo checkout (needs Node 24+ and `gh` signed in):
 
 ```sh
