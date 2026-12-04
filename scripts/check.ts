@@ -25,7 +25,8 @@
  *    `ci-workflows`, `ci-runners` and `blacksmith` topics, the `blacksmith` skill (now `ci-runners`'
  *    pages), `ci-workflows`' `selection.md` and
  *    `caches.md`, its `flakes.md`, `references/agent-knowledge/`, this repo's `scripts/shards/`
- *    (now `ci-runners`' own; `scripts/shards/` stays only as the copy's path in a user's repo),
+ *    (now `shard-tests`' own; `scripts/shards/` stays only as the copy's path in a user's repo),
+ *    `ci-runners`' shards page and shard scripts (now `shard-tests`'),
  *    `<root>`, `install.ts`, or `PROMPT.md`, `docs/prompts/`, `checks/` and
  *    `templates/agent-knowledge/` as paths.
  * 7. **Docs budget:** `scripts/docs/docs-budget.ts`'s budgets, with the skills at `skills/`. Its warnings, a
@@ -137,7 +138,11 @@ export const OLD_NAMES: ReadonlyArray<readonly [RegExp, string]> = [
   [/(?<![\w-])PROMPT\.md\b/, 'skills/ci-doctor/SKILL.md'],
   [
     /(?<![\w-])scripts\/shards\/README\.md|\]\((?:\.\.\/)+(?:scripts\/)?shards\/|(?<![\w-])scripts\/shards\/[\w-]+\.test\.ts/,
-    'skills/ci-runners/references/shards.md and skills/ci-runners/scripts/',
+    'skills/shard-tests/references/shards.md and skills/shard-tests/scripts/',
+  ],
+  [
+    /(?<![\w-])ci-runners\/(references\/shards\.md|scripts\/(test-|ci-cache|container-pack))/,
+    'skills/shard-tests/references/shards.md and skills/shard-tests/scripts/',
   ],
   [
     /08-a-cheaper-test-harness|\bA cheaper test harness\b/i,

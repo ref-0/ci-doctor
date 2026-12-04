@@ -1,5 +1,5 @@
 <!--
-What: the plugin's thirteen agent skills: the ci-doctor hub, for CI on any provider and the plan, and the skills for workflows, caches, runners, the bill and Blacksmith, a workspace's graphs, slow and flaky tests, evidence, agents' knowledge, review, merging, test value and proof tiers, and how to keep them fresh.
+What: the plugin's fourteen agent skills: the ci-doctor hub, for CI on any provider and the plan, and the skills for workflows, caches, runners, the bill and Blacksmith, test shards, a workspace's graphs, slow and flaky tests, evidence, agents' knowledge, review, merging, test value and proof tiers, and how to keep them fresh.
 Where: installed with the ci-doctor plugin, or copied into the skills folder your agent harness reads; see the README's Installation.
 Configure: write your repo's facts files from the agent-knowledge skill's templates/, and fill the placeholders below.
 Reference implementation from a production monorepo; adapt to your repo.
@@ -28,6 +28,7 @@ Each topic has one home; the others link to it.
 | [`prove-it`](prove-it/SKILL.md) | Whether the evidence for a claim holds: that something is faster, cost less or fixed, from a benchmark, a before and after, a cost or a test result. The decision and noise floor first, like-for-like comparisons, interleaving, controls, the limiter, and a label on every number. The hub's rules and topics hand evidence to it. | Any repo |
 | [`agent-knowledge`](agent-knowledge/SKILL.md) | Where agents' knowledge lives and how it stays true: the top-level instruction file, skills, checks, facts files and the register of what was tried; dated lessons, generalizing instead of appending, drift sweeps and size budgets; and the [templates](agent-knowledge/templates/README.md) for a repo's facts, `progress.md` and a campaign's files. The hub's Phase 6 uses it. | Any repo agents work in |
 | [`ci-runners`](ci-runners/SKILL.md) | Runners on any provider: size and architecture from measured CPU, shards against a runner's size, packing against minute rounding, the bill, the spend cap and auditing spend, the cost of getting fast, jobs that wait for a runner (measuring a queue apart from the jobs, its causes and fixes), and choosing a provider or leaving GitHub-hosted runners. | Any repo whose CI runs on runners it pays for or waits on |
+| [`shard-tests`](shard-tests/SKILL.md) | Splitting a run's tests into shards by measured time: a fixed split first, tests as cached tasks, the plan job, lanes, a shared queue of claimed batches, container test packing, keeping test times current, and the scripts that do each. | Any repo whose tests run in more than one CI job |
 
 The hub's topics, each a `references/<topic>/TOPIC.md`. They aren't named `SKILL.md`, since Codex registers a `SKILL.md` at any depth as a skill of its own:
 

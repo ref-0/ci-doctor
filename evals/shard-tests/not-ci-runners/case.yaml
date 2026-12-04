@@ -1,0 +1,18 @@
+schema_version: "1.1"
+name: shard-tests-not-ci-runners
+description: Belongs to ci-runners, so should not load shard-tests.
+tags: [shard-tests, not-trigger]
+runs: 1
+execution:
+  max_turns: 2
+  timeout_seconds: 180
+  allowed_tools: [Skill, Read, Glob, Grep]
+  prompt: "Our GitHub Actions bill went up 40% this month. Which runners are costing us?"
+graders:
+  - name: did-not-load-shard-tests
+    type: tool_used
+    tool: Skill
+    input_match: '"skill"\s*:\s*"(?:[\w-]+:)?shard-tests"'
+    min: 0
+    max: 0
+    arm: both

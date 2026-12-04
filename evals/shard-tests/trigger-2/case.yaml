@@ -1,0 +1,15 @@
+schema_version: "1.1"
+name: shard-tests-trigger-2
+description: Should load shard-tests.
+tags: [shard-tests, trigger]
+runs: 1
+execution:
+  max_turns: 2
+  timeout_seconds: 180
+  allowed_tools: [Skill, Read, Glob, Grep]
+  prompt: "Split our 1,200 test files across CI jobs by how long each one takes."
+graders:
+  - name: loaded-shard-tests
+    type: tool_used
+    tool: Skill
+    input_match: '"skill"\s*:\s*"(?:[\w-]+:)?shard-tests"'

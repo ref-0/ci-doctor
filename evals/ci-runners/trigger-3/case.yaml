@@ -7,7 +7,7 @@ execution:
   max_turns: 2
   timeout_seconds: 180
   allowed_tools: [Skill, Read, Glob, Grep]
-  prompt: "Should the test job use a 4-core or a 16-core runner, and how many shards?"
+  prompt: "Should the test job use a 4-core or a 16-core runner?"
 graders:
   - name: loaded-ci-runners
     type: tool_used

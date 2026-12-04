@@ -78,6 +78,9 @@ describe('the old-name scan', () => {
       '[a split](../../scripts/shards/README.md#start-simple-a-fixed-split)',
       '[it](../shards/ci-cache.ts)',
       'node --test scripts/shards/test-groups.test.ts',
+      'skills/ci-runners/references/shards.md',
+      '[`ci-cache.ts`](../../skills/ci-runners/scripts/ci-cache.ts)',
+      '<skills-dir>/ci-runners/scripts/test-shards.ts',
     ]) {
       equal(flagged(line), true, line);
     }
@@ -111,8 +114,9 @@ describe('the old-name scan', () => {
       '8. A faster test harness',
       'a cheap test harness',
       'node scripts/shards/test-shards.ts --merge',
-      '[`ci-cache.ts`](../../skills/ci-runners/scripts/ci-cache.ts)',
-      'skills/ci-runners/references/shards.md',
+      '[`ci-cache.ts`](../../skills/shard-tests/scripts/ci-cache.ts)',
+      'skills/shard-tests/references/shards.md',
+      '<skills-dir>/ci-runners/scripts/blacksmith-bill.ts',
     ]) {
       equal(flagged(line), false, line);
     }

@@ -5,7 +5,7 @@
   </picture>
 </h1>
 
-Make CI faster and cost less, without weakening your tests. ci-doctor pairs a local GitHub Actions scorer with 13 skills your coding agents use to measure, fix and maintain CI.
+Make CI faster and cost less, without weakening your tests. ci-doctor pairs a local GitHub Actions scorer with 14 skills your coding agents use to measure, fix and maintain CI.
 
 It's what we learned taking CI in two monorepos of over 1M lines each to a median of about 3 minutes ([how we got here](docs/pages/19-how-we-got-here.md)). We folded in research shared on X, what measuring 219 public repos showed ([ci-doctor-db](https://github.com/ref-0/ci-doctor-db)) and OpenClaw's [Making CI faster and 95% cheaper](https://vincent.build/openclaw-ci-cost-reduction/), which cut its weekly runner-hours by 86.5%.
 
@@ -14,7 +14,8 @@ It's what we learned taking CI in two monorepos of over 1M lines each to a media
 | Skill                                                    | Use it for                                                                              |
 | -------------------------------------------------------- | --------------------------------------------------------------------------------------- |
 | [`ci-doctor`](skills/ci-doctor/SKILL.md)                 | The full plan (measure CI, write a plan, work through it) and triaging failed PR checks |
-| [`ci-runners`](skills/ci-runners/SKILL.md)               | High bills or runner queues: runner size, shards, spend caps and providers              |
+| [`ci-runners`](skills/ci-runners/SKILL.md)               | High bills or runner queues: runner size, spend caps and providers                      |
+| [`shard-tests`](skills/shard-tests/SKILL.md)             | Shards that end unevenly: split tests by measured time                                  |
 | [`speed-up-tests`](skills/speed-up-tests/SKILL.md)       | Slow tests: find what they wait on without proving less                                 |
 | [`cache-ci`](skills/cache-ci/SKILL.md)                   | Slow installs and caches that miss                                                      |
 | [`optimize-graphs`](skills/optimize-graphs/SKILL.md)     | Edits that rerun most of the workspace                                                  |

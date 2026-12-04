@@ -17,7 +17,8 @@ Then work in rounds until the target is reached or the levers run out. **Each ch
 | A flaky test                             | [`fix-flaky-test`](../../../fix-flaky-test/SKILL.md)                                                      |
 | Setup, a cache or its keys               | [`cache-ci`](../../../cache-ci/SKILL.md)                                                                  |
 | A job, trigger, tier or a run's order    | [`ci-workflows`](../../../ci-workflows/SKILL.md)                                                          |
-| Runner size, shards, a queue or the bill | [`ci-runners`](../../../ci-runners/SKILL.md); on Blacksmith, its [Blacksmith](../../../ci-runners/references/blacksmith.md) pages |
+| Runner size, a queue or the bill | [`ci-runners`](../../../ci-runners/SKILL.md); on Blacksmith, its [Blacksmith](../../../ci-runners/references/blacksmith.md) pages |
+| Shards and their split | [`shard-tests`](../../../shard-tests/SKILL.md) |
 | Selection, or a graph that keeps it wide | [`optimize-graphs`](../../../optimize-graphs/SKILL.md)                                                    |
 | Cutting or merging a test                | [`test-audit`](../../../test-audit/SKILL.md)                                                              |
 | A model check or property test           | [`proof-tiers`](../../../proof-tiers/SKILL.md)                                                            |

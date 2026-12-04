@@ -1,0 +1,15 @@
+schema_version: "1.1"
+name: shard-tests-trigger-3
+description: Should load shard-tests.
+tags: [shard-tests, trigger]
+runs: 1
+execution:
+  max_turns: 2
+  timeout_seconds: 180
+  allowed_tools: [Skill, Read, Glob, Grep]
+  prompt: "The test shards' times are a month old. How do we keep them current?"
+graders:
+  - name: loaded-shard-tests
+    type: tool_used
+    tool: Skill
+    input_match: '"skill"\s*:\s*"(?:[\w-]+:)?shard-tests"'
