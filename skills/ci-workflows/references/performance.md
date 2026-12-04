@@ -7,7 +7,7 @@ Reference implementation from a production monorepo; adapt to your repo.
 
 # Slow runs
 
-Part of the [`ci-workflows`](../SKILL.md) skill: long test files and how to find where a slow run's time went. Read it when splitting a long file or diagnosing a slow run. Runner sizes, packing, and planning and running shards by measured time are in [`ci-runners`](https://github.com/ref-0/ci-doctor/blob/v0.4.0/skills/ci-runners/references/shards.md). [guide section 7](https://ci-doctor.ref0.dev/guide/docs/pages/07-shards-runners-and-billing.md) has the design.
+Part of the [`ci-workflows`](../SKILL.md) skill: long test files and how to find where a slow run's time went. Read it when splitting a long file or diagnosing a slow run. Runner sizes and packing are in [`ci-runners`](https://github.com/ref-0/ci-doctor/blob/v0.4.0/skills/ci-runners/SKILL.md); planning and running shards by measured time, in [`shard-tests`](https://github.com/ref-0/ci-doctor/blob/main/skills/shard-tests/references/shards.md). [guide section 7](https://ci-doctor.ref0.dev/guide/docs/pages/07-shards-runners-and-billing.md) has the design.
 
 Read current runners, file concurrency, retries, shard limits and job dependencies in the workflows and scripts ci.md names. Do not copy those settings here.
 
@@ -21,4 +21,4 @@ A file's tests run one after another, on one worker, so a file of a few slow tes
 
 1. Read the run's job graph and each job's steps with `gh run view <run-id> --repo <org>/<repo> --json jobs`: queueing, setup, a wait on another job or the work itself. The job that ended last isn't always the limiter. For a sharded run, `node scripts/ci-time.ts --shards <run-id>`, from this skill's folder, lists each shard's slowest file lines (with `--bill blacksmith`, each shard's CPU, if you run on Blacksmith).
 2. A shard waits on its slowest file. Split that file or shorten its waits, as [keep slow test files out of the shards](https://github.com/ref-0/ci-doctor/blob/v0.4.0/skills/ci-doctor/references/checks/ci-keep-slow-files-out-of-the-shards.md) says. When no file sets a shard's floor, lower the tests each shard takes only after measuring, since each shard pays its setup again, as [shards and runner size](https://github.com/ref-0/ci-doctor/blob/v0.4.0/skills/ci-runners/references/sizing.md#shards-against-a-runners-size) says.
-3. For jobs packed by estimated seconds, update the estimates as [`ci-runners`' container jobs](https://github.com/ref-0/ci-doctor/blob/v0.4.0/skills/ci-runners/references/shards.md#4-container-test-jobs) says.
+3. For jobs packed by estimated seconds, update the estimates as [`shard-tests`' container jobs](https://github.com/ref-0/ci-doctor/blob/main/skills/shard-tests/references/shards.md#4-container-test-jobs) says.

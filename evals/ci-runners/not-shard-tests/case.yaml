@@ -1,13 +1,13 @@
 schema_version: "1.1"
-name: ci-runners-not-blacksmith
-description: Belongs to blacksmith, so should not load ci-runners.
+name: ci-runners-not-shard-tests
+description: Belongs to shard-tests, so should not load ci-runners.
 tags: [ci-runners, not-trigger]
 runs: 1
 execution:
   max_turns: 2
   timeout_seconds: 180
   allowed_tools: [Skill, Read, Glob, Grep]
-  prompt: "Set up sticky disks for our node_modules on Blacksmith."
+  prompt: "Our test shards end unevenly: one runs twice as long as the rest. Rebalance them."
 graders:
   - name: did-not-load-ci-runners
     type: tool_used

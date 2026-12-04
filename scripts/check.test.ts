@@ -54,6 +54,10 @@ describe('the old-name scan', () => {
       'skills/ci-doctor/references/blacksmith/scripts/blacksmith-bill.ts',
       '[it](../blacksmith/TOPIC.md)',
       "the hub's `blacksmith` topic",
+      'skills/blacksmith/SKILL.md',
+      '../../../blacksmith/references/billing.md',
+      '<skills-dir>/blacksmith/scripts',
+      'the `blacksmith` skill',
       'cat PROMPT.md',
       '[it](../PROMPT.md#x)',
       'the `code-review` skill',
@@ -74,6 +78,9 @@ describe('the old-name scan', () => {
       '[a split](../../scripts/shards/README.md#start-simple-a-fixed-split)',
       '[it](../shards/ci-cache.ts)',
       'node --test scripts/shards/test-groups.test.ts',
+      'skills/ci-runners/references/shards.md',
+      '[`ci-cache.ts`](../../skills/ci-runners/scripts/ci-cache.ts)',
+      '<skills-dir>/ci-runners/scripts/test-shards.ts',
     ]) {
       equal(flagged(line), true, line);
     }
@@ -99,15 +106,17 @@ describe('the old-name scan', () => {
       'skills/ci-runners/SKILL.md',
       '../ci-runners/references/queues.md',
       'the `ci-runners` skill',
-      'skills/blacksmith/SKILL.md',
-      '<skills-dir>/blacksmith/scripts',
-      'the `blacksmith` skill',
+      'skills/ci-runners/references/blacksmith.md',
+      '../../ci-runners/references/blacksmith/disks.md',
+      '<skills-dir>/ci-runners/scripts',
+      'the `blacksmith` CLI',
       '[section 8](08-a-faster-test-harness.md)',
       '8. A faster test harness',
       'a cheap test harness',
       'node scripts/shards/test-shards.ts --merge',
-      '[`ci-cache.ts`](../../skills/ci-runners/scripts/ci-cache.ts)',
-      'skills/ci-runners/references/shards.md',
+      '[`ci-cache.ts`](../../skills/shard-tests/scripts/ci-cache.ts)',
+      'skills/shard-tests/references/shards.md',
+      '<skills-dir>/ci-runners/scripts/blacksmith-bill.ts',
     ]) {
       equal(flagged(line), false, line);
     }

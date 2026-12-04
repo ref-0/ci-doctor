@@ -33,7 +33,7 @@ From the CI provider's API and logs, with no new runs.
 | --- | --- |
 | Before any number counts: the decision it serves, and the noise floor from comparable runs that already exist | [`prove-it`](../../../prove-it/SKILL.md#1-before-you-measure) |
 | Queue to start | [`ci-runners`' queues](../../../ci-runners/references/queues.md#measure-it-apart-from-the-jobs) |
-| Spend and the bill | [`ci-runners`' audit](../../../ci-runners/references/billing.md#auditing-spend), reporting a doc that disagrees rather than fixing it; on Blacksmith, [how its bill rounds](../../../blacksmith/references/billing.md) |
+| Spend and the bill | [`ci-runners`' audit](../../../ci-runners/references/billing.md#auditing-spend), reporting a doc that disagrees rather than fixing it; on Blacksmith, [how its bill rounds](../../../ci-runners/references/blacksmith/billing.md) |
 | Per-file test time | [`speed-up-tests`' reading of CI's records](../../../speed-up-tests/references/measuring.md#reading-cis-records) |
 | Setup and cache restores | [`cache-ci`](../../../cache-ci/SKILL.md#1-measure-where-setup-goes) |
 | Flake history: each past failure classed as a retry, a rerun or infrastructure | [`fix-flaky-test`](../../../fix-flaky-test/references/policy.md#retries-reruns-and-infrastructure), classifying only |

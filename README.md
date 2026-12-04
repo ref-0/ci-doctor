@@ -5,13 +5,32 @@
   </picture>
 </h1>
 
-Burning time and money on CI? ci-doctor is a set of skills and tools your agents use to make CI faster and cost less, and keep it that way.
+Make CI faster and cost less, without weakening your tests. ci-doctor pairs a local GitHub Actions scorer with 14 skills your coding agents use to measure, fix and maintain CI.
 
-It's what we learned in a 1.5M-line TypeScript and Rust monorepo where AI agents write most of the code, without letting tests prove less: across 189 successful first-attempt runs of ready PRs in one week, CI's wall time had a median of about 3.2 minutes and a p90 of about 4.5 ([how we got here](docs/pages/19-how-we-got-here.md)). It cost us a lot of time and money to learn. It's all here so it doesn't cost you the same.
+It's what we learned taking CI in two monorepos of over 1M lines each to a median of about 3 minutes ([how we got here](docs/pages/19-how-we-got-here.md)). We folded in research shared on X, what measuring 219 public repos showed ([ci-doctor-db](https://github.com/ref-0/ci-doctor-db)) and OpenClaw's [Making CI faster and 95% cheaper](https://vincent.build/openclaw-ci-cost-reduction/), which cut its weekly runner-hours by 86.5%.
+
+## Skills
+
+| Skill                                                    | Use it for                                                                              |
+| -------------------------------------------------------- | --------------------------------------------------------------------------------------- |
+| [`ci-doctor`](skills/ci-doctor/SKILL.md)                 | The full plan (measure CI, write a plan, work through it) and triaging failed PR checks |
+| [`ci-runners`](skills/ci-runners/SKILL.md)               | High bills or runner queues: runner size, spend caps and providers                      |
+| [`shard-tests`](skills/shard-tests/SKILL.md)             | Shards that end unevenly: split tests by measured time                                  |
+| [`speed-up-tests`](skills/speed-up-tests/SKILL.md)       | Slow tests: find what they wait on without proving less                                 |
+| [`cache-ci`](skills/cache-ci/SKILL.md)                   | Slow installs and caches that miss                                                      |
+| [`optimize-graphs`](skills/optimize-graphs/SKILL.md)     | Edits that rerun most of the workspace                                                  |
+| [`fix-flaky-test`](skills/fix-flaky-test/SKILL.md)       | Tests that fail sometimes or pass only on retry                                         |
+| [`ci-workflows`](skills/ci-workflows/SKILL.md)           | Editing workflows without slowing CI or raising cost                                    |
+| [`test-audit`](skills/test-audit/SKILL.md)               | Weak tests and duplicate coverage                                                       |
+| [`proof-tiers`](skills/proof-tiers/SKILL.md)             | Model checks and property tests that stay honest                                        |
+| [`prove-it`](skills/prove-it/SKILL.md)                   | Checking a claim that something got faster, costs less or is fixed                      |
+| [`review-gate`](skills/review-gate/SKILL.md)             | Reviewing a PR while it's a draft                                                       |
+| [`ci-merge-workflow`](skills/ci-merge-workflow/SKILL.md) | Taking a PR from draft to merged on one CI run                                          |
+| [`agent-knowledge`](skills/agent-knowledge/SKILL.md)     | Keeping `AGENTS.md`, `CLAUDE.md` and skills current                                     |
 
 ## AI Quickstart
 
-Copy this into your coding agent, from your repo's root. It installs the skills, by [whichever method](#installation) your agent supports, then starts the plan:
+Paste this prompt into your coding agent from your repo's root. It installs the skills for your agent and starts a CI improvement plan:
 
 ```text
 Install the ci-doctor skills using one method. In Claude Code, run `claude plugin marketplace add ref-0/ci-doctor`, then `claude plugin install ci-doctor@ref0`, and start a new session or run `/reload-plugins`. In Codex, run `codex plugin marketplace add ref-0/ci-doctor`, then `codex plugin add ci-doctor@ref0`, and start a new session. In VS Code or Cursor, install `https://github.com/ref-0/ci-doctor` as a plugin from source. For another agent, run `npx skills add https://github.com/ref-0/ci-doctor` and select the agent. Then use the ci-doctor skill to start its plan for this repo.
@@ -23,30 +42,33 @@ To try it without installing anything, paste this instead:
 Clone https://github.com/ref-0/ci-doctor.git into a folder outside this repo, check out its newest release tag, read its skills/ci-doctor/SKILL.md, and follow it for this repo, starting at the beginning.
 ```
 
-If you scored your repo with `npx @ref0/ci-doctor` or on ci-doctor.ref0.dev, add `Start from this CI report:` and paste the report's `<ci-report>` block after either prompt.
+**Read-only until you approve.** Your agent maps your stack, measures your CI's median and p90, and writes a plan for you to review. Nothing installs, runs tests, triggers CI, sets up accounts or adds schedules until you say yes.
 
-Your agent maps your stack, measures your CI's median and p90, and writes a plan for you to review. Until you approve it, it only reads: no installs, test runs, CI runs, account setup or schedules.
+## Score your CI
 
-## Skills
+> [!NOTE]
+> **Experimental.** Scores may change as the scoring and the data behind it do.
 
-| Skill                                                    | For                                                                      |
-| -------------------------------------------------------- | ------------------------------------------------------------------------ |
-| [`ci-doctor`](skills/ci-doctor/SKILL.md)                 | The whole plan: measure CI, write a plan you review, work through it     |
-| [`ci-runners`](skills/ci-runners/SKILL.md)               | A high bill or jobs waiting to start: runner size, spend caps, providers |
-| [`blacksmith`](skills/blacksmith/SKILL.md)               | Running on Blacksmith, or moving there                                   |
-| [`speed-up-tests`](skills/speed-up-tests/SKILL.md)       | Slow tests: find what they wait on, without proving less                 |
-| [`cache-ci`](skills/cache-ci/SKILL.md)                   | Slow installs and caches that never hit                                  |
-| [`optimize-graphs`](skills/optimize-graphs/SKILL.md)     | An edit that reruns most of the workspace                                |
-| [`fix-flaky-test`](skills/fix-flaky-test/SKILL.md)       | Tests that pass only on a retry                                          |
-| [`ci-workflows`](skills/ci-workflows/SKILL.md)           | Editing workflows without making CI slower or cost more                  |
-| [`test-audit`](skills/test-audit/SKILL.md)               | Tests that prove little, and duplicate coverage                          |
-| [`proof-tiers`](skills/proof-tiers/SKILL.md)             | Model checks and property tests that stay honest                         |
-| [`prove-it`](skills/prove-it/SKILL.md)                   | Checking a claim that something got faster, costs less or is fixed       |
-| [`review-gate`](skills/review-gate/SKILL.md)             | Reviewing a PR while it’s a draft                                        |
-| [`ci-merge-workflow`](skills/ci-merge-workflow/SKILL.md) | A PR from draft to merged on one CI run                                  |
-| [`agent-knowledge`](skills/agent-knowledge/SKILL.md)     | Keeping AGENTS.md, CLAUDE.md and skills current                          |
+Run the scorer from any GitHub repo checkout (needs Node 24+ and `gh` signed in):
+
+```sh
+npx @ref0/ci-doctor
+```
+
+It reads your GitHub Actions history locally through `gh`, scores your CI from 0 to 100, lists what to fix first and prints a `<ci-report>` block you can hand to an agent. You can also browse public scores at [ci-doctor.ref0.dev](https://ci-doctor.ref0.dev).
+
+## Compare runners
+
+[ci-doctor.ref0.dev/runners](https://ci-doctor.ref0.dev/runners) compares GitHub Actions runner providers side by side:
+
+- **Pricing & features:** per-minute prices, billing, platforms, caching and agent tooling.
+- **Benchmarks:** queue time, CPU, memory, disk, network, package installs, cache save and restore, and Docker builds, each ranked across providers.
+
+Each provider has its own page. To pick a runner size or provider for your repo, use the [`ci-runners`](skills/ci-runners/SKILL.md) skill.
 
 ## Installation
+
+Prefer to let your agent install it? Paste the first prompt in [AI Quickstart](#ai-quickstart), or run `npx @ref0/ci-doctor agents skills` to print these steps in your terminal.
 
 ### Claude Code
 
@@ -55,7 +77,9 @@ claude plugin marketplace add ref-0/ci-doctor  # add the marketplace
 claude plugin install ci-doctor@ref0           # install the skills
 ```
 
-Start a new session, or run `/reload-plugins` in an open one. Inside Claude Code the same commands are `/plugin marketplace add ref-0/ci-doctor` and `/plugin install ci-doctor@ref0`. The skills are namespaced, such as `/ci-doctor:review-gate`. To update, run `claude plugin marketplace update ref0`, then `claude plugin update ci-doctor@ref0`.
+Start a new session, or run `/reload-plugins` in an open one. Inside Claude Code, the same commands are `/plugin marketplace add ref-0/ci-doctor` and `/plugin install ci-doctor@ref0`. Skills are namespaced (for example, `/ci-doctor:review-gate`).
+
+Update with `claude plugin marketplace update ref0`, then `claude plugin update ci-doctor@ref0`.
 
 ### Codex
 
@@ -64,11 +88,11 @@ codex plugin marketplace add ref-0/ci-doctor  # add the marketplace
 codex plugin add ci-doctor@ref0               # install the skills
 ```
 
-Start a new Codex session after installing. To update, run `codex plugin marketplace upgrade ref0`.
+Start a new Codex session after installing. Update with `codex plugin marketplace upgrade ref0`.
 
 ### VS Code / GitHub Copilot
 
-1. Enable `chat.plugins.enabled` in VS Code's settings.
+1. Enable `chat.plugins.enabled` in VS Code settings.
 2. Run **Chat: Install Plugin From Source** from the Command Palette.
 3. Enter `https://github.com/ref-0/ci-doctor`.
 
@@ -79,10 +103,10 @@ Open **Customize**, select **Plugins**, choose **From GitHub Repository**, and e
 ### Any other agent
 
 ```sh
-npx skills add https://github.com/ref-0/ci-doctor  # copy the skills to your agent
+npx skills add https://github.com/ref-0/ci-doctor
 ```
 
-Select your agent when it asks, and update with `npx skills update`. This copies the skill folders only; the guide and the reference scripts they link to stay in this repo, at the release tag.
+Select your agent when it asks. Update with `npx skills update`. This copies `skills/` only; the guide and reference scripts stay in this repo at the release tag.
 
 ### By hand
 
@@ -96,48 +120,13 @@ Clone this repo at its newest release tag and copy each folder in `skills/` into
 | OpenCode    | `~/.config/opencode/skills/`                        |
 | Pi          | `~/.pi/agent/skills/`                               |
 
-[`docs/harnesses.md`](docs/harnesses.md#skills-folder-and-instruction-file) lists more. Updating is each harness's own; for a copy by hand, read [`CHANGELOG.md`](CHANGELOG.md) and copy again.
-
-### Or let your agent install it
-
-Paste the [AI Quickstart](#ai-quickstart)'s first prompt: it picks the method for your agent.
-
-## Contents
-
-| Path                                      | What                                                                                                     |
-| ----------------------------------------- | -------------------------------------------------------------------------------------------------------- |
-| [`PROMPT.md`](PROMPT.md)                  | Points your agent at the `ci-doctor` skill                                                               |
-| [`CHANGELOG.md`](CHANGELOG.md)            | What changed in each release, and what to do about it                                                    |
-| [`docs/`](docs/)                          | The guide and harness notes                                                                              |
-| [`skills/`](skills/README.md)             | The plugin’s skills, as [Skills](#skills) lists                                                          |
-| [`scorer/`](scorer/README.md)             | `@ref0/ci-doctor`: scores a repo's CI on your machine through `gh`, and prints how to install the skills |
-| [`scripts/`](scripts/README.md)           | Timing, budgets, flakes, sweeps and local test slots. Shards are the `ci-runners` skill's                |
-| [`tools/`](tools/)                        | Workspace tools and upstream skill sync                                                                  |
-| [`templates/`](templates/)                | CI workflows and the selection planner                                                                   |
-| [`cache/remote/`](cache/remote/README.md) | Vite+ remote cache on Cloudflare                                                                         |
-| `apps/site/`                              | The site at ci-doctor.ref0.dev: the scores, the reports and the skills' workshop                         |
-
-Everything is a reference implementation with `<placeholders>`. Adapt it; don't copy it unchanged.
-
-The measurements behind the score live in [ci-doctor-db](https://github.com/ref-0/ci-doctor-db): how it's calibrated against labelled fast and slow repos, what measuring 219 public repos showed, and the loop that keeps measuring them and turns what it finds into changes here.
+[`docs/harnesses.md`](docs/harnesses.md#skills-folder-and-instruction-file) covers repo paths, instruction files and T3 Code.
 
 ## Updating
 
-Releases are tags. Each harness's plugin install reads `main`, which between releases also holds work no release has yet; to stay on a release, clone or copy at its tag. Read [`CHANGELOG.md`](CHANGELOG.md) from your tag to the newest, do its **Action** lines, then move your pin.
+Releases are git tags. Plugin installs track `main`, which can include unreleased work between releases. To stay on releases only, clone or copy at the newest release tag.
 
-## Contributing
-
-Branch from `main` and open pull requests against it. Between releases `main` holds work no release has yet, so install at a tag. Before pushing, run the checks (Node 24, `git` and `jq`):
-
-```sh
-node scripts/check.ts
-```
-
-After editing a source an excerpt copies, run `node scripts/skills/excerpts.ts` first. `node scripts/site/build.ts` builds the guide site into `dist/site/`; `scripts/site/README.md` says how it's deployed.
-
-The site, `apps/site/`, is a pnpm workspace's package. After `pnpm install --frozen-lockfile`, `pnpm run check:site`, `pnpm run test:site` and `pnpm run build:site` check it, as CI's `ci.yml` does on each pull request that changes it.
-
-A release is a pull request into `main`, `chore: release <version>`, that bumps every `version` (the checks keep them equal, and Claude Code updates a plugin only when it changes), points the skills' GitHub links at the new tag and turns the CHANGELOG's Unreleased section into the version's entry. [`release.yml`](.github/workflows/release.yml) checks the release pull request, and once it passes, merging it publishes the scorer to npm and tags the merge.
+When you upgrade, read [`CHANGELOG.md`](CHANGELOG.md) from your current tag to the newest, complete any **Action** lines that apply, then update your install or pin.
 
 ## License
 

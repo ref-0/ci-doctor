@@ -7,7 +7,7 @@ Reference implementation from a production monorepo; adapt to your repo.
 
 # Start here
 
-Part of the [`blacksmith`](../SKILL.md) skill. Which start fits depends on what the repo has.
+Part of the [`ci-runners`](../../SKILL.md) skill, one of its [Blacksmith](../blacksmith.md) pages. Which start fits depends on what the repo has.
 
 ## With the repo's facts file
 

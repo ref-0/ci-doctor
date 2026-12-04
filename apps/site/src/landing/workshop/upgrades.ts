@@ -51,7 +51,7 @@ export const upgrades = {
     plan: 3,
     socket: 3,
   },
-  blacksmith: {
+  'shard-tests': {
     effect: (line) => ({ ...line, checkSeconds: line.checkSeconds * 0.75 }),
     points: 2,
     tool: 'hammer',

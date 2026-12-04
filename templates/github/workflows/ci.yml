@@ -4,7 +4,7 @@
 # merge (types only), main's daily sweep and its integration-test slots (started by sweep.yml), and
 # runs by hand. Copy it to .github/workflows/ci.yml and fill in each <placeholder> and TODO. Every
 # script it calls is in this playbook, as ../README.md's install layout says, at the path it calls
-# it by but for scripts/shards/, the ci-runners skill's scripts/ copied into your repo; the rest are
+# it by but for scripts/shards/, the shard-tests skill's scripts/ copied into your repo; the rest are
 # <placeholders> that README lists. Reference implementation from a production
 # monorepo (distilled from a much longer workflow); adapt to your repo. Why each part exists:
 # the guide's sections 3 (anatomy), 4 (selection), 5 (tiers), 6 (caches) and 7 (shards and runners).
@@ -865,7 +865,7 @@ jobs:
   # kept before, so a run of only some files keeps the others'. Each file keeps its newest samples
   # (test-shards.ts' keptSamples) and plans from their median, so one slow runner doesn't move the
   # split. The sweep is the only writer of these times and their full refresh, at whatever cadence
-  # sweep.yml gives it; a new file runs on its estimate until then (the ci-runners skill's shards,
+  # sweep.yml gives it; a new file runs on its estimate until then (the shard-tests skill,
   # "Keeping the times current"). It drops a test the checkout no longer tracks. Seconds of work,
   # one billed minute on 2 vCPU. Only main's run saves the result, which the next plans read; a
   # branch's sweep runs the merge to try a change to this job. Not in `result`: a run whose times

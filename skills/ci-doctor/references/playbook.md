@@ -50,7 +50,7 @@ Read [`docs/README.md`](../../../docs/README.md) first: it explains every techni
 
 **Any CI works; the templates are GitHub Actions.** Every workflow template here is for GitHub Actions. On GitLab CI, Buildkite or CircleCI, the principles, the selection planner and the scripts still apply, but the workflows and runner labels don't: map each to your CI's equivalent, as the stack map below says.
 
-**Our stack is an example.** The guide's details come from one TypeScript + Rust monorepo using Effect, Cloudflare Workers, Vite+ and Blacksmith. Decide what's relevant to *this* repo, and adapt or skip the rest. Stack-specific material is on its own pages, read only if the stack matches: [Rust](../../ci-workflows/references/rust.md), [Cloudflare Workers](../../speed-up-tests/references/workers.md), [Effect](../../speed-up-tests/references/effect.md) and [Blacksmith](../../blacksmith/SKILL.md). Never add a library, framework or provider just because we used it.
+**Our stack is an example.** The guide's details come from one TypeScript + Rust monorepo using Effect, Cloudflare Workers, Vite+ and Blacksmith. Decide what's relevant to *this* repo, and adapt or skip the rest. Stack-specific material is on its own pages, read only if the stack matches: [Rust](../../ci-workflows/references/rust.md), [Cloudflare Workers](../../speed-up-tests/references/workers.md), [Effect](../../speed-up-tests/references/effect.md) and [Blacksmith](../../ci-runners/references/blacksmith.md). Never add a library, framework or provider just because we used it.
 
 ### A common route: GitHub-hosted, Turborepo, Python
 
@@ -58,11 +58,11 @@ For a pnpm TypeScript + Python monorepo on GitHub-hosted runners with Turborepo,
 
 1. The hub's [SKILL.md](../SKILL.md) and this page, then guide sections 1, 2, 3, 4, 5, 7, 10, 11, 12 and 13. Section 2 is for the runner recommendation the plan makes.
 2. The [`cache-ci`](../../cache-ci/SKILL.md) skill for setup and caches, then guide section 6's [task-runner table](../../../docs/pages/06-reuse-work-by-its-real-inputs.md#task-runners-and-their-remote-caches) for Turborepo's cache and how to check it.
-3. The [`speed-up-tests`](../../speed-up-tests/SKILL.md) skill and [`scripts/records/README.md`, Python tests](../../../scripts/records/README.md#python-tests) for pytest timings; [`ci-runners`](../../ci-runners/references/shards.md#start-simple-a-fixed-split)' shards, from a fixed split, and its [sizing](../../ci-runners/references/sizing.md) for the first shards.
+3. The [`speed-up-tests`](../../speed-up-tests/SKILL.md) skill and [`scripts/records/README.md`, Python tests](../../../scripts/records/README.md#python-tests) for pytest timings; [`shard-tests`](../../shard-tests/references/shards.md#start-simple-a-fixed-split), from a fixed split, and `ci-runners`' [sizing](../../ci-runners/references/sizing.md) for the first shards.
 4. The [`ci-workflows`](../../ci-workflows/SKILL.md) skill and [`templates/github/README.md`'s minimal starter](../../../templates/github/README.md#minimal-starter-github-hosted) for a workflow shape.
 5. [`prove-it`](../../prove-it/SKILL.md) before quoting any number, and [`optimize-graphs`](../../optimize-graphs/SKILL.md) for how far a change reaches through the workspace. [`fix-flaky-test`](../../fix-flaky-test/SKILL.md) for section 11's flakes.
 
-Skip unless the repo has them: Rust (pass reuse, binaries), Effect, the `blacksmith` skill and sticky disks (until the user picks Blacksmith), the Vite+ cache Worker in `cache/remote/`, and `tools/workspace/`'s Vite+ lint split.
+Skip unless the repo has them: Rust (pass reuse, binaries), Effect, `ci-runners`' Blacksmith pages and sticky disks (until the user picks Blacksmith), the Vite+ cache Worker in `cache/remote/`, and `tools/workspace/`'s Vite+ lint split.
 
 ## What not to build
 

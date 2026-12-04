@@ -33,7 +33,6 @@ The phases hand each step to a sibling skill. See which are installed: a folder 
 | [`prove-it`](../../../prove-it/SKILL.md) | 2 and 4, and every number the hub's rules label |
 | [`speed-up-tests`](../../../speed-up-tests/SKILL.md), [`ci-runners`](../../../ci-runners/SKILL.md), [`fix-flaky-test`](../../../fix-flaky-test/SKILL.md) | 2, 3, 4 and 5 |
 | [`cache-ci`](../../../cache-ci/SKILL.md), [`ci-workflows`](../../../ci-workflows/SKILL.md) | 2, 3 and 4 |
-| [`blacksmith`](../../../blacksmith/SKILL.md) | 2, 3 and 4, on Blacksmith or for a move there |
 | [`optimize-graphs`](../../../optimize-graphs/SKILL.md) | 1, 3, 4 and 5 |
 | [`test-audit`](../../../test-audit/SKILL.md), [`proof-tiers`](../../../proof-tiers/SKILL.md) | 3 and 4 |
 | [`review-gate`](../../../review-gate/SKILL.md), [`ci-merge-workflow`](../../../ci-merge-workflow/SKILL.md) | 4 and 5, if the repo adopts them |

@@ -29,7 +29,7 @@
 #
 # The sweep is also the only refresh of the shard times, the one run that times every file. Pick
 # its cadence on cost and risk alone: measured, times a week old split shards about as evenly as
-# fresh ones (the ci-runners skill's shards, "Keeping the times current").
+# fresh ones (the shard-tests skill, "Keeping the times current").
 #
 # The daily sweep is the release's check: release publishes only what a passing sweep checked.
 # Pick its slot from your merge timing, the quietest few hours before your release, so the day's
