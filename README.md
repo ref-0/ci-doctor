@@ -9,19 +9,6 @@ Make CI faster and cost less, without weakening your tests. ci-doctor pairs a lo
 
 It's what we learned taking CI in two monorepos of over 1M lines each to a median of about 3 minutes ([how we got here](docs/pages/19-how-we-got-here.md)). We folded in research shared on X, what measuring 219 public repos showed ([ci-doctor-db](https://github.com/ref-0/ci-doctor-db)) and OpenAI's [Maintaining software with the GPT-6 family](https://developers.openai.com/blog/maintaining-software-with-the-gpt-6-family), which took their CI's median from about 10 minutes to 4.5.
 
-## Score your CI
-
-> [!NOTE]
-> **Experimental.** Scores may change as the scoring and the data behind it do.
-
-Run the scorer from any GitHub repo checkout (needs Node 24+ and `gh` signed in):
-
-```sh
-npx @ref0/ci-doctor
-```
-
-It reads your GitHub Actions history locally through `gh`, scores your CI from 0 to 100, lists what to fix first and prints a `<ci-report>` block you can hand to an agent. You can also browse public scores and runner comparisons at [ci-doctor.ref0.dev](https://ci-doctor.ref0.dev).
-
 ## AI Quickstart
 
 Paste this prompt into your coding agent from your repo's root. It installs the skills for your agent and starts a CI improvement plan:
@@ -39,6 +26,19 @@ Clone https://github.com/ref-0/ci-doctor.git into a folder outside this repo, ch
 Already have a score from `npx @ref0/ci-doctor` or [ci-doctor.ref0.dev](https://ci-doctor.ref0.dev)? Append `Start from this CI report:` and paste the `<ci-report>` block after either prompt.
 
 **Read-only until you approve.** Your agent maps your stack, measures your CI's median and p90, and writes a plan for you to review. Nothing installs, runs tests, triggers CI, sets up accounts or adds schedules until you say yes.
+
+## Score your CI
+
+> [!NOTE]
+> **Experimental.** Scores may change as the scoring and the data behind it do.
+
+Run the scorer from any GitHub repo checkout (needs Node 24+ and `gh` signed in):
+
+```sh
+npx @ref0/ci-doctor
+```
+
+It reads your GitHub Actions history locally through `gh`, scores your CI from 0 to 100, lists what to fix first and prints a `<ci-report>` block you can hand to an agent. You can also browse public scores and runner comparisons at [ci-doctor.ref0.dev](https://ci-doctor.ref0.dev).
 
 ## Skills
 
@@ -120,49 +120,6 @@ Clone this repo at its newest release tag and copy each folder in `skills/` into
 Releases are git tags. Plugin installs track `main`, which can include unreleased work between releases. To stay on releases only, clone or copy at the newest release tag.
 
 When you upgrade, read [`CHANGELOG.md`](CHANGELOG.md) from your current tag to the newest, complete any **Action** lines that apply, then update your install or pin.
-
-## What's in this repo
-
-| Path                                      | What it holds                                                                                                                                                          |
-| ----------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| [`PROMPT.md`](PROMPT.md)                  | Pointer telling your agent to start with the `ci-doctor` skill                                                                                                         |
-| [`CHANGELOG.md`](CHANGELOG.md)            | Release notes and upgrade **Action** lines                                                                                                                             |
-| [`docs/`](docs/)                          | The 21-part guide and harness notes                                                                                                                                    |
-| [`skills/`](skills/README.md)             | All 14 skills listed in [Skills](#skills)                                                                                                                              |
-| [`scorer/`](scorer/README.md)             | `@ref0/ci-doctor`: local CI scorer via `gh` and skill install helper                                                                                                   |
-| [`scripts/`](scripts/README.md)           | Timing records, workspace graphs, budgets, flakes, pass reuse, sweeps, doc checks and local test slots (`ci-time.ts` is in `ci-workflows`; shards are in `ci-runners`) |
-| [`tools/`](tools/)                        | Workspace checks (`types`, `symbols`, `package-exports`, `package-graph`, `check`) and upstream skill sync                                                             |
-| [`templates/`](templates/)                | GitHub Actions workflows, composite actions and the affected-checks planner                                                                                            |
-| [`cache/remote/`](cache/remote/README.md) | Cloudflare Worker remote task cache for Vite+                                                                                                                          |
-| `apps/site/`                              | The [ci-doctor.ref0.dev](https://ci-doctor.ref0.dev) site: scores, reports, runner comparisons and the skills workshop                                                 |
-
-Everything here is a reference implementation with `<placeholders>`. Adapt it to your repo rather than copying it unchanged.
-
-The measurements behind the score live in [ci-doctor-db](https://github.com/ref-0/ci-doctor-db): calibration against labelled fast and slow repos, findings from 219 public repos and the loop that keeps measuring them.
-
-## Contributing
-
-Branch from `main` and open pull requests against `main`.
-
-Run the checks before pushing (needs Node 24+, `git` and `jq`):
-
-```sh
-node scripts/check.ts
-```
-
-- **Excerpts:** after editing a source file an excerpt copies, run `node scripts/skills/excerpts.ts` first.
-- **Guide site:** run `node scripts/site/build.ts` to build into `dist/site/`; `scripts/site/README.md` covers deploys.
-- **Main site (`apps/site/`):** run `pnpm install --frozen-lockfile`, then `pnpm run check:site`, `pnpm run test:site` and `pnpm run build:site` (the same checks `ci.yml` runs on PRs that touch the site or its inputs).
-
-### Releases
-
-Open a PR into `main` titled `chore: release <version>` that:
-
-1. Bumps every `version` field (the checks keep them equal, and Claude Code updates a plugin only when `version` changes).
-2. Points the skills' GitHub links at the new tag.
-3. Moves `CHANGELOG.md`'s `Unreleased` entries under `## v<version>`.
-
-[`release.yml`](.github/workflows/release.yml) checks the release PR. Once it passes, merging publishes `@ref0/ci-doctor` to npm and tags the merge.
 
 ## License
 
