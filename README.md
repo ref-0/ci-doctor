@@ -38,7 +38,16 @@ Run the scorer from any GitHub repo checkout (needs Node 24+ and `gh` signed in)
 npx @ref0/ci-doctor
 ```
 
-It reads your GitHub Actions history locally through `gh`, scores your CI from 0 to 100, lists what to fix first and prints a `<ci-report>` block you can hand to an agent. You can also browse public scores and runner comparisons at [ci-doctor.ref0.dev](https://ci-doctor.ref0.dev).
+It reads your GitHub Actions history locally through `gh`, scores your CI from 0 to 100, lists what to fix first and prints a `<ci-report>` block you can hand to an agent. You can also browse public scores at [ci-doctor.ref0.dev](https://ci-doctor.ref0.dev).
+
+## Compare runners
+
+[ci-doctor.ref0.dev/runners](https://ci-doctor.ref0.dev/runners) compares GitHub Actions runner providers side by side:
+
+- **Pricing & features:** per-minute prices, billing, platforms, caching and agent tooling.
+- **Benchmarks:** queue time, CPU, memory, disk, network, package installs, cache save and restore, and Docker builds, each ranked across providers.
+
+Each provider has its own page. To pick a runner size or provider for your repo, use the [`ci-runners`](skills/ci-runners/SKILL.md) skill.
 
 ## Skills
 
