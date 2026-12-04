@@ -9,6 +9,25 @@ Make CI faster and cost less, without weakening your tests. ci-doctor pairs a lo
 
 It's what we learned taking CI in two monorepos of over 1M lines each to a median of about 3 minutes ([how we got here](docs/pages/19-how-we-got-here.md)). We folded in research shared on X, what measuring 219 public repos showed ([ci-doctor-db](https://github.com/ref-0/ci-doctor-db)) and OpenAI's [Maintaining software with the GPT-6 family](https://developers.openai.com/blog/maintaining-software-with-the-gpt-6-family), which took their CI's median from about 10 minutes to 4.5.
 
+## Skills
+
+| Skill                                                    | Use it for                                                                              |
+| -------------------------------------------------------- | --------------------------------------------------------------------------------------- |
+| [`ci-doctor`](skills/ci-doctor/SKILL.md)                 | The full plan (measure CI, write a plan, work through it) and triaging failed PR checks |
+| [`ci-runners`](skills/ci-runners/SKILL.md)               | High bills or runner queues: runner size, shards, spend caps and providers              |
+| [`blacksmith`](skills/blacksmith/SKILL.md)               | Running on Blacksmith, or moving there                                                  |
+| [`speed-up-tests`](skills/speed-up-tests/SKILL.md)       | Slow tests: find what they wait on without proving less                                 |
+| [`cache-ci`](skills/cache-ci/SKILL.md)                   | Slow installs and caches that miss                                                      |
+| [`optimize-graphs`](skills/optimize-graphs/SKILL.md)     | Edits that rerun most of the workspace                                                  |
+| [`fix-flaky-test`](skills/fix-flaky-test/SKILL.md)       | Tests that fail sometimes or pass only on retry                                         |
+| [`ci-workflows`](skills/ci-workflows/SKILL.md)           | Editing workflows without slowing CI or raising cost                                    |
+| [`test-audit`](skills/test-audit/SKILL.md)               | Weak tests and duplicate coverage                                                       |
+| [`proof-tiers`](skills/proof-tiers/SKILL.md)             | Model checks and property tests that stay honest                                        |
+| [`prove-it`](skills/prove-it/SKILL.md)                   | Checking a claim that something got faster, costs less or is fixed                      |
+| [`review-gate`](skills/review-gate/SKILL.md)             | Reviewing a PR while it's a draft                                                       |
+| [`ci-merge-workflow`](skills/ci-merge-workflow/SKILL.md) | Taking a PR from draft to merged on one CI run                                          |
+| [`agent-knowledge`](skills/agent-knowledge/SKILL.md)     | Keeping `AGENTS.md`, `CLAUDE.md` and skills current                                     |
+
 ## AI Quickstart
 
 Paste this prompt into your coding agent from your repo's root. It installs the skills for your agent and starts a CI improvement plan:
@@ -48,25 +67,6 @@ It reads your GitHub Actions history locally through `gh`, scores your CI from 0
 - **Benchmarks:** queue time, CPU, memory, disk, network, package installs, cache save and restore, and Docker builds, each ranked across providers.
 
 Each provider has its own page. To pick a runner size or provider for your repo, use the [`ci-runners`](skills/ci-runners/SKILL.md) skill.
-
-## Skills
-
-| Skill                                                    | Use it for                                                                              |
-| -------------------------------------------------------- | --------------------------------------------------------------------------------------- |
-| [`ci-doctor`](skills/ci-doctor/SKILL.md)                 | The full plan (measure CI, write a plan, work through it) and triaging failed PR checks |
-| [`ci-runners`](skills/ci-runners/SKILL.md)               | High bills or runner queues: runner size, shards, spend caps and providers              |
-| [`blacksmith`](skills/blacksmith/SKILL.md)               | Running on Blacksmith, or moving there                                                  |
-| [`speed-up-tests`](skills/speed-up-tests/SKILL.md)       | Slow tests: find what they wait on without proving less                                 |
-| [`cache-ci`](skills/cache-ci/SKILL.md)                   | Slow installs and caches that miss                                                      |
-| [`optimize-graphs`](skills/optimize-graphs/SKILL.md)     | Edits that rerun most of the workspace                                                  |
-| [`fix-flaky-test`](skills/fix-flaky-test/SKILL.md)       | Tests that fail sometimes or pass only on retry                                         |
-| [`ci-workflows`](skills/ci-workflows/SKILL.md)           | Editing workflows without slowing CI or raising cost                                    |
-| [`test-audit`](skills/test-audit/SKILL.md)               | Weak tests and duplicate coverage                                                       |
-| [`proof-tiers`](skills/proof-tiers/SKILL.md)             | Model checks and property tests that stay honest                                        |
-| [`prove-it`](skills/prove-it/SKILL.md)                   | Checking a claim that something got faster, costs less or is fixed                      |
-| [`review-gate`](skills/review-gate/SKILL.md)             | Reviewing a PR while it's a draft                                                       |
-| [`ci-merge-workflow`](skills/ci-merge-workflow/SKILL.md) | Taking a PR from draft to merged on one CI run                                          |
-| [`agent-knowledge`](skills/agent-knowledge/SKILL.md)     | Keeping `AGENTS.md`, `CLAUDE.md` and skills current                                     |
 
 ## Installation
 
