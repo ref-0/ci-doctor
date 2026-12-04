@@ -7,7 +7,7 @@
 
 Make CI faster and cost less, without weakening your tests. ci-doctor pairs a local GitHub Actions scorer with 14 skills your coding agents use to measure, fix and maintain CI.
 
-We built this over six weeks on a 1.5M-line TypeScript and Rust monorepo where AI agents write most of the code. Across 189 successful first-attempt runs of ready PRs in one week, wall time reached a ~3.2 minute median and ~4.5 minute p90 ([how we got here](docs/pages/19-how-we-got-here.md)).
+It's what we learned taking CI in two monorepos of over 1M lines each to a median of about 3 minutes ([how we got here](docs/pages/19-how-we-got-here.md)). We folded in research shared on X, what measuring 219 public repos showed ([ci-doctor-db](https://github.com/ref-0/ci-doctor-db)) and OpenAI's [Maintaining software with the GPT-6 family](https://developers.openai.com/blog/maintaining-software-with-the-gpt-6-family), which took their CI's median from about 10 minutes to 4.5.
 
 ## Score your CI
 
