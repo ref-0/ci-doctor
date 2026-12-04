@@ -1,5 +1,5 @@
 <!--
-What: the plugin's fourteen agent skills: the ci-doctor hub, for CI on any provider and the plan, and the skills for workflows, caches, runners and the bill, Blacksmith, a workspace's graphs, slow and flaky tests, evidence, agents' knowledge, review, merging, test value and proof tiers, and how to keep them fresh.
+What: the plugin's thirteen agent skills: the ci-doctor hub, for CI on any provider and the plan, and the skills for workflows, caches, runners, the bill and Blacksmith, a workspace's graphs, slow and flaky tests, evidence, agents' knowledge, review, merging, test value and proof tiers, and how to keep them fresh.
 Where: installed with the ci-doctor plugin, or copied into the skills folder your agent harness reads; see the README's Installation.
 Configure: write your repo's facts files from the agent-knowledge skill's templates/, and fill the placeholders below.
 Reference implementation from a production monorepo; adapt to your repo.
@@ -28,7 +28,6 @@ Each topic has one home; the others link to it.
 | [`prove-it`](prove-it/SKILL.md) | Whether the evidence for a claim holds: that something is faster, cost less or fixed, from a benchmark, a before and after, a cost or a test result. The decision and noise floor first, like-for-like comparisons, interleaving, controls, the limiter, and a label on every number. The hub's rules and topics hand evidence to it. | Any repo |
 | [`agent-knowledge`](agent-knowledge/SKILL.md) | Where agents' knowledge lives and how it stays true: the top-level instruction file, skills, checks, facts files and the register of what was tried; dated lessons, generalizing instead of appending, drift sweeps and size budgets; and the [templates](agent-knowledge/templates/README.md) for a repo's facts, `progress.md` and a campaign's files. The hub's Phase 6 uses it. | Any repo agents work in |
 | [`ci-runners`](ci-runners/SKILL.md) | Runners on any provider: size and architecture from measured CPU, shards against a runner's size, packing against minute rounding, the bill, the spend cap and auditing spend, the cost of getting fast, jobs that wait for a runner (measuring a queue apart from the jobs, its causes and fixes), and choosing a provider or leaving GitHub-hosted runners. | Any repo whose CI runs on runners it pays for or waits on |
-| [`blacksmith`](blacksmith/SKILL.md) | Blacksmith only: its CLI, labels, sticky disks, its Actions cache and Docker disk, billing, the move to it, and `ci-time.ts`'s `--bill blacksmith` adapter (`scripts/blacksmith-bill.ts`). Provider-neutral sizing, queues and spend are `ci-runners`'. | The repo runs on Blacksmith, or the user approved a move there |
 
 The hub's topics, each a `references/<topic>/TOPIC.md`. They aren't named `SKILL.md`, since Codex registers a `SKILL.md` at any depth as a skill of its own:
 
@@ -88,11 +87,11 @@ Install the plugin, as [the README's Installation](../README.md#installation) sa
 
 The plan the user approves says which skills the repo **adopts**, and the repo's facts files record it. A skill the repo didn't adopt stays installed but defers to the repo's own process.
 
-The map's **Applies when** says when each one applies. `blacksmith` applies only when the repo runs on Blacksmith, or the user approved a move there.
+The map's **Applies when** says when each one applies.
 
 1. **Write the repo's facts:** `.agents/repo/ci.md`, `speed-up-tests.md`, and the others the adopted skills read, from the [templates](agent-knowledge/templates/README.md). Add the [`AGENTS.md` snippet](agent-knowledge/templates/AGENTS-snippet.md) to the instruction file your harness loads.
 2. **Configure the scripts the adopted skills use:** `.agents/repo/ci-time.json`, from [its template](agent-knowledge/templates/repo-facts/ci-time.json), or `ci-time.ts`'s flags (`node <skills-dir>/ci-workflows/scripts/ci-time.ts --help`; add `--bill blacksmith` only on Blacksmith); and, with `review-gate`, `.agents/repo/review-record.json`, from [its template](agent-knowledge/templates/repo-facts/review-record.json), with `review-record.ts` wired into the gate as [the record](review-gate/references/record.md) says.
-3. **Check the result:** run [`scripts/docs/check-links.ts`](../scripts/docs/check-links.ts) from the repo's root on `.agents/repo`: every link and anchor in the facts must resolve. Run the skills' tests from this repo: `node --test ci-time.test.ts` in `ci-workflows/scripts/`, `node --test blacksmith-bill.test.ts` in `blacksmith/scripts/` on Blacksmith, `node --test review-record.test.ts` in `review-gate/scripts/` with `review-gate`, and `node --test run-breaks.test.ts` in `proof-tiers/scripts/` with `proof-tiers`.
+3. **Check the result:** run [`scripts/docs/check-links.ts`](../scripts/docs/check-links.ts) from the repo's root on `.agents/repo`: every link and anchor in the facts must resolve. Run the skills' tests from this repo: `node --test ci-time.test.ts` in `ci-workflows/scripts/`, `node --test blacksmith-bill.test.ts` in `ci-runners/scripts/` on Blacksmith, `node --test review-record.test.ts` in `review-gate/scripts/` with `review-gate`, and `node --test run-breaks.test.ts` in `proof-tiers/scripts/` with `proof-tiers`.
 
 ## Keeping them fresh
 

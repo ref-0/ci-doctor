@@ -53,7 +53,7 @@ Day-to-day work outside the plan. Open the linked entry before you act.
 | Setup that takes too long, adding a cache, a cache that never hits, cache keys | The [`cache-ci`](../cache-ci/SKILL.md) skill |
 | A flaky test | The [`fix-flaky-test`](../fix-flaky-test/SKILL.md) skill |
 | The bill and Actions minutes, runner size and architecture, packing against billing rounding, splitting tests into shards by measured time and running them, the spend cap, pricing, jobs that wait for a runner, changing provider | The [`ci-runners`](../ci-runners/SKILL.md) skill |
-| Blacksmith only | The [`blacksmith`](../blacksmith/SKILL.md) skill |
+| Blacksmith only | `ci-runners`' [Blacksmith](../ci-runners/references/blacksmith.md) pages |
 | A slow test or suite, in CI or locally | The [`speed-up-tests`](../speed-up-tests/SKILL.md) skill |
 | A measurement, a before/after, a cost or a claim about CI | The [`prove-it`](../prove-it/SKILL.md) skill |
 | How far an edit reaches, and which checks a change selects | The [`optimize-graphs`](../optimize-graphs/SKILL.md) skill |

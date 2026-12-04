@@ -15,7 +15,7 @@ import { dirname, join } from 'node:path';
 import { describe, it } from 'node:test';
 import { fileURLToPath } from 'node:url';
 
-import { ADAPTER_DIRS, adapterFile, billedMinutes, DEFAULTS, FILE, type Job, jobRows, loadAdapter, quantile, readSettings, report, vcpu, vcpus, wall } from './ci-time.ts';
+import { ADAPTER_DIR, adapterFile, billedMinutes, DEFAULTS, FILE, type Job, jobRows, loadAdapter, quantile, readSettings, report, vcpu, vcpus, wall } from './ci-time.ts';
 
 const here = dirname(fileURLToPath(import.meta.url));
 
@@ -130,18 +130,13 @@ describe('the settings', () => {
 describe('the billing adapter', () => {
   const stub = 'export const billed = () => ({});\nexport const cpu = () => null;\n';
 
-  it('finds it in a skill of the provider\'s name beside this one, and not in the hub', () => {
+  it('finds it in ci-runners\' scripts beside this skill', () => {
     const skills = mkdtempSync(join(tmpdir(), 'ci-time-skills-'));
     try {
       equal(adapterFile('blacksmith', skills), undefined);
-      const hub = join(skills, 'ci-doctor', 'references', 'blacksmith', 'scripts');
-      mkdirSync(hub, { recursive: true });
-      writeFileSync(join(hub, 'blacksmith-bill.ts'), stub);
-      equal(adapterFile('blacksmith', skills), undefined);
-      const [own = ''] = ADAPTER_DIRS('blacksmith').map((d) => join(skills, d));
-      mkdirSync(own, { recursive: true });
-      writeFileSync(join(own, 'blacksmith-bill.ts'), stub);
-      equal(adapterFile('blacksmith', skills), join(skills, 'blacksmith', 'scripts', 'blacksmith-bill.ts'));
+      mkdirSync(join(skills, ADAPTER_DIR), { recursive: true });
+      writeFileSync(join(skills, ADAPTER_DIR, 'blacksmith-bill.ts'), stub);
+      equal(adapterFile('blacksmith', skills), join(skills, 'ci-runners', 'scripts', 'blacksmith-bill.ts'));
     } finally {
       rmSync(skills, { recursive: true, force: true });
     }

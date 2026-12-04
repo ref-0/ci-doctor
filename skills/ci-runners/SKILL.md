@@ -1,12 +1,12 @@
 ---
 name: ci-runners
-description: "Sizes CI runners, splits tests into shards by measured time and cuts the CI bill. Use when the bill is too high, jobs wait to start, shards end unevenly, picking a runner size or shard count, capping spend, or leaving GitHub-hosted runners. Not for workflow edits (ci-workflows); Blacksmith specifics (blacksmith)."
+description: "Sizes CI runners, splits tests into shards by measured time and cuts the CI bill. Use when the bill is too high, jobs wait to start, shards end unevenly, picking a runner size or shard count, capping spend, leaving GitHub-hosted runners, or Blacksmith's labels, disks and bill. Not for workflow edits (ci-workflows)."
 metadata:
   version: "0.4.0"
 ---
 
 <!--
-What: how to size CI's runners, split tests into shards by measured time, pack work against per-minute billing, cap spend, fix runner queues and choose a provider.
+What: how to size CI's runners, split tests into shards by measured time, pack work against per-minute billing, cap spend, fix runner queues, choose a provider, and run on Blacksmith.
 Where: read by a coding agent before it changes a job's runner, shard count or packing, costs a change, reads a queue, or proposes a provider.
 Configure: your runners, their prices by label (<price-per-minute>), budgets and cap (<monthly-cap>) in `.agents/repo/ci.md`'s Runners, budgets and records.
 Reference implementation from a production monorepo; adapt to your repo.
@@ -29,6 +29,7 @@ A runner's size, the way its provider rounds minutes, how a run's tests split in
 - **The bill is too high, costing a change, packing work against minute rounding, the spend cap, auditing spend, or budgeting runs CI starts itself:** [billing](references/billing.md).
 - **Jobs wait to start, or a long queue:** [queues](references/queues.md): measure queue time apart from the jobs, tell the provider's start-up from a concurrency limit, fan-out, a label or autoscaling, and fix the cause.
 - **Choosing or comparing providers, or leaving GitHub-hosted runners:** [providers](references/providers.md).
+- **The repo runs on Blacksmith, or the user approved a move there:** [Blacksmith](references/blacksmith.md), for its labels, CLI, sticky disks and bill.
 - **Minutes and vCPU-minutes by job and event for recent runs, with `ci-time.ts`:** [a spot check of recent runs](references/billing.md#a-spot-check-of-recent-runs).
 
 ## Rules that hold everywhere
@@ -40,7 +41,6 @@ A runner's size, the way its provider rounds minutes, how a run's tests split in
 ## Not here
 
 - Changing a workflow, its tiers or the checks for a CI change: [`ci-workflows`](https://github.com/ref-0/ci-doctor/blob/v0.4.0/skills/ci-workflows/SKILL.md). Setup that takes too long, and caches: [`cache-ci`](https://github.com/ref-0/ci-doctor/blob/v0.4.0/skills/cache-ci/SKILL.md).
-- Blacksmith's labels, CLI, sticky disks and bill: [`blacksmith`](https://github.com/ref-0/ci-doctor/blob/v0.4.0/skills/blacksmith/SKILL.md), when the repo runs on Blacksmith or the user approved a move there.
 - A slow test file that sets a shard's floor: [`speed-up-tests`](https://github.com/ref-0/ci-doctor/blob/v0.4.0/skills/speed-up-tests/SKILL.md). How many jobs an edit starts: [`optimize-graphs`](https://github.com/ref-0/ci-doctor/blob/v0.4.0/skills/optimize-graphs/SKILL.md).
 - Whether a cost or a speed-up holds up: [`prove-it`](https://github.com/ref-0/ci-doctor/blob/v0.4.0/skills/prove-it/SKILL.md).
 - A whole CI plan, or a failed check: the [`ci-doctor`](https://github.com/ref-0/ci-doctor/blob/v0.4.0/skills/ci-doctor/SKILL.md) hub.

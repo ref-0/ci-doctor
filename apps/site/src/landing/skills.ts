@@ -1,6 +1,5 @@
 import {
   BillIcon,
-  BlacksmithIcon,
   CacheIcon,
   CiDoctorIcon,
   EvidenceIcon,
@@ -38,8 +37,7 @@ const skill = (name: string, icon: Icon, words: string): Skill => ({
 /**
  * Every skill in ci-doctor's `skills/` on `main`, its latest release, each line written here, not
  * copied from the skill's description. The hub first, as
- * the whole plan; then what costs CI most (the bill, with Blacksmith beside it, tests, installs,
- * runs, flakes); then the rest.
+ * the whole plan; then what costs CI most (the bill, tests, installs, runs, flakes); then the rest.
  */
 export const skills: ReadonlyArray<Skill> = [
   skill(
@@ -50,12 +48,7 @@ export const skills: ReadonlyArray<Skill> = [
   skill(
     'ci-runners',
     BillIcon,
-    'A high bill, or jobs that wait to start: sizes runners, caps spend, and compares providers for the same wait.',
-  ),
-  skill(
-    'blacksmith',
-    BlacksmithIcon,
-    'Running GitHub Actions on Blacksmith, or moving there: its labels, sticky disks, CLI and bill.',
+    'A high bill, or jobs that wait to start: sizes runners, caps spend, compares providers for the same wait, and runs on Blacksmith.',
   ),
   skill(
     'speed-up-tests',

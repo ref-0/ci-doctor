@@ -8,7 +8,6 @@ import { worldOf } from './world';
 const names = [
   'ci-doctor',
   'ci-runners',
-  'blacksmith',
   'speed-up-tests',
   'cache-ci',
   'optimize-graphs',

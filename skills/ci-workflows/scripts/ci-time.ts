@@ -4,7 +4,7 @@
  * Where: run by a person or an agent from a checkout of the repo, before and after a change to CI.
  * Configure: the repo's `.agents/repo/ci-time.json` (SETTINGS below), or the flags that override it. Needs Node 24 and `gh`, logged in
  *   to <org>. With `--bill blacksmith`, also the `blacksmith` CLI and Blacksmith's adapter,
- *   blacksmith-bill.ts, from the installed skills (ADAPTER_DIRS) or `--adapter-dir`. It never reads either CLI's credentials.
+ *   blacksmith-bill.ts, from the installed `ci-runners` skill (ADAPTER_DIR) or `--adapter-dir`. It never reads either CLI's credentials.
  * Tests: `node --test ci-time.test.ts`, from this folder.
  * Reference implementation from a production monorepo; adapt to your repo.
  *
@@ -378,24 +378,21 @@ export function newestLargeRun(worked: readonly WorkflowRun[], jobs: ReadonlyMap
   return null;
 }
 
-/**
- * Where a provider's adapter is looked for, from the skills folder this skill is installed in: a skill of the
- * provider's name beside this one, then the ci-doctor hub's topic of that name.
- */
-export const ADAPTER_DIRS = (name: string): string[] => [join(name, 'scripts')];
+/** Where a provider's adapter is looked for, from the skills folder this skill is installed in: `ci-runners`' scripts. */
+export const ADAPTER_DIR = join('ci-runners', 'scripts');
 
 /** The skills folder this script is installed in: `<skills-dir>`, two folders above it. */
 const SKILLS_DIR = resolve(dirname(fileURLToPath(import.meta.url)), '..', '..');
 
-/** Where a provider's `<provider>-bill.ts` is: in `folder` when one is given, else the first of ADAPTER_DIRS under `skills` that has it. */
+/** Where a provider's `<provider>-bill.ts` is: in `folder` when one is given, else in ADAPTER_DIR under `skills`, if it's there. */
 export const adapterFile = (name: string, skills: string, folder?: string): string | undefined =>
-  (folder ? [resolve(folder)] : ADAPTER_DIRS(name).map((d) => join(skills, d))).map((d) => join(d, `${name}-bill.ts`)).find((f) => existsSync(f));
+  [join(folder ? resolve(folder) : join(skills, ADAPTER_DIR), `${name}-bill.ts`)].find((f) => existsSync(f));
 
 /** A billing adapter by name, from --adapter-dir or the installed skills, as adapterFile finds it. */
 export async function loadAdapter(name: string, folder?: string): Promise<Adapter> {
   const file = adapterFile(name, SKILLS_DIR, folder);
   if (file === undefined) {
-    stderr.write(`--bill ${name}: no ${name}-bill.ts found beside the ci-workflows skill; pass --adapter-dir\n`);
+    stderr.write(`--bill ${name}: no ${name}-bill.ts found in the ci-runners skill beside ci-workflows; pass --adapter-dir\n`);
     exit(1);
   }
   return (await import(pathToFileURL(file).href)) as Adapter;

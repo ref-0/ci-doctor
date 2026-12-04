@@ -22,7 +22,8 @@
  *    guide site serves (`served` in `scripts/site/build.ts`), as its "Outside the skills" points to.
  * 6. **Old names:** no Markdown, script or workflow, in prose or in a fenced command, names what this
  *    release replaced: `code-review`, the hub's `graphs`, `speed-up-tests`, `verify-evidence`,
- *    `ci-workflows`, `ci-runners` and `blacksmith` topics, `ci-workflows`' `selection.md` and
+ *    `ci-workflows`, `ci-runners` and `blacksmith` topics, the `blacksmith` skill (now `ci-runners`'
+ *    pages), `ci-workflows`' `selection.md` and
  *    `caches.md`, its `flakes.md`, `references/agent-knowledge/`, this repo's `scripts/shards/`
  *    (now `ci-runners`' own; `scripts/shards/` stays only as the copy's path in a user's repo),
  *    `<root>`, `install.ts`, or `PROMPT.md`, `docs/prompts/`, `checks/` and
@@ -118,8 +119,8 @@ export const OLD_NAMES: ReadonlyArray<readonly [RegExp, string]> = [
   [/ci-doctor\/references\/ci-runners\b|(?<![\w-])ci-runners\/TOPIC\.md/, 'skills/ci-runners/'],
   [/(?<![\w-])`?ci-runners`?('s)? topic\b/, 'the `ci-runners` skill'],
   [
-    /ci-doctor\/references\/blacksmith\b|(?<![\w-])blacksmith\/TOPIC\.md|(?<![\w-])`?blacksmith`?('s)? topic\b/,
-    'skills/blacksmith/',
+    /ci-doctor\/references\/blacksmith\b|(?<![\w-])blacksmith\/(TOPIC\.md|SKILL\.md|scripts\b|references\/)|(?<![\w-])skills\/blacksmith\b|(?<![\w-])`?blacksmith`?('s)? (topic|skill)\b/,
+    'skills/ci-runners/references/blacksmith.md',
   ],
   [
     /ci-doctor\/references\/ci-workflows\b|(?<![\w-])ci-workflows\/TOPIC\.md|(?<![\w-])`?ci-workflows`?('s)? topic\b/,

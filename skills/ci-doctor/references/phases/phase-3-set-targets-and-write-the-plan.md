@@ -42,7 +42,7 @@
    10. Auto-filed flake issues (`fix-flaky-test`).
    11. The standing slow-test campaign (`speed-up-tests`).
 
-   The runner platform is `ci-runners`' (and `blacksmith`'s, on Blacksmith); a test whose value is in doubt goes to `test-audit` before it's cut or merged; a model check or property test, to `proof-tiers`.
+   The runner platform is `ci-runners`'; a test whose value is in doubt goes to `test-audit` before it's cut or merged; a model check or property test, to `proof-tiers`.
 
    Treat our thresholds (5/3/2 minutes, p95 + 15%, 90 s files) as examples to tune, not targets to copy. Prefer existing job dependencies and artifacts. Start setup early with a polling wait only when an approved model shows it wins after idle runner cost and queueing.
    **When the plan changes tests,** recommend two guards with it, each a question for the user: [the tests reviewer](../../../review-gate/references/tests-reviewer.md#without-the-gate) on every pull request that changes tests, which needs no review gate, and [the slow-test note](https://github.com/ref-0/ci-doctor/blob/v0.4.0/scripts/records/README.md#6-the-slow-test-note) once CI prints per-file records. Speed work is where a test loses what it proves, and where a fast file quietly gets slow again.
