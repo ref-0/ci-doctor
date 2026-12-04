@@ -42,8 +42,6 @@ To try it without installing anything, paste this instead:
 Clone https://github.com/ref-0/ci-doctor.git into a folder outside this repo, check out its newest release tag, read its skills/ci-doctor/SKILL.md, and follow it for this repo, starting at the beginning.
 ```
 
-Already have a score from `npx @ref0/ci-doctor` or [ci-doctor.ref0.dev](https://ci-doctor.ref0.dev)? Append `Start from this CI report:` and paste the `<ci-report>` block after either prompt.
-
 **Read-only until you approve.** Your agent maps your stack, measures your CI's median and p90, and writes a plan for you to review. Nothing installs, runs tests, triggers CI, sets up accounts or adds schedules until you say yes.
 
 ## Score your CI
