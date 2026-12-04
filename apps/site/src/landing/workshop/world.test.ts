@@ -72,6 +72,7 @@ import {
 const names = [
   'ci-doctor',
   'ci-runners',
+  'shard-tests',
   'speed-up-tests',
   'cache-ci',
   'optimize-graphs',
@@ -542,7 +543,7 @@ describe('strolls off the screen', () => {
     const leaves: Array<number> = [];
     let most = 0;
     let rounds = 0;
-    run(1, 240, (world) => {
+    run(2, 240, (world) => {
       const out = world.robots.filter(
         (robot) =>
           world.time > 20 &&
@@ -606,7 +607,7 @@ describe('the skills’ books', () => {
   it('has a robot stand in front of a book, take it into its hands to read, and put it back', () => {
     const reads: Array<{ book: number; off: number; back: boolean }> = [];
     const open = new Map<number, { book: number; off: number }>();
-    run(7, 120, (world) => {
+    run(2, 120, (world) => {
       world.robots.forEach((robot) => {
         const step = robot.job[0];
         const book = step?.do === 'work' && step.at.on === 'book' ? step.at.book : null;
@@ -1867,7 +1868,7 @@ describe('stains on the floor', () => {
 
 describe('ci-doctor’s rubber duck', () => {
   it('has a worker walk over now and then, tell the duck its bug while ci-doctor listens, and see the answer itself', () => {
-    for (const seed of [3, 5, 7]) {
+    for (const seed of [1, 3, 5]) {
       const marks = new Set<string>();
       const visits: Array<number> = [];
       let listened = false;

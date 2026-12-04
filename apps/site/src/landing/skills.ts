@@ -2,6 +2,7 @@ import {
   BillIcon,
   CacheIcon,
   CiDoctorIcon,
+  ColumnsIcon,
   EvidenceIcon,
   FlakeIcon,
   KnowledgeIcon,
@@ -37,7 +38,7 @@ const skill = (name: string, icon: Icon, words: string): Skill => ({
 /**
  * Every skill in ci-doctor's `skills/` on `main`, its latest release, each line written here, not
  * copied from the skill's description. The hub first, as
- * the whole plan; then what costs CI most (the bill, tests, installs, runs, flakes); then the rest.
+ * the whole plan; then what costs CI most (the bill, shards, tests, installs, runs, flakes); then the rest.
  */
 export const skills: ReadonlyArray<Skill> = [
   skill(
@@ -49,6 +50,11 @@ export const skills: ReadonlyArray<Skill> = [
     'ci-runners',
     BillIcon,
     'A high bill, or jobs that wait to start: sizes runners, caps spend, compares providers for the same wait, and runs on Blacksmith.',
+  ),
+  skill(
+    'shard-tests',
+    ColumnsIcon,
+    'Shards that end minutes apart: splits the tests by their recorded time, slowest first, so every shard ends together.',
   ),
   skill(
     'speed-up-tests',

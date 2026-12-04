@@ -6,7 +6,7 @@ import type { Skill } from './skills';
 /**
  * Every skill as a card in a grid, each its mark, name and line, linked to its `SKILL.md` on
  * GitHub: one column on a phone, two from 640 px and three from 768 px, where the first, the hub,
- * is two wide, so thirteen skills fill five rows, the last with two in three columns.
+ * is two wide, so fourteen skills fill five rows.
  */
 export function SkillGrid({ skills }: { readonly skills: ReadonlyArray<Skill> }) {
   return (

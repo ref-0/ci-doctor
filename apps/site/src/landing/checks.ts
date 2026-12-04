@@ -55,7 +55,7 @@ const heavy = [
 /**
  * The four shards before ci-doctor: each its tests' range, its slow tests, and its machine. A slow
  * test sits early, mid-run or late, and takes `slices` where any other takes one: speed-up-tests
- * speeds up every one, by varying amounts, to `sped` slices, and ci-runners `moves` those still a
+ * speeds up every one, by varying amounts, to `sped` slices, and shard-tests `moves` those still a
  * little slow onto another shard. Test (3/4) fails on its flaky test, `flaky`.
  */
 const shards: ReadonlyArray<{
@@ -107,7 +107,7 @@ const slowId = ([, key]: Slow) => `slow-${key}`;
 /** The slow tests Pip's change reaches, which speed-up-tests speeds up. */
 const reachedSlow = shards.flatMap(({ slow }) => slow).filter((each) => reaches(slowId(each)));
 
-/** Of those, the ones still a little slow that ci-runners moves onto another shard. */
+/** Of those, the ones still a little slow that shard-tests moves onto another shard. */
 const movable = reachedSlow.filter(([, , , , moves]) => moves);
 
 /** A slow test's cells, its ID once a slice, one cell as wide: `slow-c` four times, once `shrunk` once. */
@@ -132,7 +132,7 @@ const testsOf = (
     .filter(([id]) => !reached || id === undefined || reaches(id));
 
 /**
- * The shards once ci-runners has spread them, as ci-doctor fills them by recorded time: the
+ * The shards once shard-tests has spread them, as ci-doctor fills them by recorded time: the
  * `movable` tests, slowest first, each onto the shard with the least time so far, at its start, so
  * each shard runs its slowest first.
  */
@@ -305,7 +305,7 @@ export const fixes: ReadonlyArray<{
     cells: [flaky],
   },
   {
-    skill: 'ci-runners',
+    skill: 'shard-tests',
     problem: 'The tests still a little slow leave the shards ending unevenly.',
     did: 'It spreads them by their recorded time, slowest first, so the shards end together.',
     does: 'rebalanced',
@@ -323,7 +323,7 @@ export const fixes: ReadonlyArray<{
     skill: 'ci-runners',
     problem:
       'Checks crowds a 2 vCPU machine, Test (4/4) idles on 8, and four shards hold the tests.',
-    did: 'It moves both to 4 vCPU, and spreads the tests over eight 4 vCPU shards by recorded time.',
+    did: 'It moves both to 4 vCPU, and runs the tests on eight 4 vCPU shards instead of four.',
     does: 'resized',
     marks: ['shard-1', 'shard-2', 'shard-3', 'shard-4'],
     machines: ['build', 'shard-4', 'shard-5', 'shard-6', 'shard-7', 'shard-8'],
