@@ -9,7 +9,7 @@ Make CI faster and cost less, without weakening your tests. ci-doctor pairs a lo
 
 We built this over six weeks on a 1.5M-line TypeScript and Rust monorepo where AI agents write most of the code. Across 189 successful first-attempt runs of ready PRs in one week, wall time reached a ~3.2 minute median and ~4.5 minute p90 ([how we got here](docs/pages/19-how-we-got-here.md)).
 
-## Try it in 30 seconds
+## Score your CI
 
 Run the scorer from any GitHub repo checkout (needs Node 24+ and `gh` signed in):
 
