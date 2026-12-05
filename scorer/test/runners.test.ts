@@ -94,6 +94,8 @@ describe('providerOf', () => {
     assert.equal(providerOf(['Checklane-8VCPU-Ubuntu-2404'])?.name, 'Checklane');
     assert.equal(providerOf(['ubuntu-latest']), null);
     assert.equal(providerOf(['boatload']), null);
+    assert.equal(providerOf(['heaven-4vcpu-ubuntu-2404'])?.name, 'Heaven');
+    assert.equal(providerOf(['heavenly']), null);
     assert.equal(providerOf(['warpspeed']), null);
     assert.equal(providerOf(['self-hosted', 'linux']), null);
     assert.equal(providerOf(['self-hosted', 'depot-cache']), null);
@@ -228,6 +230,7 @@ describe('priceOf', () => {
       FlameWill: ['flamewill-4vcpu-16gb-ubuntu-2404', true],
       Jog: ['jog-4vcpu', false],
       FasterCI: ['fasterci-large', false],
+      Latchkey: ['latchkey-medium', true],
     };
 
     assert.deepEqual(
@@ -244,6 +247,7 @@ describe('priceOf', () => {
   it('bills half a minute as run at a provider that bills by the second, and as a whole one where it rounds', () => {
     near(costOf(0.5, priceOf(['jog'])!), 0.0006);
     near(costOf(0.5, priceOf(['flamewill-2vcpu-8gb-ubuntu-2404'])!), 0.0009);
+    near(costOf(0.5, priceOf(['latchkey-small'])!), 0.0025);
   });
 
   it("prices a provider's runner by its rate, its table of sizes or its named sizes", () => {
@@ -282,6 +286,9 @@ describe('priceOf', () => {
     near(usd('flamewill-4vcpu-16gb-ubuntu-2404'), 0.0022);
     near(usd('archil-ubuntu-24.04-8cpu'), 0.018);
     near(usd('homemade-nano'), 0.0002);
+    near(usd('latchkey-medium'), 0.005);
+    near(usd('latchkey-xlarge'), 0.02);
+    near(usd('self-hosted', 'latchkey-large'), 0.01);
   });
 
   it("gives no price where the labels don't say whose runner it is or what size", () => {
@@ -309,6 +316,8 @@ describe('priceOf', () => {
     assert.equal(priceOf(['blaze/macos-26']), null);
     assert.equal(priceOf(['runjob-ubuntu-latest']), null);
     assert.equal(priceOf(['checklane-4vcpu-macos-26']), null);
+    assert.equal(priceOf(['latchkey-integration-xl']), null);
+    assert.equal(priceOf(['heaven-4vcpu-ubuntu-2404']), null);
   });
 
   it('names the day the prices were read and a page for each provider priced', () => {
@@ -320,7 +329,7 @@ describe('priceOf', () => {
 
     assert.equal(PRICES.sources[0][0], 'GitHub');
     assert.equal(pages.get('Checklane'), 'https://checklane.sh/pricing');
-    for (const unpriced of ['Bitrise', 'RunsOn', 'RunJob', 'Blaze', 'Incredibuild'])
+    for (const unpriced of ['Bitrise', 'RunsOn', 'RunJob', 'Blaze', 'Incredibuild', 'Heaven'])
       assert.equal(pages.has(unpriced), false, unpriced);
   });
 });

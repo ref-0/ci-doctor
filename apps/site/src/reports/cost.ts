@@ -256,7 +256,7 @@ const percentile = (values: ReadonlyArray<number>, share: number) => {
 };
 
 /**
- * Each provider's queue across the scored repos that mostly run on it, the most repos first: the
+ * Each provider's queue across the scored repos `rows` give it, the most repos first: the
  * middle repo's queue p90 and the one 9 in 10 are under, since a few repos queue for minutes while
  * most start in seconds, and one figure would hide either. A provider with fewer than
  * `FEWEST_ON_PROVIDER` sits out, since a few repos' queues say little of a provider.

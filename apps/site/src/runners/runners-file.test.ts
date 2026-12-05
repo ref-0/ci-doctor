@@ -1,8 +1,23 @@
 import { describe, expect, it } from 'vite-plus/test';
 
 import { FEATURE_MEANINGS } from './catalogue';
-import { runners } from './runners';
-import { runnersFilePath, runnersJson, runnersMarkdown } from './runners-file';
+import { type RepoOn, runners } from './runners';
+import { runnersFilePath, runnersJson, runnersMarkdown, scoredOf } from './runners-file';
+
+const on = (repo: string, queueP90Sec: number | null): RepoOn => ({
+  repo,
+  score: 80,
+  label: null,
+  minutesShare: 1,
+  queueP50Sec: null,
+  queueP90Sec,
+});
+
+/** Ten repos with a queue on Checklane, from 1 s to 10 s, and three on Jog, too few for a spread. */
+const scored = scoredOf({
+  Checklane: Array.from({ length: 10 }, (_, i) => on(`o/c${i}`, i + 1)),
+  Jog: [on('o/j0', 4), on('o/j1', null), on('o/j2', 600)],
+});
 
 describe('the catalogue for an agent', () => {
   it('is at /runners.json and /runners.md alone', () => {
@@ -13,7 +28,7 @@ describe('the catalogue for an agent', () => {
   });
 
   it('holds every provider as data, with its page, prices and the source of each answer', () => {
-    const { providers, meanings } = JSON.parse(runnersJson());
+    const { providers, meanings } = JSON.parse(runnersJson(scored));
     const checklane = providers.find(({ id }: { id: string }) => id === 'checklane');
 
     expect(providers).toHaveLength(runners.length);
@@ -32,7 +47,7 @@ describe('the catalogue for an agent', () => {
   });
 
   it('is one Markdown table, a row a provider, with ? where its pages don’t say', () => {
-    const markdown = runnersMarkdown();
+    const markdown = runnersMarkdown(scored);
     const rows = markdown.split('\n').filter((line) => line.startsWith('| ['));
 
     expect(rows).toHaveLength(runners.length);
@@ -46,7 +61,7 @@ describe('the catalogue for an agent', () => {
   });
 
   it('holds what runnersbench measured of each provider, with whose numbers they are', () => {
-    const { providers, measured } = JSON.parse(runnersJson());
+    const { providers, measured } = JSON.parse(runnersJson(scored));
     const [checklane] = providers.find(({ id }: { id: string }) => id === 'checklane').measured;
 
     expect(measured).toMatchObject({ by: 'runnersbench', site: 'https://runnersbench.com' });
@@ -58,11 +73,33 @@ describe('the catalogue for an agent', () => {
   });
 
   it('has a Markdown table of the measured runners a system, credited', () => {
-    const markdown = runnersMarkdown();
+    const markdown = runnersMarkdown(scored);
 
     for (const system of ['Linux x64', 'Linux arm64', 'macOS'])
       expect(markdown).toContain(`## Measured: ${system}`);
     expect(markdown).toMatch(/\| Checklane \| `checklane-4vcpu-ubuntu-2404` \| 4 \| /);
     expect(markdown).toContain('Measured by [runnersbench](https://runnersbench.com), not');
+  });
+
+  it('holds each provider’s queue in the scored repos, where enough of them have one', () => {
+    const { providers, scored: about } = JSON.parse(runnersJson(scored));
+    const of = (id: string) => providers.find((each: { id: string }) => id === each.id).scored;
+
+    expect(about.by).toBe('ci-doctor');
+    expect(of('checklane')).toEqual({
+      repos: 10,
+      queueP90Sec: { repos: 10, medianRepo: 5.5, slowestTenth: 9.1 },
+    });
+    expect(of('jog')).toEqual({ repos: 3, queueP90Sec: null });
+    expect(of('monk-ci')).toEqual({ repos: 0, queueP90Sec: null });
+  });
+
+  it('has a Markdown table of the queues in the scored repos, without a provider with too few', () => {
+    const markdown = runnersMarkdown(scored);
+
+    expect(markdown).toContain('## Seen in scored repos');
+    expect(markdown).toMatch(/\| Checklane \| 10 \| 6 s \| 9 s \|/);
+    expect(markdown).not.toMatch(/^\| Jog \|/m);
+    expect(runnersMarkdown(scoredOf({}))).not.toContain('## Seen in scored repos');
   });
 });

@@ -35,7 +35,7 @@ import {
   type RunnersRead,
 } from './runners/runners';
 import { runnersFilePath, runnersJson, runnersMarkdown } from './runners/runners-file';
-import { readRunner, readRunners } from './runners/runners-store';
+import { readRunner, readRunners, readScored } from './runners/runners-store';
 import { origin } from './site';
 
 /** What a page reads of the request: a repo's stored report, on its report page's, and the rest below. */
@@ -138,9 +138,10 @@ export default createServerEntry({
     }
 
     const runnersFile = runnersFilePath(url.pathname);
-    if (runnersFile === 'json') return text(runnersJson(), 'application/json');
+    if (runnersFile === 'json') return text(runnersJson(await readScored()), 'application/json');
 
-    if (runnersFile === 'markdown') return text(runnersMarkdown(), 'text/markdown');
+    if (runnersFile === 'markdown')
+      return text(runnersMarkdown(await readScored()), 'text/markdown');
 
     if (isRunnersPath(url.pathname)) return await render(request, { runners: await readRunners() });
 

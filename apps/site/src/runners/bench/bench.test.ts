@@ -38,7 +38,9 @@ describe('the copy of runnersbench’s medians', () => {
         !/^[\w.@:-]{1,80}$/.test(label) ||
         !/^https:\/\/github\.com\/lockyer-labs\/runnersbench\/actions\/runs\/\d+$/.test(run) ||
         !/^\d{4}-\d\d-\d\d$/.test(measuredOn) ||
-        [cpu, location].some((text) => text !== null && !/^[\w .,()@/+-]{1,80}$/.test(text)),
+        [cpu, location].some(
+          (text) => text !== null && !/^[\p{L}\p{N}_ .,()@/+-]{1,80}$/u.test(text),
+        ),
     );
 
     expect(wrong).toEqual([]);

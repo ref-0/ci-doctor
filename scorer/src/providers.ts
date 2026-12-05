@@ -404,6 +404,22 @@ export const PROVIDERS: ReadonlyArray<Provider> = [
     note: "arm64 is in beta. Its page prices the largest arm64 size at a tenth of the x64 one's, so that size has no price here.",
   },
   {
+    name: 'Latchkey',
+    site: 'https://latchkey.dev',
+    page: 'https://latchkey.dev/pricing',
+    read: '2026-12-04',
+    labels: ['latchkey'],
+    incrementSeconds: 60,
+    sizes: {
+      'latchkey-small': [2, 0.0025],
+      'latchkey-medium': [4, 0.005],
+      'latchkey-large': [8, 0.01],
+      'latchkey-xlarge': [16, 0.02],
+    },
+    custom: '^latchkey-(?!(?:small|medium|large|xlarge)$)',
+    note: 'Needs a plan: Developer is $5 a month with 2,000 small-equivalent minutes, and a minute on medium, large or xlarge counts 2, 4 or 8. A custom runner, `latchkey-` and a name the customer gave it, costs $0.02 a minute whatever its size, so it has no price here.',
+  },
+  {
     name: 'Bitrise',
     site: 'https://bitrise.io',
     page: 'https://bitrise.io/pricing',
@@ -448,5 +464,15 @@ export const PROVIDERS: ReadonlyArray<Provider> = [
     labels: ['incredibuild'],
     incrementSeconds: null,
     note: 'In early access, free for three months, with no price published after.',
+  },
+  {
+    name: 'Heaven',
+    site: 'https://heaven.dev',
+    page: 'https://heaven.dev/pricing',
+    read: '2026-12-04',
+    labels: ['heaven'],
+    incrementSeconds: null,
+    custom: '^heaven\\b',
+    note: 'No price a minute: a block of capacity held by the month or by the hour, billed whether or not jobs run, that runs as many runners as fit in it. A label names a runner the customer registered on one of its machines, not a size.',
   },
 ];

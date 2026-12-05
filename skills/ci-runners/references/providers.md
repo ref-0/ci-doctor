@@ -11,10 +11,10 @@ Part of the [`ci-runners`](../SKILL.md) skill. Everything in this playbook runs 
 
 ## The catalogue
 
-ci-doctor keeps a catalogue of runner providers for GitHub Actions, each read from the provider's own pages, with [runnersbench](https://runnersbench.com)'s measurements of their runners:
+ci-doctor keeps a catalogue of runner providers for GitHub Actions, each read from the provider's own pages, with [runnersbench](https://runnersbench.com)'s measurements of their runners, refreshed weekly, and how long jobs waited for them in the repos ci-doctor has scored:
 
-- [`/runners.md`](https://ci-doctor.ref0.dev/runners.md): one table, short enough to read whole. Each provider's list price for 4 vCPUs of Linux, whether it bills by the second or the minute, the systems it runs, what it keeps between jobs and what an agent can read it through, then the measured runners by system.
-- [`/runners.json`](https://ci-doctor.ref0.dev/runners.json): the same as data, with every size's price, the page each answer came from, every median, and each median against GitHub's own runner of the same system (`timesGithub`, above 1 being better).
+- [`/runners.md`](https://ci-doctor.ref0.dev/runners.md): one table, short enough to read whole. Each provider's list price for 4 vCPUs of Linux, whether it bills by the second or the minute, the systems it runs, what it keeps between jobs and what an agent can read it through, then the measured runners by system, then each provider's queue in the scored repos.
+- [`/runners.json`](https://ci-doctor.ref0.dev/runners.json): the same as data, with every size's price, the page each answer came from, every median, each median against GitHub's own runner of the same system (`timesGithub`, above 1 being better), and each provider's `scored` repos with the spread of their queue p90 on its runners.
 - `https://ci-doctor.ref0.dev/runners/<id>`: one provider's page, and `/runners?with=<id>,<id>&side=1` two to four side by side, for the user to read.
 
 Fetch it when choosing, and never quote a price, a feature or a speed from memory. A `?` there means the provider's pages don't say, which isn't a no: read its docs or ask it. Offline, say the catalogue couldn't be read, and compare only from pages the user gives you.
@@ -37,7 +37,7 @@ We like [Blacksmith](https://blacksmith.sh) and [Checklane](https://checklane.sh
 
    | What limits the run | Read in the catalogue |
    | --- | --- |
-   | Jobs wait to start | `queueSec`, after ruling out the repo's own causes ([queues](queues.md)) |
+   | Jobs wait to start | `scored.queueP90Sec` across real repos, then `queueSec`, after ruling out the repo's own causes ([queues](queues.md)) |
    | Compiles and tests that use every core | `cpuMulti`, `redisBuildSec` |
    | Single-threaded steps | `cpuSingle` |
    | Installs and cache restores | `cacheRestoreSec`, `seqWriteMbSec`, persistent disks, a cache near the runner |
@@ -46,7 +46,7 @@ We like [Blacksmith](https://blacksmith.sh) and [Checklane](https://checklane.sh
 
 4. **Price each candidate** as a monthly projection from the repo's own job minutes: minutes at the size's price, each job rounded up to the minute where the provider bills that way, and scaled by `timesGithub` only for the jobs that measurement limits. Show the arithmetic. Add what a list price leaves out, and price the optimization period too, which costs more before it costs less ([billing](billing.md#the-cost-of-getting-fast)).
 5. **Weigh a mix.** Most jobs can go to the cheapest runner that fits while the few that need macOS, arm64 or a kept disk stay on a provider that has them. Each extra provider is another app to install, bill to watch and label to keep right, so say what the mix saves against that.
-6. **Recommend, with the evidence.** Name the pick and the runner-up, the numbers behind each, what's unknown, and what would change the answer. The measurements are runnersbench's: a few runs on one day of its jobs, not this repo's. They say who to try, not who wins.
+6. **Recommend, with the evidence.** Name the pick and the runner-up, the numbers behind each, what's unknown, and what would change the answer. The measurements are runnersbench's: a few runs on one day of its jobs, not this repo's. The scored repos' queues are real jobs, but other repos' at other loads. Both say who to try, not who wins.
 7. **Try before moving.** If the user says yes, move one workflow, keep each job at its current size, and compare like runs of the repo's own tests. Then resize from measurements, as [sizing](sizing.md) says.
 
 If the user declines, plan on the current runners and keep every other change provider-neutral. Off GitHub Actions the catalogue doesn't apply: compare only what the user's provider offers. A provider's CLI, MCP server, account and setup are needed only for the option selected; where it has one, read the repo's own job data through it.

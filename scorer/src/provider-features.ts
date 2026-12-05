@@ -1198,6 +1198,66 @@ export const FEATURES: Readonly<Record<string, Features>> = {
       source: 'https://fasterci.com/docs/ephemeral-runners/',
     },
   },
+  Latchkey: {
+    docs: 'https://latchkey.dev/documentation',
+    llmsTxt: 'https://latchkey.dev/llms.txt',
+    systems: { linuxX64: true, linuxArm64: false, windows: false, macos: false, gpu: false },
+    dockerLayerCache: {
+      value: false,
+      how: 'latchkey-dev/docker-cache-action@v1 wraps buildx with a layer cache in a container registry Latchkey runs for each organization; the runner keeps nothing.',
+      source: 'https://latchkey.dev/documentation/docker-layer-caching',
+    },
+    persistentDisks: {
+      value: false,
+      how: 'Each runner and its disk are destroyed after its one job; nothing on the machine carries into the next.',
+      source: 'https://latchkey.dev/documentation/runners-overview',
+    },
+    cacheBackend: {
+      value: true,
+      how: "Replace actions/cache with latchkey-dev/cache-action@v1's restore and save steps, stored in the runner's region; restore-keys isn't supported and entries expire after 14 days.",
+      source: 'https://latchkey.dev/documentation/dependency-caching',
+    },
+    staticIps: {
+      value: false,
+      how: 'Each runner leaves from its own public IPv4 address, different for every machine, so there is no fixed address to allow-list.',
+      source: 'https://latchkey.dev/documentation/security-architecture',
+    },
+    spendLimit: {
+      value: 'cap',
+      how: 'An owner or admin sets a monthly dollar limit on the Billing page; at it Latchkey refuses new jobs, holds queued ones and stops running ones.',
+      source: 'https://latchkey.dev/documentation/runner-limits',
+    },
+    mcp: {
+      value: true,
+      how: 'Thirty tools behind a workspace API key: failed runs, failure bundles, run status, log tails, jobs with their cost, and one-off jobs.',
+      url: 'https://latchkey.dev/mcp',
+      source: 'https://latchkey.dev/documentation/connect-your-ai-agent',
+    },
+    cli: {
+      value: true,
+      how: '@latchkeydev/cli runs one-off jobs, reads their status, logs and list, and waits on the runs of a commit or pull request.',
+      source: 'https://latchkey.dev/documentation/latchkey-cli-commands',
+    },
+    api: {
+      value: true,
+      how: "The Jobs API lists jobs and reads a job's status, logs and batch, with an OpenAPI 3.1 spec; it isn't said to cover GitHub Actions jobs.",
+      url: 'https://latchkey.dev/openapi.json',
+      source: 'https://latchkey.dev/llms.txt',
+    },
+    freeTier: {
+      text: 'A 30-day trial of Launch with 4,000 small-equivalent minutes and no card; every plan after it is paid, with 2,000 to 6,000 minutes included.',
+      source: 'https://latchkey.dev/documentation/plans-and-trial',
+    },
+    concurrency: {
+      text: 'Busy runners per workspace: Developer 20, Launch 40, Scale 80, Enterprise by contract.',
+      source: 'https://latchkey.dev/documentation/runner-limits',
+    },
+    regions: { text: 'AWS us-east-1', source: 'https://latchkey.dev/documentation/runner-limits' },
+    isolation: {
+      text: 'A dedicated EC2 VM per job with its own kernel and encrypted disk, terminated with its disk after the job.',
+      source: 'https://latchkey.dev/security',
+    },
+  },
   Bitrise: {
     docs: 'https://docs.bitrise.io',
     llmsTxt: 'https://bitrise.io/llms.txt',
@@ -1378,5 +1438,71 @@ export const FEATURES: Readonly<Record<string, Features>> = {
       text: "Free for the first 3 months; marketing states '$0 / 3 months free then you decide'.",
       source: 'https://www.incredibuild.com/ci-runners',
     },
+  },
+  Heaven: {
+    docs: 'https://heaven.dev/docs',
+    llmsTxt: 'https://heaven.dev/llms.txt',
+    systems: { linuxX64: true, linuxArm64: false, windows: false, macos: false, gpu: false },
+    dockerLayerCache: {
+      value: true,
+      how: "Docker's data stays on a runner's machine between jobs, on its disk on the default image, while the machine is kept rather than made for each job.",
+      source: 'https://heaven.dev/docs/ci-runners',
+    },
+    persistentDisks: {
+      value: true,
+      how: 'A machine keeps its disk until it is deleted, so a runner keeps its caches between runs.',
+      source: 'https://heaven.dev/',
+    },
+    staticIps: {
+      value: true,
+      how: 'A static IPv4 address, $7.50 a month, attaches to a machine, a pool or the whole organization.',
+      source: 'https://heaven.dev/docs/ports',
+    },
+    sshDebug: {
+      value: true,
+      how: 'Open a shell on a machine over SSH, from an editor or from a browser terminal.',
+      source: 'https://heaven.dev/docs/connecting',
+    },
+    spendLimit: {
+      value: 'cap',
+      how: 'A monthly spending cap stops pay-as-you-go capacity once reached; monthly blocks still renew.',
+      source: 'https://heaven.dev/docs/billing',
+    },
+    ownCloud: {
+      value: false,
+      how: 'Heaven runs the machines, only on its own servers in Montreal.',
+      source: 'https://heaven.dev/compare/heaven-vs-northflank',
+    },
+    mcp: {
+      value: true,
+      how: "Hosted and local MCP servers read this month's cost and each machine's CPU and memory history; Heaven keeps no record of jobs.",
+      url: 'https://heaven.dev/mcp',
+      source: 'https://heaven.dev/docs/mcp',
+    },
+    cli: {
+      value: true,
+      how: "`heaven billing cost` reads this month's cost by day and pool, and the CLI reads each machine's usage history; there are no jobs to read.",
+      source: 'https://heaven.dev/docs/cli',
+    },
+    api: {
+      value: true,
+      how: "An HTTP API reads this month's cost by day and pool and a machine's CPU, memory, disk and network history; there are no job endpoints.",
+      url: 'https://heaven.dev/docs/reference/computers/usage',
+      source: 'https://heaven.dev/docs/reference/billing/cost',
+    },
+    freeTier: {
+      text: '$5 welcome credit, expiring after 30 days: one pool of 2 vCPUs and 8 GiB until funds are added.',
+      source: 'https://heaven.dev/docs/billing',
+    },
+    concurrency: {
+      text: 'A block runs as many machines as fit in it; a pool may use up to twice its vCPUs while the server is idle.',
+      source: 'https://heaven.dev/pricing',
+    },
+    regions: { text: 'Montreal, Canada', source: 'https://heaven.dev/docs/performance' },
+    isolation: {
+      text: "Each machine is a hardware virtual machine with its own kernel; other accounts' machines never share a core at the same time.",
+      source: 'https://heaven.dev/docs/security',
+    },
+    soc2: { text: 'No SOC 2 report or other certification yet', source: 'https://heaven.dev/docs/security' },
   },
 };

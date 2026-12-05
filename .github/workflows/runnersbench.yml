@@ -1,0 +1,157 @@
+# Copies runnersbench's medians into the site once a week, as a pull request: Mondays at 06:17 UTC, or by hand from
+# the Actions tab. It downloads https://runnersbench.com/data.json and rewrites apps/site/src/runners/bench/runnersbench.ts
+# with refresh.ts, which stops on a field of a shape it doesn't expect.
+#
+# refresh.ts also names what the catalogue should look at: a provider runnersbench measures that it doesn't hold, which
+# the copy leaves out until someone adds it, a measured label it gives no price, and a price more than 5% apart from
+# runnersbench's. Each gets an issue, once: an issue of the same title, open or closed, stops another.
+#
+# With the copy unchanged, it stops there. Otherwise it runs the site's tests, pushes branch runnersbench/refresh and
+# opens a pull request from it, or updates the one open already, its body saying whether the tests passed and linking
+# the issues. A failed test fails the job too, so the run shows red. Once anyone else has pushed to the branch, a later
+# week leaves it alone and comments instead.
+#
+# A pull request GITHUB_TOKEN opens starts no other workflow, so ci.yml and title.yml don't run on it: this job ran the
+# site's tests, and a push to the branch by anyone else runs them all. GitHub Actions must be allowed to create pull
+# requests, in the repo's Settings, Actions, General.
+name: runnersbench
+
+on:
+  schedule:
+    - cron: '17 6 * * 1'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: runnersbench
+  cancel-in-progress: false
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  refresh:
+    name: Refresh runnersbench's medians
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: write
+      issues: write
+      pull-requests: write
+    env:
+      BRANCH: runnersbench/refresh
+      COPY: apps/site/src/runners/bench/runnersbench.ts
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 24
+          package-manager-cache: false
+      # As ci.yml installs: pnpm at the root package.json's version, then the workspace as its lockfile pins it.
+      - name: Install
+        env:
+          VP_GIT_HOOKS: '0'
+        run: |
+          npm install --global --no-audit --no-fund "$(jq -r .packageManager package.json)"
+          pnpm install --frozen-lockfile
+      - name: Download and rewrite the copy
+        id: refresh
+        run: |
+          curl -fsS --retry 3 https://runnersbench.com/data.json -o "$RUNNER_TEMP/data.json"
+          node apps/site/src/runners/bench/refresh.ts "$RUNNER_TEMP/data.json" "$RUNNER_TEMP/findings.json"
+          pnpm exec vp check --fix "$COPY"
+          echo "on=$(grep -oE "generatedOn: '[0-9-]+'" "$COPY" | grep -oE '[0-9]{4}-[0-9-]+')" >> "$GITHUB_OUTPUT"
+          if git diff --quiet; then
+            echo "The copy holds runnersbench's newest medians already."
+            echo "changed=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "changed=true" >> "$GITHUB_OUTPUT"
+          fi
+      - name: Open an issue for each finding
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          RUN: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          findings="$RUNNER_TEMP/findings.json"
+          gh issue list --repo "$REPO" --state all --search 'runnersbench in:title' --limit 500 --json title,url > "$RUNNER_TEMP/existing.json"
+          : > "$RUNNER_TEMP/issues.md"
+
+          for i in $(seq 0 $(( $(jq length "$findings") - 1 ))); do
+            title="$(jq -r ".[$i].title" "$findings")"
+            url="$(jq -r --arg title "$title" 'map(select(.title == $title))[0].url // empty' "$RUNNER_TEMP/existing.json")"
+            if [ -z "$url" ]; then
+              { jq -r ".[$i].body" "$findings"; echo; echo "Found by [the weekly runnersbench refresh]($RUN)."; } > "$RUNNER_TEMP/issue.md"
+              url="$(gh issue create --repo "$REPO" --title "$title" --body-file "$RUNNER_TEMP/issue.md")"
+              echo "Opened $url"
+            fi
+            echo "- [$title]($url)" >> "$RUNNER_TEMP/issues.md"
+          done
+      - name: The site's tests
+        id: tests
+        if: ${{ steps.refresh.outputs.changed == 'true' }}
+        continue-on-error: true
+        run: pnpm exec vp test run 2>&1 | tee "$RUNNER_TEMP/tests.txt"
+      - name: Open or update the pull request
+        if: ${{ steps.refresh.outputs.changed == 'true' }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          ON: ${{ steps.refresh.outputs.on }}
+          TESTS: ${{ steps.tests.outcome }}
+          RUN: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          title="chore(site): runnersbench's medians of $ON"
+          open="$(gh pr list --repo "$REPO" --head "$BRANCH" --state open --json number --jq '.[0].number')"
+
+          if git fetch --quiet origin "$BRANCH" 2> /dev/null &&
+            git log --format=%ae "origin/main..FETCH_HEAD" | grep -qv 'github-actions\[bot\]'; then
+            echo "Someone else pushed to $BRANCH: leaving it, and saying so."
+            [ -z "$open" ] || gh pr comment "$open" --repo "$REPO" \
+              --body "runnersbench has medians of $ON. This branch has commits from someone else, so the weekly refresh left it alone: rerun \`refresh.ts\` on it, as [its run]($RUN) did."
+            exit 0
+          fi
+
+          {
+            echo "runnersbench's [\`data.json\`](https://runnersbench.com/data.json) of $ON, copied by \`refresh.ts\` into \`$COPY\` by [this week's run]($RUN)."
+            echo
+            if [ "$TESTS" = success ]; then
+              echo "**The site's tests passed** on the new copy. Read the diff for a runner that moved a lot before merging."
+            else
+              echo "**The site's tests failed** on the new copy: fix them on this branch."
+              echo
+              echo '```'
+              grep -E 'FAIL|AssertionError|Tests ' "$RUNNER_TEMP/tests.txt" | head -n 20 || true
+              echo '```'
+            fi
+            if [ -s "$RUNNER_TEMP/issues.md" ]; then
+              echo
+              echo "What the catalogue should look at, each an issue:"
+              echo
+              cat "$RUNNER_TEMP/issues.md"
+            fi
+            echo
+            echo "ci.yml and title.yml don't run on a pull request this workflow opens; a push to this branch runs them."
+          } > "$RUNNER_TEMP/body.md"
+
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898299+github-actions[bot]@users.noreply.github.com'
+          git switch --quiet -c "$BRANCH"
+          git commit --quiet --no-verify -am "$title"
+          git push --force "https://x-access-token:${GH_TOKEN}@github.com/${REPO}.git" "HEAD:refs/heads/$BRANCH"
+
+          if [ -z "$open" ]; then
+            gh pr create --repo "$REPO" --base main --head "$BRANCH" --title "$title" --body-file "$RUNNER_TEMP/body.md"
+          else
+            gh pr edit "$open" --repo "$REPO" --title "$title" --body-file "$RUNNER_TEMP/body.md"
+          fi
+      - name: The tests passed
+        if: ${{ steps.refresh.outputs.changed == 'true' }}
+        env:
+          TESTS: ${{ steps.tests.outcome }}
+        run: '[ "$TESTS" = success ]'

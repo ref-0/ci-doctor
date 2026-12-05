@@ -31,7 +31,7 @@ Part of the [`ci-runners`](../SKILL.md) skill. [Guide section 2](https://ci-doct
 
 ## Fixes
 
-- **For the provider:** move to one that starts jobs in seconds, priced as a monthly projection like any runner change ([providers](providers.md#choosing)). The catalogue's `queueSec` says how long each provider's runner took to start in a benchmark, which picks who to try. Measure queue time on both before deciding.
+- **For the provider:** move to one that starts jobs in seconds, priced as a monthly projection like any runner change ([providers](providers.md#choosing)). The catalogue's `scored.queueP90Sec` says how long jobs waited for each provider in the repos ci-doctor scored, and its `queueSec` how long one runner took to start in a benchmark, which pick who to try. Measure queue time on both before deciding.
 - **For a full pool, a concurrency limit or fan-out:** shorten the jobs that hold its slots, since a shorter job frees its runner sooner; cancel superseded runs and skip drafts ([guide section 4](https://ci-doctor.ref0.dev/guide/docs/pages/04-run-only-what-a-change-can-reach.md)), start fewer jobs per push (merge tiny jobs, size shards from measured time as [sizing](sizing.md#shards-against-a-runners-size) says, and move broad checks to a sweep), then raise the limit if it's still the limit. A higher plan or more concurrency is recurring spend: the user decides.
 - **For labels:** match each `runs-on` to a label a runner carries, and drop labels no pool serves.
 - **For Blacksmith:** as [Blacksmith's setup](blacksmith/setup.md) says, install its GitHub app on every repo that uses a `blacksmith-*` label, and take `;scheduling=flex` off jobs people wait on.

@@ -9,6 +9,7 @@ import {
   usesBy,
   usesSql,
 } from './runners';
+import { type Scored, scoredOf } from './runners-file';
 
 const readUses = async () => {
   const { results } = await env.DB.prepare(usesSql).all<StoredUse>();
@@ -22,3 +23,6 @@ export const readRunners = async (): Promise<RunnersRead> => countsOf(await read
 /** What the page of the provider named `name` reads of the store: the scored repos on it, from D1. */
 export const readRunner = async (name: string): Promise<RunnerRead> =>
   reposOn(await readUses(), name);
+
+/** What `/runners.json` and `/runners.md` read of the store: the scored repos on each provider and their queue, from D1. */
+export const readScored = async (): Promise<Scored> => scoredOf(await readUses());

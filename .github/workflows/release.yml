@@ -8,8 +8,9 @@
 #
 # Any other pull request into main, or merge to main, finds its version tagged already, and the plan skips the
 # rest. It has no paths filter: GitHub matches one against only the first 300 changed files, and a release can
-# change more. The other workflows are title.yml, which checks a pull request's title, and ci.yml, which checks
-# the site, apps/site; contributors run `node scripts/check.ts` before pushing.
+# change more. The other workflows are title.yml, which checks a pull request's title, ci.yml, which checks the
+# site, apps/site, and runnersbench.yml, which opens a weekly pull request with runnersbench's newest medians;
+# contributors run `node scripts/check.ts` before pushing.
 #
 # A version npm has is never published again, so rerunning a half-done release, its failed jobs or all of them,
 # publishes or tags only what's left.
