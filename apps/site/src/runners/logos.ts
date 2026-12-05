@@ -11,10 +11,12 @@ import fasterci from './logos/fasterci.svg?url';
 import flamewill from './logos/flamewill.png?url';
 import github from './logos/github.svg?url';
 import groundbox from './logos/groundbox.svg?url';
+import heaven from './logos/heaven.svg?url';
 import homemade from './logos/homemade.png?url';
 import incredibuild from './logos/incredibuild.png?url';
 import instabox from './logos/instabox.svg?url';
 import jog from './logos/jog.svg?url';
+import latchkey from './logos/latchkey.svg?url';
 import luxor from './logos/luxor.svg?url';
 import monkCi from './logos/monk-ci.svg?url';
 import namespace from './logos/namespace.svg?url';
@@ -55,10 +57,12 @@ export const logos: ReadonlyMap<string, Logo> = new Map<string, Logo>([
   ['flamewill', { src: flamewill, ground: 'own' }],
   ['github', { src: github, ground: 'light' }],
   ['groundbox', { src: groundbox, ground: 'own' }],
+  ['heaven', { src: heaven, ground: 'light' }],
   ['homemade', { src: homemade, ground: 'own' }],
   ['incredibuild', { src: incredibuild, ground: 'light' }],
   ['instabox', { src: instabox, ground: 'own' }],
   ['jog', { src: jog, ground: 'own' }],
+  ['latchkey', { src: latchkey, ground: 'own' }],
   ['luxor', { src: luxor, ground: 'dark' }],
   ['monk-ci', { src: monkCi, ground: 'own' }],
   ['namespace', { src: namespace, ground: 'light' }],
