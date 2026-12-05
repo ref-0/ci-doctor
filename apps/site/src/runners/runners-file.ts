@@ -1,3 +1,9 @@
+import {
+  FEWEST_ON_PROVIDER,
+  type ProviderQueue,
+  providerQueues,
+  secondsWords,
+} from '../reports/cost';
 import { origin } from '../site';
 import { COMPARED_VCPUS, FEATURE_MEANINGS, type FeatureKey, FEATURES_READ } from './catalogue';
 import {
@@ -13,7 +19,15 @@ import {
   metrics,
   shownMetrics,
 } from './bench/bench';
-import { type Answer, perMinuteWords, type Runner, runners, systemWords } from './runners';
+import {
+  type Answer,
+  countsOf,
+  perMinuteWords,
+  type Runner,
+  runners,
+  systemWords,
+  type Uses,
+} from './runners';
 
 const files: ReadonlyMap<string, 'json' | 'markdown'> = new Map([
   ['/runners.json', 'json'],
@@ -47,11 +61,51 @@ const measuredJson = (runner: Measured) => ({
 });
 
 /**
+ * What the files read of the store: how many scored repos run jobs on each provider, by its name,
+ * and how long their jobs waited for its runners, for each provider with enough of them.
+ */
+export interface Scored {
+  readonly repos: Readonly<Record<string, number>>;
+  readonly queues: ReadonlyArray<ProviderQueue>;
+}
+
+/** The scored repos on each provider, and their queue there: each repo's own queue p90 on its runners. */
+export const scoredOf = (uses: Uses): Scored => ({
+  repos: countsOf(uses).counts,
+  queues: providerQueues(
+    Object.entries(uses).flatMap(([provider, on]) =>
+      on.flatMap(({ queueP90Sec }) => (queueP90Sec === null ? [] : [{ provider, queueP90Sec }])),
+    ),
+  ),
+});
+
+const queueOf = ({ queues }: Scored, name: string) =>
+  queues.find(({ provider }) => provider === name);
+
+/** A provider's scored repos as the JSON holds them: how many, and their queue p90's spread, or null. */
+const scoredJson = (scored: Scored, name: string) => {
+  const queue = queueOf(scored, name);
+
+  return {
+    repos: scored.repos[name] ?? 0,
+    queueP90Sec:
+      queue === undefined
+        ? null
+        : {
+            repos: queue.repos,
+            medianRepo: Number(queue.middleSec.toFixed(1)),
+            slowestTenth: Number(queue.slowSec.toFixed(1)),
+          },
+  };
+};
+
+/**
  * The catalogue as JSON: what each answer claims, then every provider with its prices, its billing,
  * the systems it runs, its answers, each with the page that gives it, and what runnersbench measured
- * of its runners. An answer left out means the provider's pages don't say.
+ * of its runners, then what ci-doctor saw of it in the repos it scored. An answer left out means the
+ * provider's pages don't say.
  */
-export const runnersJson = () =>
+export const runnersJson = (scored: Scored) =>
   JSON.stringify(
     {
       page: `${origin}/runners`,
@@ -72,6 +126,10 @@ export const runnersJson = () =>
           means,
         })),
       },
+      scored: {
+        by: 'ci-doctor',
+        note: `From the repos ci-doctor has scored, each by its newest report: real jobs, not a benchmark. repos is how many run jobs on the provider's runners. queueP90Sec spreads each repo's own queue p90 on them: medianRepo is the middle repo's, slowestTenth the one 9 in 10 repos are under, both in seconds; null with fewer than ${FEWEST_ON_PROVIDER} repos.`,
+      },
       providers: runners.map((runner) => ({
         id: runner.id,
         name: runner.name,
@@ -88,6 +146,7 @@ export const runnersJson = () =>
         note: runner.note ?? null,
         features: runner.features,
         measured: measuredOf(runner.id).map(measuredJson),
+        scored: scoredJson(scored, runner.name),
       })),
     },
     null,
@@ -173,11 +232,35 @@ const measuredTable = (system: (typeof benchSystems)[number]) => {
   ];
 };
 
+/** How long jobs waited for each provider's runners in the scored repos, a row a provider with enough of them. */
+const scoredTable = ({ queues }: Scored) => {
+  if (queues.length === 0) return [];
+
+  return [
+    '## Seen in scored repos',
+    '',
+    `How long jobs waited for each provider's runners in the repos ci-doctor has scored, by each repo's own queue p90 in its newest report: real jobs, not a benchmark. A provider with fewer than ${FEWEST_ON_PROVIDER} such repos is left out.`,
+    '',
+    row(['Provider', 'Repos', 'Queue p90, median repo', 'Queue p90, 1 in 10 repos over']),
+    row(['---', '---:', '---:', '---:']),
+    ...queues.map((queue) =>
+      row([
+        queue.provider,
+        String(queue.repos),
+        secondsWords(queue.middleSec),
+        secondsWords(queue.slowSec),
+      ]),
+    ),
+    '',
+  ];
+};
+
 /**
  * The catalogue as Markdown, short enough for an agent to read whole: one table, a row a provider,
- * then what each column claims. `?` is a provider whose pages don't say, which isn't a no.
+ * then what each column claims, runnersbench's measurements and the queues in the scored repos.
+ * `?` is a provider whose pages don't say, which isn't a no.
  */
-export const runnersMarkdown = () =>
+export const runnersMarkdown = (scored: Scored) =>
   [
     '# Runners for GitHub Actions',
     '',
@@ -212,6 +295,7 @@ export const runnersMarkdown = () =>
     ...benchSystems.flatMap(measuredTable),
     `Measured by [${BENCH.name}](${BENCH.site}), not ci-doctor, as of ${BENCH.generatedOn}: median of a few runs per runner (a point-in-time snapshot, not a long-term average). Lower is better for seconds and cost; higher is better for the rest. Build is compiling Redis across all cores, priced at list rate using the provider's billing increment. All metrics are in [/runners.json](${origin}/runners.json).`,
     '',
+    ...scoredTable(scored),
     'You don’t need one provider for every job: run most jobs on the lowest-cost fit and route macOS, arm64 or persistent-disk jobs to a provider that supports them.',
     '',
   ].join('\n');
