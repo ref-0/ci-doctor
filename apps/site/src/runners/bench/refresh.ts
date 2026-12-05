@@ -7,6 +7,8 @@ import { readFileSync, writeFileSync } from 'node:fs';
  *   curl -fsS https://runnersbench.com/data.json -o /tmp/runnersbench/data.json
  *   node apps/site/src/runners/bench/refresh.ts /tmp/runnersbench/data.json
  *
+ * `.github/workflows/runnersbench.yml` does this every Monday and opens a pull request with the result.
+ *
  * The file is someone else's, so only the fields below are copied, each checked for its shape, and
  * `bench.test.ts` checks the result again. A provider the catalogue doesn't hold fails that test:
  * add it to the catalogue, or to `outside` here.
@@ -87,8 +89,9 @@ const rounded = (value: number | null | undefined) => {
   return Number(value.toPrecision(7));
 };
 
+/** A CPU's or a place's name: letters in any script, as a city's can be, digits and plain punctuation. */
 const plain = (text: string, what: string) =>
-  /^[\w .,()@/+-]{1,80}$/.test(text) ? text : fail(`${what} of ${JSON.stringify(text)}`);
+  /^[\p{L}\p{N}_ .,()@/+-]{1,80}$/u.test(text) ? text : fail(`${what} of ${JSON.stringify(text)}`);
 
 const runnerOf = (theirs: Theirs) => {
   const system = systems.get(theirs.platform) ?? fail(`a platform of ${theirs.platform}`);
