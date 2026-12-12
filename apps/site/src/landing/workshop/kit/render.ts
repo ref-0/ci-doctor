@@ -25,10 +25,14 @@ import {
   PlaneGeometry,
   PMREMGenerator,
   PointLight,
+  Points,
+  PointsMaterial,
   type RenderItem,
   Scene,
   ShaderMaterial,
   SpotLight,
+  Sprite,
+  SpriteMaterial,
   Texture,
   Vector2,
   Vector3,
@@ -438,15 +442,35 @@ const cardsOf = (materials: ReadonlyArray<Material>) => {
   return cards;
 };
 
-/** Waits for the next frame, so work done a piece at a time never fills one. */
-const nextFrame = () =>
-  new Promise<void>((resolve) => {
-    requestAnimationFrame(() => resolve());
+/** Yields while building a late model, even if leaving the page means its next frame never runs. */
+export const nextFrame = (signal: AbortSignal) =>
+  new Promise<void>((resolve, reject) => {
+    signal.throwIfAborted();
+    const frame = requestAnimationFrame(() => {
+      signal.removeEventListener('abort', cancel);
+      resolve();
+    });
+    const cancel = () => {
+      cancelAnimationFrame(frame);
+      reject(signal.reason);
+    };
+
+    signal.addEventListener('abort', cancel, { once: true });
   });
 
-/** The textures a material draws with, where it's one of the two kinds the workshop is made of. */
+/** The textures on a workshop material, including pictures read by the custom shaders. */
 const mapsOf = (material: Material): ReadonlyArray<Texture | null> => {
-  if (material instanceof MeshBasicMaterial) return [material.map, material.alphaMap];
+  if (material instanceof ShaderMaterial)
+    return Object.values(material.uniforms).flatMap(({ value }) =>
+      value instanceof Texture ? [value] : [],
+    );
+
+  if (
+    material instanceof MeshBasicMaterial ||
+    material instanceof PointsMaterial ||
+    material instanceof SpriteMaterial
+  )
+    return [material.map, material.alphaMap];
 
   if (!(material instanceof MeshStandardMaterial)) return [];
 
@@ -460,19 +484,57 @@ const mapsOf = (material: Material): ReadonlyArray<Texture | null> => {
   ];
 };
 
-/** Each texture the meshes under a part draw with, once. */
-const texturesIn = (part: Object3D): ReadonlyArray<Texture> => {
-  const found = new Set<Texture>();
-  part.traverse((object) => {
-    if (!(object instanceof Mesh)) return;
+/** Take each drawing once. Colour, bump, roughness and metalness can all share one sheet. */
+const texturesIn = (root: Object3D) => {
+  const textures = new Set<Texture>();
+  root.traverse((object) => {
+    if (!(object instanceof Mesh || object instanceof Points || object instanceof Sprite)) return;
 
     const materials: ReadonlyArray<Material> = [object.material].flat();
     materials.flatMap(mapsOf).forEach((texture) => {
-      if (texture !== null) found.add(texture);
+      if (texture !== null) textures.add(texture);
     });
   });
 
-  return [...found];
+  return textures;
+};
+
+/** Sends each map once, one per frame, while the workshop is still open. */
+export const warmTextures = async (
+  renderer: Pick<WebGLRenderer, 'initTexture'>,
+  root: Object3D,
+  signal: AbortSignal,
+) => {
+  for (const texture of texturesIn(root)) {
+    signal.throwIfAborted();
+    renderer.initTexture(texture);
+    await nextFrame(signal);
+  }
+};
+
+/** The scene's own assets after the batch and effects passes have removed their private meshes. */
+export const disposeModels = (root: Object3D, spare: Iterable<Texture>) => {
+  const textures = texturesIn(root);
+
+  for (const texture of spare) textures.add(texture);
+
+  const geometries = new Set<Pick<BufferGeometry, 'dispose'>>();
+  const finishes = new Set<Material>();
+  root.traverse((child) => {
+    if (!(child instanceof Mesh || child instanceof Points || child instanceof Sprite)) return;
+
+    if (child instanceof InstancedMesh) child.dispose();
+
+    if (!(child instanceof Sprite) && child.geometry instanceof BufferGeometry)
+      geometries.add(child.geometry);
+
+    const materials: ReadonlyArray<Material> = [child.material].flat();
+    materials.forEach((each) => finishes.add(each));
+  });
+
+  geometries.forEach((geometry) => geometry.dispose());
+  finishes.forEach((finish) => finish.dispose());
+  textures.forEach((texture) => texture.dispose());
 };
 
 /**
@@ -521,7 +583,7 @@ const studioOf = () => {
   const studio = new Scene();
   const room = new Mesh(
     new BoxGeometry(30, 16, 30),
-    new MeshBasicMaterial({ color: '#16181a', side: BackSide }),
+    new MeshBasicMaterial({ color: '#424952', side: BackSide }),
   );
   room.position.y = 5;
   studio.add(room);
@@ -533,6 +595,8 @@ const studioOf = () => {
     [[1.4, 12], [-12, 5, 0], 0, '#ffffff', 3.4],
     [[1.4, 12], [12, 5, 0], 0, '#ffffff', 3.4],
     [[12, 3.5], [0, 3, 14], 0, '#ffe2bd', 1.5],
+    [[8, 1.6], [-10, 1.2, 4], 0, '#cfe3ff', 1.2],
+    [[9, 1.4], [4, -1, 12], 0, '#bfdaff', 0.85],
     [[12, 3.5], [0, 4, -14], 0, '#c2d6ff', 1.2],
   ];
   panels.forEach(([[width, height], [x, y, z], tilt, color, strength]) => {
@@ -553,13 +617,17 @@ const studioOf = () => {
 
 /**
  * How lit the workshop is: `day` 1 at noon and 0 at night, each circuit of lamps from 0 off to 1
- * on, how much a cloud over the sun dims the daylight, from 0 not at all, and how far the camera
+ * on, how far across to aim the overhead light at night, how much a cloud over the sun dims
+ * the daylight, from 0 not at all, and how far the camera
  * has gone below, to the stop under the workshop, 0 not at all to 1 down there, where the same
  * lights shine as bright and white as day whatever the workshop's hour.
  */
 export interface Lighting {
   readonly day: number;
   readonly ceiling: number;
+  readonly toward: number;
+  /** Ease in a little reflected sky and studio light for an equipment close-up. */
+  readonly detail: number;
   readonly wall: number;
   readonly overcast: number;
   readonly below: number;
@@ -652,11 +720,14 @@ export const lightsOf = (
   scene.add(key, key.target, rim, fill, cornerLamp, daylight, daylight.target);
 
   return {
-    light: ({ day, ceiling, wall, overcast, below }: Lighting) => {
+    light: ({ day, ceiling, toward, detail, wall, overcast, below }: Lighting) => {
       const night = 1 - day;
       const above = 1 - below;
+      // Let the eye adjust in the corners without relighting the room or adding a lamp.
+      const reflected = detail * night * above;
       scene.environmentIntensity =
-        (day * 0.4 + night * (0.04 + ceiling * 0.08)) * above + below * 0.5;
+        (day * 0.5 + night * (0.08 + ceiling * 0.11)) * above + below * 0.5 + reflected * 0.21;
+      key.target.position.x = toward * night * above;
       key.intensity = (day * 2.3 + night * ceiling * 2.2) * above + below * 2;
       key.angle = 0.42 - night * 0.02;
       key.penumbra = 1;
@@ -666,7 +737,8 @@ export const lightsOf = (
       daylight.shadow.autoUpdate = daylight.intensity > unlit;
       rim.intensity = (day * 0.4 + night * 0.5) * above + below * 0.3;
       rim.color.copy(tints.rimNight).lerp(tints.rimDay, day);
-      fill.intensity = (day * 0.6 + night * (0.025 + ceiling * 0.04)) * above + below * 1.15;
+      fill.intensity =
+        (day * 0.6 + night * (0.025 + ceiling * 0.04)) * above + below * 1.15 + reflected * 0.43;
       fill.color.copy(tints.moon).lerp(tints.sky, day).lerp(tints.tiles, below);
       fill.groundColor.copy(tints.groundNight).lerp(tints.groundDay, day).lerp(tints.flags, below);
       cornerLamp.intensity = wall * 2.2 * above;
@@ -798,7 +870,6 @@ export const composerOf = (
   const placedLate: Array<() => void> = [];
   const aimed: Array<Object3D> = [];
   let roots: ReadonlyArray<Object3D> = [];
-  const apart = new WeakSet<Object3D>();
   const read = new WeakSet<NonNullable<WebGLRenderer['info']['programs']>[number]>();
   let alone = false;
   let lit = false;
@@ -834,19 +905,29 @@ export const composerOf = (
       return batches.counts();
     },
     alone: (shown: ReadonlyArray<Object3D> | null) => {
-      if (alone === (shown !== null)) return;
+      const next = shown ?? [];
+      if (
+        alone === (shown !== null) &&
+        roots.length === next.length &&
+        roots.every((root, i) => root === next[i])
+      )
+        return;
 
       alone = shown !== null;
-      roots = shown ?? [];
       camera.layers.set(alone ? aloneLayer : 0);
-      shown?.forEach((root) => {
-        if (apart.has(root)) return;
-
-        apart.add(root);
+      roots.forEach((root) => {
+        if (!next.includes(root)) root.traverse((object) => object.layers.disable(aloneLayer));
+      });
+      next.forEach((root) => {
+        if (roots.includes(root)) return;
         root.traverse((object) => {
-          if (object.layers.isEnabled(0)) object.layers.enable(aloneLayer);
+          // A batched robot still has its own mesh. Draw that here, without the other
+          // robots and benches in the same batch or a crate's invisible picking proxy.
+          if (object.layers.isEnabled(0) || batches?.draws(object))
+            object.layers.enable(aloneLayer);
         });
       });
+      roots = next;
 
       if (lit || !alone) return;
 
@@ -861,7 +942,11 @@ export const composerOf = (
           aimed.push(object.target);
       });
     },
-    join: async (late: Object3D) => {
+    join: async (late: Object3D, signal: AbortSignal) => {
+      signal.throwIfAborted();
+      // A join can start while another one is still compiling. Only wait for programs
+      // introduced since this join began, and read a shared program just once.
+      const existing = new Set(renderer.info.programs);
       late.traverse((object) => {
         const place = beforeFrame.get(object);
         if (place !== undefined) placedLate.push(place);
@@ -870,20 +955,16 @@ export const composerOf = (
       const compiled = renderer.compileAsync(late, camera, scene);
       renderer.setRenderTarget(null);
 
-      for (const texture of texturesIn(late)) {
-        renderer.initTexture(texture);
-        await nextFrame();
-      }
-
-      await compiled;
+      await Promise.all([compiled, warmTextures(renderer, late, signal)]);
+      signal.throwIfAborted();
 
       for (const program of renderer.info.programs ?? []) {
-        if (read.has(program)) continue;
+        if (existing.has(program) || read.has(program)) continue;
 
         read.add(program);
         program.getUniforms();
         program.getAttributes();
-        await nextFrame();
+        await nextFrame(signal);
       }
     },
     render: (milliseconds: number) => {

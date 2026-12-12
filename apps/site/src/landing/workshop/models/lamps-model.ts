@@ -11,8 +11,11 @@ import {
   Vector3,
 } from 'three';
 
-import { canvasOf, textureOf } from '../kit/drawings';
+import { stagedLayer } from '../kit/batches';
+import { canvasOf, printGrain, textureOf } from '../kit/drawings';
+import { axle, floodHead, floodFinishes, floodMount } from './flood-model';
 import { between, eased, hatchOf } from './hatch-model';
+import type { Bay } from './lift-bay';
 import type { Inks } from '../kit/inks';
 import type { Spot } from '../kit/physics';
 import {
@@ -26,13 +29,11 @@ import {
   cylinder,
   groupOf,
   lampOf,
-  ledsOf,
   type Materials,
   part,
+  ring,
   rounded,
   shine,
-  spring,
-  ventOf,
 } from '../kit/parts';
 
 /**
@@ -195,7 +196,8 @@ const floodRise = {
   open: [0, 0.18],
   climb: [0.15, 0.68],
   shut: [0.66, 0.8],
-  unfold: [0.8, 1],
+  unfold: [0.735, 0.944],
+  shutters: [0.87, 1],
 } as const;
 
 /** Whether a floodlight's hatch is shut at `share` of its rise: before it opens, and once it has shut round the column. */
@@ -211,15 +213,23 @@ const floodColumn = {
   low: -0.42,
   sleeve: { radius: 0.042, long: 0.95 },
   mast: { radius: 0.026, long: 0.85 },
-  climbs: 0.45,
-  over: 0.08,
+  climbs: 0.36,
+  // Even retracted, the ballast and its lower band sit above the sleeve collar.
+  over: 0.416,
 } as const;
+
+/** The doors face the same way as the light they shelter. */
+export const floodBay = ({ stand, aim }: Floodlight): Bay => ({
+  ...stand,
+  ...floodColumn.hatch,
+  turn: Math.atan2(aim.x - stand.x, aim.z - stand.z),
+});
 
 /**
  * A floodlight lit: how brightly its lens glows at full, how thick its beam shows at night, and
  * how strong the light it throws.
  */
-const floodGlow = { glow: 0.9, haze: 0.08, strength: 6.5 } as const;
+const floodGlow = { glow: 2.53, haze: 0.137, strength: 6.5 } as const;
 
 /** A floodlight as the scene works it: its group, and the part of it the visitor clicks, its hatch, column and head without the beam or the light it throws. */
 export interface Flood {
@@ -233,51 +243,34 @@ export interface Flood {
 
 /**
  * A floodlight that rises out of the floor: a hatch whose doors open, a column that climbs out of
- * it, a sleeve then a mast with a ballast box and its status LEDs, a yoke, and a finned head with
- * a wide lens in an edge-lit bezel that unfolds from facing straight up to its aim; with its beam
- * across the floor and the light it throws.
+ * it, a ballasted mast, a fork and a pair of Fresnel lenses. The shutters open only
+ * after the head is clear of the hatch and nearly facing the floor.
  */
-const floodOf = (materials: Materials, anisotropy: number, { stand, aim }: Floodlight): Flood => {
-  const lens = new MeshStandardMaterial({
-    color: '#2a2d30',
-    emissive: '#ffcf96',
-    emissiveIntensity: 0,
-    metalness: 0.2,
-    roughness: 0.45,
-  });
+const floodOf = (
+  materials: Materials,
+  inks: Inks,
+  anisotropy: number,
+  finishes: ReturnType<typeof floodFinishes>,
+  index: number,
+  { stand, aim }: Floodlight,
+): Flood => {
+  const { face, lens, reflection, open: uncover } = floodHead(materials, finishes);
   const beams = beamLightOf('#ffd9a8');
-  const { hatch: size, low, sleeve, mast, climbs, over } = floodColumn;
-  const yaw = Math.atan2(aim.x - stand.x, aim.z - stand.z);
-  const hatch = hatchOf(materials, anisotropy, size);
-  hatch.group.position.set(stand.x, 0, stand.z);
-  hatch.group.rotation.y = yaw;
+  const { low, sleeve, mast, climbs, over } = floodColumn;
+  const bay = floodBay({ stand, aim });
+  const yaw = bay.turn;
+  const hatch = hatchOf(materials, inks, anisotropy, bay, { kind: 'lamp', index });
 
   const head = new Vector3(stand.x, floodHeight, stand.z);
   const target = new Vector3(aim.x, 0, aim.z);
-  const face = groupOf([
-    part(rounded(0.34, 0.24, 0.1, 0.025), materials.graphite),
-    ...[-0.11, -0.055, 0, 0.055, 0.11].map((x) =>
-      part(rounded(0.012, 0.22, 0.05, 0.004), materials.graphite, [x, 0, -0.07]),
-    ),
-    part(rounded(0.36, 0.26, 0.02, 0.02), materials.steel, [0, 0, 0.045]),
-    part(new PlaneGeometry(0.3, 0.2), lens, [0, 0, 0.056]),
-    ...[-1, 1].map((side) =>
-      part(box(0.32, 0.005, 0.004), materials.trim, [0, side * 0.112, 0.057]),
-    ),
-    ...[-1, 1].map((side) =>
-      part(box(0.005, 0.22, 0.004), materials.trim, [side * 0.162, 0, 0.057]),
-    ),
-    part(rounded(0.04, 0.16, 0.04, 0.01), materials.steel, [-0.2, -0.06, 0]),
-    part(rounded(0.04, 0.16, 0.04, 0.01), materials.steel, [0.2, -0.06, 0]),
-  ]);
   face.position.copy(head);
   face.lookAt(target);
   const aimed = face.quaternion.clone();
   const folded = new Quaternion().setFromEuler(new Euler(-Math.PI / 2, yaw, 0, 'YXZ'));
-  face.position.set(0, 0.14, 0);
+  face.position.set(0, axle, 0);
 
-  const lensAt = new Vector3(0, 0, 0.07).applyQuaternion(aimed).add(head);
-  const beam = beamOf(2.6, 0.14, 0.95, beams);
+  const lensAt = new Vector3(0, 0, 0.132).applyQuaternion(aimed).add(head);
+  const beam = beamOf(3.15, 0.167, 1.08, beams);
   beam.position.copy(lensAt);
   aimDown(beam, lensAt, target);
   const spot = spotOf(lensAt, target, { angle: 0.62, distance: 12 });
@@ -285,20 +278,7 @@ const floodOf = (materials: Materials, anisotropy: number, { stand, aim }: Flood
 
   const top = groupOf(
     [
-      part(rounded(0.42, 0.03, 0.05, 0.01), materials.steel, [0, 0, 0], [0, yaw, 0]),
-      part(spring(0.03, 0.008, 0.12, 4), materials.rubber, [0, -0.08, 0]),
-      groupOf(
-        [
-          part(rounded(0.08, 0.12, 0.06, 0.012), materials.graphite),
-          groupOf(
-            [ledsOf(materials, [materials.ready, materials.blue], 0.022, 0.006)],
-            [0, 0.03, 0.031],
-          ),
-          groupOf([ventOf(materials, 0.06, 0.05, 3)], [0, -0.02, 0.031]),
-        ],
-        [0, -0.22, 0],
-        [0, yaw, 0],
-      ),
+      groupOf([floodMount(materials, inks, anisotropy, index, finishes)], [0, 0, 0], [0, yaw, 0]),
       part(cylinder(mast.radius, mast.radius, mast.long, 12), materials.aluminium, [
         0,
         -mast.long / 2,
@@ -316,20 +296,25 @@ const floodOf = (materials: Materials, anisotropy: number, { stand, aim }: Flood
         0,
       ]),
       part(
-        cylinder(sleeve.radius + 0.01, sleeve.radius + 0.01, 0.03, 14),
-        materials.graphite,
-        [0, -0.015, 0],
+        cylinder(sleeve.radius + 0.021, sleeve.radius + 0.021, 0.042, 18),
+        finishes.amber,
+        [0, -0.017, 0],
       ),
+      part(cylinder(0.052, 0.059, 0.028, 16), materials.steel, [0, 0.014, 0]),
+      part(cylinder(0.05, 0.05, 0.203, 16), finishes.petrol, [0, -0.16, 0]),
+      ...[-0.063, -0.257].map((y) =>
+        part(cylinder(0.054, 0.054, 0.022, 16), materials.graphite, [0, y, 0]),
+      ),
+      part(cylinder(0.067, 0.084, 0.045, 18), materials.graphite, [0, -0.306, 0]),
     ],
     [stand.x, 0, stand.z],
   );
 
-  bake(face);
   bake(top, [face]);
   bake(column);
   const body = groupOf([hatch.group, column, top]);
   const group = groupOf([body, beam, spot, spot.target]);
-  const reach = floodHeight - 0.14;
+  const reach = floodHeight - axle;
 
   return {
     group,
@@ -346,11 +331,13 @@ const floodOf = (materials: Materials, anisotropy: number, { stand, aim }: Flood
       column.position.y = sleeveTop;
       top.position.y = mastTop;
       face.quaternion.slerpQuaternions(folded, aimed, eased(between(share, ...floodRise.unfold)));
+      uncover(eased(between(share, ...floodRise.shutters)));
       beam.visible = share >= 1;
     },
     light: (level, day) => {
       lens.emissiveIntensity = level * floodGlow.glow;
-      lens.color.set(level > 0.3 ? '#fff6e6' : '#2a2d30');
+      reflection.emissiveIntensity = level * 0.217;
+      lens.color.setRGB(0.21 + 0.6 * level, 0.256 + 0.48 * level, 0.295 + 0.3 * level);
       shine(beams, level * floodGlow.haze * (0.3 + (1 - day) * 0.7));
       spot.intensity = level * floodGlow.strength;
     },
@@ -359,13 +346,12 @@ const floodOf = (materials: Materials, anisotropy: number, { stand, aim }: Flood
 
 /**
  * The switch box's face: a dark plate with a slot for each lever, ON at its top and OFF at its
- * foot, and under each a picture of what it lights: the lamps over the line, the floodlights,
- * the wall lamps. A lightning sticker in its corner.
+ * foot, and the three circuit names next to their pilot lamps.
  */
 const drawPlate = (context: CanvasRenderingContext2D, inks: Inks) => {
   const { width, height } = context.canvas;
   const scale = width / 0.46;
-  context.fillStyle = '#121416';
+  context.fillStyle = '#253342';
   context.fillRect(0, 0, width, height);
   context.strokeStyle = 'rgba(255,255,255,0.1)';
   context.lineWidth = 4;
@@ -374,21 +360,42 @@ const drawPlate = (context: CanvasRenderingContext2D, inks: Inks) => {
   leverAt.across.forEach((across, index) => {
     const x = width / 2 + across * scale;
     const top = height / 2 - 0.07 * scale - (leverAt.y - 0.78) * scale;
-    context.fillStyle = '#050606';
+    context.fillStyle = '#111d28';
     context.beginPath();
-    context.roundRect(x - 16, top, 32, 0.14 * scale, 14);
+    context.roundRect(x - 77, 12, 154, height - 24, 11);
     context.fill();
-    context.fillStyle = 'rgba(255,255,255,0.55)';
-    context.font = `600 20px ${inks.mono}`;
+    context.strokeStyle = '#697886';
+    context.lineWidth = 3;
+    context.stroke();
+
+    context.fillStyle = '#e0e5db';
     context.textAlign = 'center';
-    context.fillText('ON', x, top - 10);
-    context.fillText('OFF', x, top + 0.14 * scale + 26);
+    context.font = `800 27px ${inks.mono}`;
+    context.fillText(['LINE', 'FLOOR', 'WALL'][index] ?? '', x + 22, 55);
+    context.fillStyle = '#263944';
+    context.fillRect(x - 66, 72, 132, 4);
+    context.fillStyle = '#05070b';
+    context.beginPath();
+    context.roundRect(x - 21, top - 8, 42, 0.14 * scale + 16, 20);
+    context.fill();
+    context.strokeStyle = '#808e92';
+    context.stroke();
+    context.font = `bold 22px ${inks.mono}`;
+    context.fillStyle = '#b7ffe2';
+    context.fillText('I', x + 47, top + 19);
+    context.fillStyle = '#ff977d';
+    context.fillText('O', x + 47, top + 0.14 * scale + 4);
+
+    for (const side of [-1, 1]) {
+      context.fillStyle = inks.attention;
+      context.fillRect(x - 53, top + 0.07 * scale + side * 72, 16, 6);
+    }
 
     context.strokeStyle = '#e8e6e0';
     context.fillStyle = '#e8e6e0';
     context.lineWidth = 6;
     context.lineCap = 'round';
-    const y = height - 62;
+    const y = height - 59;
     context.beginPath();
 
     switch (index) {
@@ -430,24 +437,6 @@ const drawPlate = (context: CanvasRenderingContext2D, inks: Inks) => {
       context.stroke();
     });
   });
-
-  context.fillStyle = inks.attention;
-  context.beginPath();
-  context.moveTo(34, 64);
-  context.lineTo(58, 22);
-  context.lineTo(82, 64);
-  context.closePath();
-  context.fill();
-  context.fillStyle = '#121416';
-  context.beginPath();
-  context.moveTo(60, 32);
-  context.lineTo(52, 48);
-  context.lineTo(60, 48);
-  context.lineTo(55, 60);
-  context.lineTo(66, 43);
-  context.lineTo(58, 43);
-  context.closePath();
-  context.fill();
 };
 
 /**
@@ -464,15 +453,27 @@ const switchBoxOf = (
   { switchBox, wall }: LampPlaces,
 ) => {
   const paint = new MeshStandardMaterial({
+    ...materials.surfaces.enamel,
     color: inks.attention,
     metalness: 0.2,
     roughness: 0.45,
   });
-  const knob = new MeshStandardMaterial({ color: inks.conflict, metalness: 0.1, roughness: 0.35 });
+  const knob = new MeshStandardMaterial({
+    ...materials.surfaces.enamel,
+    color: inks.conflict,
+    metalness: 0.1,
+    roughness: 0.35,
+  });
   const plate = canvasOf(512, 416);
   drawPlate(plate.context, inks);
+  printGrain(plate.context, materials.surfaces.brushed.map);
+  const transfer = textureOf(plate.canvas, anisotropy);
   const face = new MeshStandardMaterial({
-    map: textureOf(plate.canvas, anisotropy),
+    ...materials.surfaces.brushed,
+    map: transfer,
+    emissiveMap: transfer,
+    emissive: '#fffde9',
+    emissiveIntensity: 0.41,
     metalness: 0.2,
     roughness: 0.4,
   });
@@ -493,18 +494,56 @@ const switchBoxOf = (
           ),
           part(cylinder(0.026, 0.026, 0.07, 16), knob, [0, 0, 0.17], [Math.PI / 2, 0, 0]),
           part(ball(0.026), knob, [0, 0, 0.205]),
+          part(
+            cylinder(0.021, 0.015, 0.041, 12),
+            materials.chrome,
+            [0, 0, 0.043],
+            [Math.PI / 2, 0, 0],
+          ),
+          part(
+            cylinder(0.028, 0.026, 0.014, 16),
+            materials.graphite,
+            [0, 0, 0.133],
+            [Math.PI / 2, 0, 0],
+          ),
+          part(ring(0.026, 0.0025), materials.aluminium, [0, 0, 0.141]),
+          ...[0.16, 0.173, 0.186].map((z) =>
+            part(ring(0.026, 0.0018), materials.rubber, [0, 0, z]),
+          ),
+          part(
+            cylinder(0.012, 0.011, 0.004, 12),
+            materials.shell,
+            [0, 0, 0.23],
+            [Math.PI / 2, 0, 0],
+          ),
         ],
         [x, leverAt.y, 0.082],
         [throwOf(false), 0, 0],
       ),
     );
+    // Keep both the pilot label and the pictogram clear at either stop.
+    pivot.scale.z = 0.731;
     const lamp = lampOf();
-    const hit = new Mesh(new PlaneGeometry(0.15, 0.4), materials.glass);
-    hit.position.set(x, leverAt.y - 0.02, 0.2);
-    hit.visible = false;
+    // Like an instanced crate's stand-in, the whole switch column belongs to
+    // the pointer layer. A hidden mesh would be rejected by the visibility test.
+    const hit = apart(new Mesh(new PlaneGeometry(0.148, 0.374), materials.glass));
+    hit.position.set(x, leverAt.y - 0.02, 0.096);
+    hit.layers.set(stagedLayer);
     levers.set(circuit, { pivot, lamp, hit });
 
-    return [pivot, part(ball(0.018), lamp, [x, 0.935, 0.078]), hit];
+    return [
+      bake(pivot),
+      part(ring(0.018, 0.004), materials.aluminium, [x - 0.043, 0.935, 0.077]),
+      part(ball(0.016), lamp, [x - 0.043, 0.935, 0.078]),
+      ...[-1, 1].map((side) =>
+        part(rounded(0.009, 0.071, 0.032, 0.004), materials.steel, [
+          x + side * 0.027,
+          leverAt.y,
+          0.08,
+        ]),
+      ),
+      hit,
+    ];
   });
 
   const bezel = [
@@ -528,6 +567,16 @@ const switchBoxOf = (
     [
       part(rounded(0.52, 0.44, 0.14, 0.03), paint, [0, 0.78, 0]),
       ...bezel,
+      ...[-1, 1].flatMap((side) =>
+        [-1, 1].map((end) =>
+          part(
+            cylinder(0.012, 0.012, 0.009, 6),
+            materials.aluminium,
+            [side * 0.282, 0.78 + end * 0.23, 0.073],
+            [Math.PI / 2, 0, 0],
+          ),
+        ),
+      ),
       part(rounded(0.58, 0.03, 0.2, 0.01), materials.graphite, [0, 1.015, 0.02]),
       part(box(0.5, 0.006, 0.004), materials.trim, [0, 0.993, 0.072]),
       ...conduit,
@@ -555,7 +604,12 @@ export const lampsModel = (
   places: LampPlaces,
 ): Lamps => {
   const { wall, belt, floodlights } = places;
-  const enamel = new MeshStandardMaterial({ color: '#ece8df', roughness: 0.5, side: BackSide });
+  const enamel = new MeshStandardMaterial({
+    ...materials.surfaces.enamel,
+    color: '#f5f1e7',
+    roughness: 0.5,
+    side: BackSide,
+  });
   const ceiling: Circuitry = {
     bulbs: bulbOf(),
     glow: 3.2,
@@ -570,7 +624,10 @@ export const lampsModel = (
     ),
     strength: 9,
   };
-  const floods = floodlights.map((each) => floodOf(materials, anisotropy, each));
+  const finishes = floodFinishes(materials, anisotropy);
+  const floods = floodlights.map((each, i) =>
+    floodOf(materials, inks, anisotropy, finishes, i, each),
+  );
   const { group: box, levers } = switchBoxOf(materials, inks, anisotropy, places);
 
   const beamZ = wall.z + overhead.out;

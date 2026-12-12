@@ -1,7 +1,9 @@
 import {
   BoxGeometry,
+  CanvasTexture,
   Color,
   type Group,
+  MathUtils,
   Matrix4,
   Mesh,
   MeshStandardMaterial,
@@ -10,9 +12,21 @@ import {
   Vector3,
 } from 'three';
 
-import { canvasOf, textureOf } from '../kit/drawings';
+import { canvasOf, printGrain, textureOf } from '../kit/drawings';
 import type { Inks } from '../kit/inks';
-import { bake, ball, box, groupOf, type Materials, part, rounded } from '../kit/parts';
+import {
+  bake,
+  ball,
+  box,
+  crisp,
+  cylinder,
+  groupOf,
+  type Materials,
+  part,
+  rounded,
+  screwOf,
+} from '../kit/parts';
+import { type Surface, tiled } from '../kit/surfaces';
 import { ledSignOf } from './sign-model';
 
 /** The bookcase on the bench: half its width and depth, and how tall it stands, not counting its sign. */
@@ -161,6 +175,7 @@ const tinted = (mark: HTMLImageElement, size: number, ink: string) => {
 const drawCover = (
   context: CanvasRenderingContext2D,
   inks: Inks,
+  cloth: Surface,
   {
     name,
     mark,
@@ -173,10 +188,20 @@ const drawCover = (
   context.fillRect(0, 0, width, height);
   drawPattern(context, patterns[index % patterns.length] ?? 'stripes', width, height);
 
+  printGrain(context, cloth.map);
+  // The cloth wraps round the board at the spine and dips into its hinge.
+  const hinge = context.createLinearGradient(0, 0, 34, 0);
+  hinge.addColorStop(0, 'rgba(0,0,0,0.45)');
+  hinge.addColorStop(0.28, 'rgba(255,246,223,0.22)');
+  hinge.addColorStop(0.58, 'rgba(0,0,0,0.42)');
+  hinge.addColorStop(0.72, 'rgba(255,246,223,0.15)');
+  hinge.addColorStop(1, 'rgba(0,0,0,0)');
+  context.fillStyle = hinge;
+  context.fillRect(0, 0, 34, height);
   context.textBaseline = 'middle';
   context.font = `500 22px ${inks.mono}`;
   context.fillStyle = accent;
-  context.fillText(`No. ${String(index + 1).padStart(2, '0')}`, 28, 40);
+  context.fillText(`No. ${String(index + 1).padStart(2, '0')}`, 37, 40);
   context.font = `500 18px ${inks.mono}`;
   context.fillStyle = 'rgba(246,239,226,0.6)';
   context.textAlign = 'right';
@@ -189,7 +214,11 @@ const drawCover = (
   context.arc(width / 2, middle, radius, 0, Math.PI * 2);
   context.fill();
   context.strokeStyle = accent;
-  context.lineWidth = 6;
+  context.lineWidth = 7;
+  context.stroke();
+  context.beginPath();
+  context.arc(width / 2, middle, radius + 10, 0, Math.PI * 2);
+  context.lineWidth = 2;
   context.stroke();
 
   if (mark !== null) {
@@ -197,22 +226,40 @@ const drawCover = (
     context.drawImage(tinted(mark, size, cream), (width - size) / 2, middle - size / 2);
   }
 
-  context.fillStyle = 'rgba(0,0,0,0.3)';
+  context.fillStyle = 'rgba(0,0,0,0.44)';
   context.fillRect(0, height * 0.76, width, height * 0.24);
   context.fillStyle = accent;
   context.fillRect(0, height * 0.76, width, 6);
-  context.font = `500 34px ${inks.mono}`;
-  const room = width - 56;
-  const size = Math.min(34, (34 * room) / context.measureText(name).width);
+  context.font = `500 38px ${inks.mono}`;
+  const room = width - 44;
+  const size = Math.min(38, (38 * room) / context.measureText(name).width);
   context.font = `500 ${Math.floor(size)}px ${inks.mono}`;
   context.fillStyle = cream;
   context.textAlign = 'center';
-  context.fillText(name, width / 2, height * 0.88);
+  context.fillText(name, width / 2, height * 0.866);
   context.textAlign = 'left';
 
-  context.strokeStyle = 'rgba(255,255,255,0.08)';
-  context.lineWidth = 4;
-  context.strokeRect(10, 10, width - 20, height - 20);
+  context.strokeStyle = 'rgba(255,243,212,0.28)';
+  context.lineWidth = 3;
+  context.strokeRect(27, 10, width - 37, height * 0.76 - 21);
+};
+
+/** One die for the series. The hot foil around the mark and along the rule is smoother than the linen. */
+const bindingOf = (cloth: Surface) => {
+  const [width, height] = [384, 512];
+  const { canvas, context } = canvasOf(width, height);
+  context.drawImage(cloth.bumpMap.image, 0, 0, width, height);
+  context.strokeStyle = '#d04cac';
+  context.lineWidth = 7;
+  context.beginPath();
+  context.arc(width / 2, height * 0.43, width * 0.3, 0, Math.PI * 2);
+  context.stroke();
+  context.fillStyle = context.strokeStyle;
+  context.fillRect(0, height * 0.76, width, 6);
+  const metal = new CanvasTexture(canvas);
+  metal.anisotropy = cloth.bumpMap.anisotropy;
+
+  return metal;
 };
 
 /** The bookcase's sign, its poke, and the two materials the scene brightens at night: its status LEDs and its edge light. */
@@ -279,6 +326,7 @@ const signOf = (
  * - `hold` takes the book off its ledge into a robot's hands: by `share`, from 0, pulled out on its
  *   ledge, to 1, at `hands`, a place, turn and size in the world, its cover swung open about its
  *   spine by `open`, from 0, shut, to 1, open nearly flat, its pages toward the reader.
+ * - `edges` locates both lower corners in the world, from the spine to the opening cover.
  * - `cover` is the book's own cover material, its print as its glow, for the scene to light.
  * - `hit` is an unseen box a little bigger than the book, which moves with it, for picking.
  */
@@ -286,12 +334,14 @@ export interface BookModel {
   readonly group: Group;
   readonly pull: (amount: number) => void;
   readonly hold: (hands: Matrix4, share: number, open: number) => void;
+  readonly edges: (left: Vector3, right: Vector3) => void;
   readonly cover: MeshStandardMaterial;
   readonly hit: Mesh;
 }
 
 /** A book's place on its ledge, in its hands, and between, worked out each frame without making anything. */
 const poses = {
+  corner: new Vector3(),
   ledge: new Matrix4(),
   between: new Matrix4(),
   local: new Matrix4(),
@@ -326,8 +376,15 @@ export const shelfModel = (
   books: ReadonlyArray<{ readonly name: string; readonly mark: HTMLImageElement | null }>,
 ): ShelfModel => {
   const { width, height, thick, gap, lean, foot } = book;
-  const walnut = new MeshStandardMaterial({ color: '#5a3d2b', roughness: 0.8, metalness: 0 });
-  const pages = new MeshStandardMaterial({ color: '#efe6d2', roughness: 0.9, metalness: 0 });
+  const { surfaces } = materials;
+  const cloth = surfaces.linen;
+  const foil = bindingOf(cloth);
+  const walnut = new MeshStandardMaterial({
+    ...tiled(surfaces.walnut, 2, 1),
+    color: '#c5824c',
+    roughness: 0.64,
+  });
+  const pages = new MeshStandardMaterial({ ...surfaces.paper, color: '#fff3dc', roughness: 1 });
   const leafPages = (thick - 0.022) / 2;
   const [board, block, spine, face, hitBox] = [
     rounded(width, height, 0.012, 0.004),
@@ -339,22 +396,28 @@ export const shelfModel = (
 
   const bookModels = books.slice(0, tiers.length * perTier).map(({ name, mark }, index) => {
     const { canvas, context } = canvasOf(384, 512);
-    drawCover(context, inks, { name, mark, index });
+    drawCover(context, inks, cloth, { name, mark, index });
     const print = textureOf(canvas, anisotropy);
-    const cover = new MeshStandardMaterial({
-      map: print,
-      emissiveMap: print,
-      emissive: '#ffffff',
-      emissiveIntensity: 0.05,
-      roughness: 0.55,
-      metalness: 0.05,
-    });
+    const cover = crisp(
+      new MeshStandardMaterial({
+        map: print,
+        emissiveMap: print,
+        emissive: '#ffffff',
+        emissiveIntensity: 0.12,
+        roughness: 0.84,
+        roughnessMap: foil,
+        metalness: 0.78,
+        metalnessMap: foil,
+        bumpMap: foil,
+        bumpScale: cloth.bumpScale,
+      }),
+    );
     const base = palette[index % palette.length]?.[0] ?? '#2e3c48';
-    const boards = new MeshStandardMaterial({ color: base, roughness: 0.6, metalness: 0.05 });
+    const boards = new MeshStandardMaterial({ ...cloth, color: base, roughness: 0.78 });
     const back = new MeshStandardMaterial({
-      color: new Color(base).multiplyScalar(0.6),
-      roughness: 0.55,
-      metalness: 0.05,
+      ...cloth,
+      color: new Color(base).multiplyScalar(0.72),
+      roughness: 0.72,
     });
 
     const hit = new Mesh(hitBox, materials.glass);
@@ -397,6 +460,15 @@ export const shelfModel = (
       cover,
       hit,
       pull: (amount: number) => slide(Math.max(0, Math.min(1, amount))),
+      edges: (left: Vector3, right: Vector3) => {
+        const low = height * 0.2;
+        slider.localToWorld(left.set(width / 2, low, -thick * 0.7));
+        slider.localToWorld(right.set(-width / 2, low, -thick / 2));
+        // Support the spine until the free corner has swung past it.
+        const turn = MathUtils.smoothstep(-leaf.rotation.y, Math.PI / 2, Math.PI * 0.9);
+        if (turn > 0)
+          right.lerp(leaf.localToWorld(poses.corner.set(width, low, thick * 0.3)), turn);
+      },
       hold: (hands: Matrix4, share: number, open: number) => {
         const { ledge, between, local, from, to } = poses;
         slide(1);
@@ -422,6 +494,15 @@ export const shelfModel = (
   const tierParts = tiers.flatMap((at) => [
     part(rounded(inner, 0.03, 0.24, 0.008), materials.graphite, [0, at - 0.015, 0.04]),
     part(rounded(inner, 0.05, 0.02, 0.008), materials.aluminium, [0, at + 0.01, foot + 0.04]),
+    part(box(inner - 0.02, 0.012, 0.004), materials.copper, [0, at + 0.009, foot + 0.051]),
+    ...[-1, 1].map((side) =>
+      part(
+        cylinder(0.012, 0.012, 0.009, 8),
+        materials.steel,
+        [side * 1.4, at + 0.01, foot + 0.052],
+        [Math.PI / 2, 0, 0],
+      ),
+    ),
     groupOf(
       [part(rounded(inner, 0.44, 0.02, 0.006), walnut, [0, 0.24, -thick - 0.012])],
       [0, at, foot],
@@ -436,6 +517,8 @@ export const shelfModel = (
   );
   const group = groupOf([
     part(rounded(3, 0.1, 0.6, 0.02), materials.graphite, [0, 0.05, 0]),
+    part(rounded(2.86, 0.057, 0.012, 0.005), walnut, [0, 0.06, 0.3]),
+    part(box(2.84, 0.007, 0.006), materials.copper, [0, 0.031, 0.306]),
     ...[-1, 1].flatMap((side) => [
       part(rounded(0.06, shelfSize.top, 0.6, 0.02), materials.graphite, [
         side * 1.47,
@@ -443,6 +526,14 @@ export const shelfModel = (
         0,
       ]),
       part(rounded(0.065, 1.1, 0.02, 0.008), materials.aluminium, [side * 1.47, 0.6, 0.3]),
+      ...[0.09, 0.61, 1.1].map((y) => {
+        const screw = screwOf(materials, [side * 1.47, y, 0.311]);
+        screw.rotation.x = Math.PI / 2;
+
+        return screw;
+      }),
+      part(cylinder(0.052, 0.064, 0.018, 20), materials.graphite, [side * 0.704, 1.166, 0.195]),
+      part(cylinder(0.032, 0.036, 0.046, 16), materials.copper, [side * 0.704, 1.195, 0.195]),
     ]),
     part(rounded(inner, 1.04, 0.03, 0.01), walnut, [0, 0.62, -0.27]),
     part(rounded(3.04, 0.04, 0.62, 0.015), materials.aluminium, [0, shelfSize.top - 0.02, 0]),

@@ -30,6 +30,7 @@ import {
   type Materials,
   onePass,
   part,
+  ring,
   rounded,
 } from '../kit/parts';
 
@@ -243,7 +244,7 @@ const drawDeck = (context: CanvasRenderingContext2D, inks: Inks) => {
  * up, its words typing out on a plate in front of it, motes of light rising round it. Behind on the
  * left, a small robot arm tends it, its tool's beam reaching into the light. In front, a glass
  * touch deck. A click brightens the hologram, sweeps a light along the deck, flares the prongs and
- * makes the overlord laugh; the hammer glitches the hologram, which tears, blacks out to a line and
+ * prompts the overlord to reply; the hammer glitches the hologram, which tears, blacks out to a line and
  * unfolds again.
  */
 export const consoleOf = ({ materials, inks, anisotropy }: ConsoleKit): HoloConsole => {
@@ -419,6 +420,18 @@ export const consoleOf = ({ materials, inks, anisotropy }: ConsoleKit): HoloCons
       part(cylinder(0.24, 0.27, 0.03, 40), materials.graphite, [0, 0.015, emitter.z]),
       part(cylinder(0.21, 0.21, 0.008, 40), materials.aluminium, [0, 0.033, emitter.z]),
       part(cylinder(emitter.lens, emitter.lens, 0.01, 40), lens, [0, 0.036, emitter.z]),
+      part(
+        ring(emitter.lens + 0.006, 0.006),
+        materials.copper,
+        [0, 0.038, emitter.z],
+        [Math.PI / 2, 0, 0],
+      ),
+      part(
+        ring(emitter.lens + 0.036, 0.003),
+        materials.graphite,
+        [0, 0.037, emitter.z],
+        [Math.PI / 2, 0, 0],
+      ),
       leds,
       ...prongs,
       flare,
@@ -429,6 +442,7 @@ export const consoleOf = ({ materials, inks, anisotropy }: ConsoleKit): HoloCons
       part(cylinder(0.065, 0.075, 0.03, 20), materials.graphite, [-0.66, 0.015, -0.3]),
       part(cylinder(0.068, 0.068, 0.006, 20), materials.trim, [-0.66, 0.031, -0.3]),
       swivel,
+      part(rounded(1.01, 0.022, 0.26, 0.01), materials.steel, [-0.06, 0.011, 0.28]),
       part(rounded(1.0, 0.03, 0.25, 0.01), materials.graphite, [-0.06, 0.015, 0.28]),
       glass,
       sweep,

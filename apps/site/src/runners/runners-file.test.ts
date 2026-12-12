@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vite-plus/test';
 
+import { measuredOf } from './bench/bench';
 import { FEATURE_MEANINGS } from './catalogue';
 import { type RepoOn, runners } from './runners';
 import { runnersFilePath, runnersJson, runnersMarkdown, scoredOf } from './runners-file';
@@ -69,7 +70,11 @@ describe('the catalogue for an agent', () => {
     expect(checklane).toMatchObject({ label: 'checklane-4vcpu-ubuntu-2404', system: 'linux' });
     expect(checklane.medians.redisBuildSec).toBeGreaterThan(0);
     expect(checklane.timesGithub.redisBuildSec).toBeGreaterThan(0);
-    expect(providers.find(({ id }: { id: string }) => id === 'jog').measured).toEqual([]);
+
+    for (const { id } of runners) {
+      const provider = providers.find((each: { id: string }) => each.id === id);
+      expect(provider.measured).toHaveLength(measuredOf(id).length);
+    }
   });
 
   it('has a Markdown table of the measured runners a system, credited', () => {
@@ -95,11 +100,10 @@ describe('the catalogue for an agent', () => {
   });
 
   it('has a Markdown table of the queues in the scored repos, without a provider with too few', () => {
-    const markdown = runnersMarkdown(scored);
+    const queues = runnersMarkdown(scored).split('## Seen in scored repos')[1]?.split('\n## ')[0];
 
-    expect(markdown).toContain('## Seen in scored repos');
-    expect(markdown).toMatch(/\| Checklane \| 10 \| 6 s \| 9 s \|/);
-    expect(markdown).not.toMatch(/^\| Jog \|/m);
+    expect(queues).toMatch(/\| Checklane \| 10 \| 6 s \| 9 s \|/);
+    expect(queues).not.toMatch(/^\| Jog \|/m);
     expect(runnersMarkdown(scoredOf({}))).not.toContain('## Seen in scored repos');
   });
 });

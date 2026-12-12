@@ -74,7 +74,9 @@ describe('the chute down to the stop', () => {
 
     expect(until(limbo, 3, () => rider.act === 'led')).toBe(true);
     expect(rider.position.y).toBeCloseTo(robotRadius, 5);
-    expect(limbo.heard).toContain('land');
+    expect(limbo.heard[0]).toBe('release');
+    expect(limbo.heard.filter((sound) => sound === 'release')).toHaveLength(1);
+    expect(limbo.heard.at(-1)).toBe('land');
   });
 
   it('sends a rider straight back up when the visitor gives up', () => {
@@ -332,5 +334,91 @@ describe('the keeper', () => {
 
     expect(until(limbo, 6, () => limbo.keeper.act === 'aboard')).toBe(true);
     expect(until(limbo, 8, () => limbo.train.phase === 'away')).toBe(true);
+  });
+});
+
+describe('the M line', () => {
+  it.each([-3.7, 3.7])(
+    'walks from the cab to the nearer door for a rider at %s, without jumping or crossing the side of the car',
+    (x) => {
+      const stopBelow = walking();
+      const { keeper, train } = stopBelow;
+      train.due = 0;
+      Object.assign(riderOf(stopBelow).position, { x, z: 0 });
+      expect(until(stopBelow, 6, () => train.phase === 'boarding')).toBe(true);
+      expect(keeper.position.x - train.x).toBeCloseTo(rail.cab.x);
+      expect(keeper.position.z - stop.rails).toBeCloseTo(rail.cab.z);
+      const crossings = [];
+
+      for (let i = 0; i < 360 && keeper.act !== 'coming'; i++) {
+        const before = { ...keeper.position };
+        stepLimbo(stopBelow, tick);
+        const now = keeper.position;
+        expect(Math.hypot(now.x - before.x, now.z - before.z)).toBeLessThan(0.04);
+
+        if (before.z < stop.edge && now.z >= stop.edge)
+          crossings.push({
+            open: train.doors,
+            side: Math.sign(keeper.door),
+            gap: Math.abs(now.x - train.x - keeper.door),
+          });
+      }
+
+      expect(crossings).toEqual([{ open: 1, side: Math.sign(x), gap: expect.closeTo(0) }]);
+      expect(keeper.act).toBe('coming');
+    },
+  );
+
+  it('keeps the first train in view as the visitor steps away from the mouth of the chute', () => {
+    const below = landed();
+    below.train.due = 0.9;
+    let closest = 1;
+    until(
+      below,
+      5,
+      () => below.train.phase === 'boarding',
+      () => {
+        const rider = riderOf(below);
+        const { x, z } = rider.position;
+        const dx = Math.max(-stop.halfLength, below.train.x + rail.cab.x) - x;
+        const dz = stop.rails - z;
+        const dot =
+          (dx * Math.sin(rider.heading) + dz * Math.cos(rider.heading)) / Math.hypot(dx, dz);
+        if (rider.for > 0.7) closest = Math.min(closest, dot);
+      },
+    );
+    expect(closest).toBeGreaterThan(0.95);
+  });
+
+  it('centres the freight in a doorway before moving it through to individual places on the rack', () => {
+    const station = limboOf();
+
+    for (let i = 0; i < 6; i++) note(station, 'build', 'c0ffee' + String(i), false);
+    note(station, 'build', 'b04d0ff', true);
+    landed(station);
+    station.train.due = 0;
+    const seen = new Set<string>();
+    const arrived = until(
+      station,
+      10,
+      () => station.keeper.act === 'alighting',
+      () => {
+        for (const freight of station.freight) {
+          if (freight.state !== 'boarding' || Math.abs(freight.at.z - (stop.rails + 0.75)) >= 0.178)
+            continue;
+          const nearest = Math.min(
+            ...rail.doors.map((door) => Math.abs(freight.at.x - station.train.x - door)),
+          );
+          expect(nearest).toBeLessThan(0.036);
+          seen.add(freight.merge.name);
+        }
+      },
+    );
+    expect(arrived).toBe(true);
+    expect(seen.size).toBe(6);
+    const rack = station.freight.filter((f) => f.state === 'aboard');
+    expect(rack).toHaveLength(6);
+    expect(new Set(rack.map(({ at }) => at.x.toFixed(2) + '/' + at.y.toFixed(2))).size).toBe(6);
+    expect(station.freight.at(-1)?.state).toBe('waiting');
   });
 });

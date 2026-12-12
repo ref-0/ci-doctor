@@ -1,4 +1,5 @@
 import {
+  BoxGeometry,
   BufferAttribute,
   BufferGeometry,
   Group,
@@ -10,12 +11,12 @@ import {
 
 import type { Inks } from '../kit/inks';
 import type { Spot } from '../kit/physics';
+import { tiled } from '../kit/surfaces';
 import {
   bake,
   ball,
   box,
   cylinder,
-  everyFrame,
   groupOf,
   lampOf,
   light,
@@ -26,21 +27,19 @@ import {
   spring,
   ventOf,
 } from '../kit/parts';
+import { chargePad } from './charge-pad';
+import { indicators } from './indicator-lights';
 
-/**
- * The charger behind the pad and what the scene moves on it: the post, which a pick names, and
- * `lay`, which puts its plug and cable where they are this frame. `poke` runs a light up its
- * charge meter, for a visitor's click.
- */
+/** One pick covers the pad, post and plug. The light test uses elapsed time so it can
+ * finish even when reduced motion has stopped the animation clock. */
 export interface ChargerModel {
   readonly group: Group;
-  readonly post: Group;
   readonly lay: (out: number, port: Vector3, facing: Vector3, clock: number) => void;
+  readonly show: (level: number | null, waiting: boolean, seconds: number, still: boolean) => void;
   readonly poke: () => void;
 }
 
-/** The charge meter on the post's front: how many bars, how far apart, and how long a poke's run lasts, in seconds. */
-const meter = { bars: 5, gap: 0.016, run: 0.8 } as const;
+const meter = { bars: 5, gap: 0.017, run: 1.18 } as const;
 
 /**
  * The cable's make: its thickness, how many lengths and sides it's laid in, how long its plug is,
@@ -54,14 +53,22 @@ const tubeOf = () => {
   const { lengths, sides } = cable;
   const geometry = new BufferGeometry();
   const index: Array<number> = [];
+  const stride = sides + 1;
 
   for (let length = 0; length < lengths; length++)
     for (let side = 0; side < sides; side++) {
-      const [a, b] = [length * sides + side, length * sides + ((side + 1) % sides)];
-      index.push(a, a + sides, b, b, a + sides, b + sides);
+      const a = length * stride + side;
+      index.push(a, a + 1, a + stride, a + 1, a + stride + 1, a + stride);
     }
 
-  const count = (lengths + 1) * sides * 3;
+  // Duplicate the seam so the woven sleeve follows the bend without stretching across the last face.
+  const count = (lengths + 1) * stride * 3;
+  const uv = new BufferAttribute(new Float32Array((lengths + 1) * stride * 2), 2);
+
+  for (let length = 0; length <= lengths; length += 1)
+    for (let side = 0; side <= sides; side += 1)
+      uv.setXY(length * stride + side, length / lengths, side / sides);
+  geometry.setAttribute('uv', uv);
   geometry.setAttribute('position', new BufferAttribute(new Float32Array(count), 3));
   geometry.setAttribute('normal', new BufferAttribute(new Float32Array(count), 3));
   geometry.setIndex(index);
@@ -127,10 +134,10 @@ const layTube = (geometry: BufferGeometry) => {
     across.addScaledVector(along, -across.dot(along)).normalize();
     ends.at.crossVectors(along, across);
 
-    for (let side = 0; side < sides; side++) {
+    for (let side = 0; side <= sides; side++) {
       const angle = (side / sides) * Math.PI * 2;
       round.copy(across).multiplyScalar(Math.cos(angle)).addScaledVector(ends.at, Math.sin(angle));
-      const slot = index * sides + side;
+      const slot = index * (sides + 1) + side;
       normals.setXYZ(slot, round.x, round.y, round.z);
       positions.setXYZ(
         slot,
@@ -148,7 +155,7 @@ const layTube = (geometry: BufferGeometry) => {
 /** Where the charger stands and how tall it is, and the middle of the pad it charges robots on. */
 export interface ChargerPlaces {
   readonly charger: Spot & { readonly top: number };
-  readonly pad: Spot;
+  readonly pad: Spot & { readonly radius: number };
 }
 
 /**
@@ -157,30 +164,53 @@ export interface ChargerPlaces {
  * from high on its front to the plug, which hangs in a loop while it rests. `lay` reaches the plug
  * `out` of the way from its clip, in an arc, to the socket at `port` on the back of a robot's
  * head, turned into the way the head `facing` faces, and lays the cable to it, sagging. Plugged
- * in, beads of charge run down the cable, the lamps glow and the charge meter fills over and
- * over; resting, the meter holds steady. A steel coil wraps the post's foot, an edge-lit ring
+ * in, beads of charge run down the cable, the lamps glow and both meters track the charge
+ * until the cable retracts. A steel coil wraps the post's foot, an edge-lit ring
  * rims the foot and vents sit under the cap. The post and the plug are each baked on their own.
  */
 export const chargerModel = (
   materials: Materials,
   inks: Inks,
   { charger, pad }: ChargerPlaces,
+  anisotropy: number,
 ): ChargerModel => {
   const turn = Math.atan2(pad.x - charger.x, pad.z - charger.z);
   const lamp = lampOf();
-  const levels = Array.from({ length: meter.bars }, () => lampOf());
-  const bars = levels.map((level, index) =>
-    part(box(0.05, 0.009, 0.004), level, [0, 0.25 + index * meter.gap, 0.078]),
+  const plate = chargePad(materials, inks, anisotropy, pad);
+  const bars = indicators(
+    Array.from({ length: meter.bars }, (_, i) =>
+      new BoxGeometry(0.064, 0.011, 0.004).translate(0, 0.251 + i * meter.gap, 0.082),
+    ),
   );
   const post = groupOf(
     [
-      ...bars,
-      part(rounded(0.066, meter.bars * meter.gap + 0.01, 0.006, 0.003), materials.graphite, [
+      bars.mesh,
+      part(rounded(0.085, meter.bars * meter.gap + 0.01, 0.006, 0.003), materials.graphite, [
         0,
         0.25 + ((meter.bars - 1) * meter.gap) / 2,
         0.076,
       ]),
-      part(spring(0.088, 0.008, 0.1, 5), materials.steel, [0, 0.09, 0]),
+      part(spring(0.09, 0.007, 0.1, 5), materials.copper, [0, 0.09, 0]),
+      part(cylinder(0.108, 0.118, 0.025, 32), materials.steel, [0, 0.049, 0]),
+      part(cylinder(0.101, 0.112, 0.025, 32), materials.aluminium, [0, 0.154, 0]),
+      part(cylinder(0.106, 0.106, 0.01, 32), materials.rubber, [0, 0.164, 0]),
+      part(rounded(0.173, 0.323, 0.137, 0.025), materials.shell, [0, 0.514, -0.023]),
+      part(rounded(0.165, 0.061, 0.164, 0.012), materials.graphite, [0, 0.675, 0]),
+      part(rounded(0.166, 0.019, 0.165, 0.009), materials.amber, [0, 0.689, 0]),
+      ...[-1, 1].flatMap((side) => [
+        part(rounded(0.014, 0.255, 0.023, 0.006), materials.steel, [side * 0.068, 0.493, 0.056]),
+        groupOf(
+          [ventOf(materials, 0.081, 0.075, 5)],
+          [side * 0.087, 0.572, -0.023],
+          [0, (side * Math.PI) / 2, 0],
+        ),
+        part(rounded(0.006, 0.097, 0.046, 0.002), materials.graphite, [
+          side * 0.087,
+          0.445,
+          -0.023,
+        ]),
+        part(box(0.007, 0.056, 0.011), materials.trim, [side * 0.089, 0.445, -0.023]),
+      ]),
       part(ring(0.13, 0.004), materials.trim, [0, 0.031, 0], [Math.PI / 2, 0, 0]),
       groupOf([ventOf(materials, 0.1, 0.05, 4)], [0, charger.top - 0.075, -0.077], [0, Math.PI, 0]),
       part(cylinder(0.12, 0.14, 0.03, 24), materials.graphite, [0, 0.015, 0]),
@@ -191,7 +221,9 @@ export const chargerModel = (
       ]),
       part(rounded(0.155, 0.06, 0.155, 0.02), materials.blue, [0, 0.2, 0]),
       part(rounded(0.17, 0.035, 0.17, 0.015), materials.steel, [0, charger.top - 0.0175, 0]),
-      part(ball(0.026), lamp, [0, charger.top + 0.012, 0]),
+      part(cylinder(0.052, 0.06, 0.016, 20), materials.graphite, [0, charger.top + 0.006, 0]),
+      part(cylinder(0.038, 0.041, 0.022, 20), lamp, [0, charger.top + 0.023, 0]),
+      part(cylinder(0.025, 0.037, 0.008, 20), materials.chrome, [0, charger.top + 0.036, 0]),
       part(cylinder(0.026, 0.026, 0.04, 14), materials.steel, [0, 0.37, 0.1]),
       part(rounded(0.06, 0.02, 0.04, 0.008), materials.graphite, [0, 0.36, 0.08]),
       part(
@@ -207,7 +239,9 @@ export const chargerModel = (
 
   const plugLamp = lampOf();
   const plug = groupOf([
-    part(rounded(0.05, 0.05, cable.plug - 0.02, 0.012), materials.blue, [0, 0, -0.01]),
+    part(rounded(0.052, 0.052, cable.plug - 0.02, 0.012), materials.shell, [0, 0, -0.01]),
+    part(rounded(0.057, 0.057, 0.019, 0.008), materials.copper, [0, 0, -0.022]),
+    ...[0, 1, 2].map((i) => part(ring(0.017, 0.003), materials.rubber, [0, 0, -0.051 - i * 0.008])),
     part(
       cylinder(0.014, 0.014, 0.03, 10),
       materials.steel,
@@ -224,7 +258,12 @@ export const chargerModel = (
 
   const tube = new Mesh(
     tubeOf(),
-    new MeshStandardMaterial({ color: '#1b1e21', metalness: 0.1, roughness: 0.55 }),
+    new MeshStandardMaterial({
+      ...tiled(materials.surfaces.carbon, 10, 1),
+      color: '#424952',
+      metalness: 0.13,
+      roughness: 0.7,
+    }),
   );
   tube.castShadow = true;
   tube.receiveShadow = true;
@@ -254,29 +293,26 @@ export const chargerModel = (
   turns.dock.setFromUnitVectors(ahead, up);
   let laid = -1;
 
-  let [charging, pokedAt, shown] = [false, -10, true];
-  const [first] = bars;
-  if (first !== undefined)
-    everyFrame(first, (time) => {
-      const since = time - pokedAt;
-      const run = since < meter.run ? (since / meter.run) * (meter.bars + 1) : -1;
-      const fill = charging ? ((time * 1.5) % 1) * (meter.bars + 1) : 3;
-      if (shown !== charging)
-        levels.forEach((level) => {
-          light(level, charging ? inks.done : inks.primary, 0.1);
-        });
-      shown = charging;
-
-      levels.forEach((level, index) => {
-        const lit = run >= 0 ? Math.abs(run - index - 0.5) < 0.9 : index < fill;
-        level.emissiveIntensity = lit ? 2 : 0.08;
-      });
+  let since: number = meter.run;
+  const show = (level: number | null, waiting: boolean, seconds: number, still: boolean) => {
+    const test = since >= meter.run ? -1 : still ? 1 : since / meter.run;
+    since = Math.min(meter.run, since + seconds);
+    plate.show(level, waiting, test);
+    bars.lights.forEach((set, i) => {
+      if (test >= 0 && (still || i <= test * meter.bars)) set('#fbfff0');
+      else if (level !== null) set(i < level * meter.bars ? '#65ffc5' : '#1e3b43');
+      else if (waiting) set(inks.attention);
+      else set(i < 3 ? '#99eaff' : '#193140');
     });
+    light(
+      lamp,
+      test >= 0 ? '#dbffff' : level !== null ? inks.done : waiting ? inks.attention : inks.primary,
+      test >= 0 ? 2 : 0.68,
+    );
+  };
 
   const lay = (out: number, port: Vector3, toward: Vector3, clock: number) => {
     const plugged = out >= 1;
-    charging = plugged;
-
     if (out === 0 && laid === 0) return;
 
     laid = out;
@@ -307,18 +343,17 @@ export const chargerModel = (
     });
     light(bead, inks.primary, plugged ? 1 : 0);
     light(plugLamp, inks.done, plugged ? 0.6 + 0.3 * Math.sin(clock * 4) : 0);
-    light(lamp, plugged ? inks.done : inks.primary, plugged ? 0.8 : 0.3);
   };
 
-  light(lamp, inks.primary, 0.3);
+  show(null, false, 0, true);
   lay(0, dock, up, 0);
 
   return {
-    group: groupOf([bake(post), bake(plug), tube, ...beads]),
-    post,
+    group: groupOf([bake(plate.group), bake(post), bake(plug), tube, ...beads]),
+    show,
     lay,
     poke: () => {
-      pokedAt = performance.now() / 1000;
+      since = 0;
     },
   };
 };

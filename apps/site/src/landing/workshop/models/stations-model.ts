@@ -108,11 +108,28 @@ const plateOf = (name: string, mono: string, [width, height]: readonly [number, 
   context.strokeStyle = 'rgba(255,255,255,0.1)';
   context.lineWidth = 4;
   context.strokeRect(3, 3, canvas.width - 6, canvas.height - 6);
+  const glare = context.createLinearGradient(0, 0, canvas.width * 0.14, canvas.height);
+  glare.addColorStop(0, '#8bb1e333');
+  glare.addColorStop(0.48, '#5f92da0b');
+  glare.addColorStop(0.49, '#070b1300');
+  glare.addColorStop(1, '#3464a010');
+  context.fillStyle = glare;
+  context.fillRect(0, 0, canvas.width, canvas.height);
   context.font = `500 82px ${mono}`;
   context.fillStyle = '#f1f3f4';
   context.textBaseline = 'middle';
   context.textAlign = 'center';
   context.fillText(name, canvas.width / 2, canvas.height / 2);
+
+  // Paired banks of phosphor marks echo the readout on the horizontal deck.
+  for (const sign of [-1, 1]) {
+    for (let i = 0; i < 8; i++) {
+      const x = canvas.width / 2 + sign * (342 + i * 20);
+      const h = [8, 14, 24, 53, 91, 38, 13, 8][i] ?? 8;
+      context.fillStyle = i === 4 ? '#bff8ff' : '#7294ca';
+      context.fillRect(x - 4, (canvas.height - h) / 2, 8, h);
+    }
+  }
 
   return canvas;
 };
@@ -187,6 +204,25 @@ const hubModel = (
       part(rounded(w - 0.04, 0.03, d - 0.04, 0.014), materials.aluminium, [0, top + 0.006, back]),
       part(box(w - 0.06, 0.006, 0.006), materials.trim, [0, top - 0.012, back + d / 2 + 0.001]),
       ...corners.map((corner) => screwOf(materials, corner)),
+      ...[-1, 1].flatMap((s) => [
+        part(rounded(0.047, 0.034, d - 0.24, 0.014), materials.graphite, [
+          s * (halfWidth - 0.044),
+          top + 0.011,
+          back,
+        ]),
+        part(box(0.017, 0.006, d - 0.298), materials.aluminium, [
+          s * (halfWidth - 0.044),
+          top + 0.027,
+          back,
+        ]),
+        ...[0, 1, 2, 3, 4, 5, 6].map((i) =>
+          part(box(0.074, 0.006, 0.012), materials.rubber, [
+            s * (halfWidth - 0.134),
+            top + 0.022,
+            back - 0.274 + i * 0.025,
+          ]),
+        ),
+      ]),
       part(wedgeOf(w - 0.02, tall - 0.01, lean), materials.graphite, [0, lift, halfDepth - lean]),
       part(rounded(w - 0.1, 0.014, 0.012, 0.005), lamp, [0, lift + 0.012, halfDepth + 0.002]),
       part(

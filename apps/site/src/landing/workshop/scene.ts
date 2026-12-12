@@ -1,5 +1,5 @@
 import { harnesses, harnessGlyphs } from '@ref0/ui/icons';
-import { type Block, inside, type Spot } from './kit/physics';
+import { type Block, inside } from './kit/physics';
 import {
   AdditiveBlending,
   type Blending,
@@ -32,10 +32,11 @@ import {
 } from 'three';
 
 import { soundsOf } from './kit/audio';
+import type { Stage, Workshop } from './stage';
 import { stagedLayer } from './kit/batches';
 import { dealHarnesses, dealRest, nextHarness } from './models/badge-model';
 import { aloftAt, type Aloft } from './kit/coat-flight';
-import { blowCoat, dress, spreadFingers, wearCoat } from './models/costumes';
+import { blowCoat, dress, moveCostume, spreadFingers, wearCoat } from './models/costumes';
 import {
   alarmPostModel,
   beaconModel,
@@ -48,9 +49,12 @@ import {
   nozzleTip,
   sprayModel,
 } from './models/hazards-model';
+import { droneModel } from './models/drone-model';
+import { type DroneKind, liveries } from './models/drone-paint';
 import {
   carry,
   type Course,
+  droneHull,
   courseOn,
   type Flight,
   flightAt,
@@ -65,6 +69,22 @@ import {
   tumbleIn,
 } from './models/drones';
 import { earOf } from './hearing';
+import { deliveriesOf } from './delivery';
+import { coworkersOf } from './coworkers';
+import {
+  benchFrame,
+  cargoFrame,
+  consoleFrame,
+  chargeFrame,
+  elevatorFrame,
+  hopperFrame,
+  equipmentEye,
+  type EquipmentFrame,
+  floodFrame,
+  haulerFrame,
+} from './equipment-view';
+import { type LiftLoad, loadAt, liftTest, testLength } from './lift-cycle';
+import type { Bay } from './models/lift-bay';
 import { pageOf, rush, tiltEye, tilting } from './kit/hero';
 import { pointAt } from './kit/ledges';
 import { tracks } from './kit/music';
@@ -73,6 +93,7 @@ import { radioModel } from './models/radio-model';
 import { pageShadowsOf } from './kit/page-shadows';
 import { type ShaftModel, shaftModel } from './models/shaft-model';
 import { shelfModel } from './models/shelf-model';
+import { readingOfShelf, slideShare } from './models/reading';
 import { cracksOf } from './kit/cracks';
 import {
   boardOf,
@@ -89,14 +110,13 @@ import {
 import type { LimboModel } from './models/limbo-model';
 import type { LimboView } from './kit/limbo-view';
 import { mergeButtonModel } from './models/merge-button-model';
-import { composerOf, lightsOf, rendererOf } from './kit/render';
+import { composerOf, disposeModels, lightsOf, nextFrame, rendererOf } from './kit/render';
 import { codeBurstOf } from './kit/code-burst';
 import {
   canvasOf,
   codeSheet,
   drawCacheStamp,
   drawCounter,
-  drawPad,
   drawQueue,
   drawSay,
   drawStar,
@@ -107,6 +127,7 @@ import { chevronsEach, type Fixtures, fixturesModel } from './models/fixtures-mo
 import { chargerModel } from './models/charger-model';
 import { type Inks, inksOf, nightOf } from './kit/inks';
 import {
+  floodBay,
   floodShut,
   type Lamps,
   lampsModel,
@@ -153,27 +174,20 @@ import {
   heavy as heavyLayout,
 } from './layout';
 import { slotOrder } from './upgrades';
+import { type ArmModel, armModel, kickerModel, poseArm, pressModel } from './models/machines-model';
 import {
-  type ArmModel,
-  armModel,
-  type DroneKind,
-  droneModel,
-  kickerModel,
-  poseArm,
-  pressModel,
-} from './models/machines-model';
-import { beatOf, blinkOf, type Halt, type Poise, poiseOf, poseRobot, tipOf } from './models/motion';
-import {
-  cylinder,
-  groupOf,
-  type Materials,
-  materialsOf,
-  light,
-  part,
-  pickable,
-  rounded,
-  shine,
-} from './kit/parts';
+  beatOf,
+  blinkOf,
+  cradle,
+  type Halt,
+  steer,
+  type Poise,
+  poiseOf,
+  poseRobot,
+  tipOf,
+} from './models/motion';
+import { type Materials, materialsOf, light, pickable, shine } from './kit/parts';
+import { loadGrain, surfacesOf } from './kit/surfaces';
 import {
   headlampLightOf,
   type RobotModel,
@@ -187,8 +201,10 @@ import {
   begin,
   bringDown,
   checkByHand,
+  chargeLevel,
+  chargerUser,
+  requestCharge,
   douse,
-  dropBuild,
   fling,
   foamUp,
   glanceAt,
@@ -217,7 +233,14 @@ import {
   type Treat,
   treat,
 } from './robots';
-import { approach, between, type Hatch, hatchOf, hatchRaised } from './models/hatch-model';
+import {
+  approach,
+  between,
+  type Hatch,
+  hatchOf,
+  hatchRaised,
+  pistonOf,
+} from './models/hatch-model';
 import { haulerModelOf } from './models/hauler-model';
 import { papersOf, reading as noteHeld } from './models/papers-model';
 import { stainsModel } from './models/stains-model';
@@ -237,7 +260,10 @@ import { armAt, rateAt, slowOn, slowsTime } from './slow-time';
 import { plays, poseOf, toolUses, type Use } from './uses';
 import {
   type Arm,
+  atGate,
+  startCheck,
   binHolds,
+  hoist,
   blocksOf,
   byShelf,
   circuits,
@@ -256,6 +282,7 @@ import {
   stackOf,
   stamp,
   swing,
+  swimming,
   takingAt,
   type Thing,
   type Tool,
@@ -272,43 +299,6 @@ const courseOf = courseOn({ belt, pile });
 /** Moves a loose drone a frame, in the room the robots roam. */
 const tumble = tumbleIn({ groundAt, roam, wall, bench });
 
-/** A skill as the workshop shows it: its name, its line, and its mark as drawn on the page. */
-export interface WorkshopSkill {
-  readonly name: string;
-  readonly words: string;
-  readonly icon: SVGSVGElement | null;
-}
-
-/** The radio as the page shows its controls while the camera is close on it: its tracks, which plays, and whether it plays. */
-export interface RadioState {
-  readonly tracks: ReadonlyArray<string>;
-  readonly track: number;
-  readonly playing: boolean;
-}
-
-/**
- * The workshop on the page: open a skill's book to read, or none, which also takes the camera back
- * from anything it's close on; take the camera to the shelf, square on, to browse the skills;
- * come in from the prelude, which opens the line and takes the camera back to the whole floor;
- * point at a book; turn its sound on or off; play or pause the radio, step through its tracks or
- * choose one; rest, which stops it drawing and silences it while something is open over it, or
- * wake; and take it all down.
- */
-export interface Workshop {
-  readonly focus: (index: number | null) => void;
-  readonly browse: () => void;
-  readonly enter: () => void;
-  readonly point: (index: number | null) => void;
-  readonly sound: (on: boolean) => void;
-  readonly rest: (on: boolean) => void;
-  readonly radio: {
-    readonly play: (on: boolean) => void;
-    readonly step: (by: number) => void;
-    readonly choose: (index: number) => void;
-  };
-  readonly dispose: () => void;
-}
-
 /** What the visitor's pointer is on: a robot, a drone, a tool or crate, a station, a skill's book, a note on the floor, a lever on the switch box, the radio, or a fixed part with something to say. */
 type Pick =
   | { readonly kind: 'robot'; readonly robot: Robot }
@@ -319,7 +309,12 @@ type Pick =
   | { readonly kind: 'book'; readonly index: number }
   | { readonly kind: 'switch'; readonly circuit: Circuit }
   | { readonly kind: 'radio' }
-  | { readonly kind: 'fixture'; readonly words: () => string; readonly poke?: () => void };
+  | {
+      readonly kind: 'fixture';
+      readonly words: () => string;
+      readonly poke?: (point: Vector3 | null) => void;
+      readonly frame?: () => EquipmentFrame;
+    };
 
 /** What's straight under a point: what a pointer could pick there, or null for the floor, and where its top is. */
 interface Under {
@@ -349,16 +344,16 @@ const pranking = { aiming: 1.1, firing: 0.35, twirling: 1.3, wait: 6, more: 7 } 
  * dashing out past an end and back, each time the other way.
  */
 const preludeCourse = (clock: number): Course => {
-  const sway = Math.sin(clock * 0.21);
+  const sway = Math.tanh(4.2 * Math.cos(clock * 0.415 - 0.7));
   const dash = Math.sin(clock * 0.083) ** 15 * 3.4;
 
   return {
     at: new Vector3(
-      shelf.x - 1.4 + 0.3 * Math.sin(clock * 0.41),
-      2.05 + 0.12 * Math.sin(clock * 1.3),
-      shelf.z + 2.7 * Math.sign(sway) * Math.sqrt(Math.abs(sway)) + dash,
+      shelf.x - 0.17 - 0.74 * (1 - sway ** 2),
+      1.67 + 0.075 * Math.sin(clock * 1.3),
+      shelf.z + 1.48 * sway + dash,
     ),
-    face: -Math.PI / 2 + 0.35 * Math.sin(clock * 0.6),
+    face: shelf.turn - 0.28 * sway + 0.12 * Math.sin(clock * 0.6),
   };
 };
 
@@ -433,7 +428,7 @@ const close = { distance: 3, pitch: (16 * Math.PI) / 180, aside: -0.6 } as const
  * What the camera is close on: a skill's book being read; a note held up off the floor to read; a
  * robot, a drone or a thing it follows as it moves; the radio, with its controls beside it; the
  * whole shelf, square on, its skills' tags showing; the stop below the workshop, through the
- * eyes of the robot down there; or a place it looks at, by its middle, its size and its name.
+ * eyes of the robot down there; equipment framed as it moves; or a place by its middle, size and name.
  */
 type Shot =
   | { readonly kind: 'book'; readonly index: number }
@@ -444,24 +439,23 @@ type Shot =
   | { readonly kind: 'radio' }
   | { readonly kind: 'shelf' }
   | { readonly kind: 'limbo' }
+  | { readonly kind: 'equipment'; readonly pick: Pick; readonly frame: () => EquipmentFrame }
   | {
       readonly kind: 'place';
+      readonly pitch?: number;
       readonly at: Vector3;
       readonly size: number;
       readonly words: string;
     };
 
-/** The shots that show something to read, which the miniature's blur would smear. */
-const read: ReadonlySet<Shot['kind']> = new Set(['shelf', 'book', 'note', 'radio']);
+/** Close views whose lettering, instruments and controls need to stay sharp. */
+const read: ReadonlySet<Shot['kind']> = new Set(['shelf', 'book', 'note', 'radio', 'equipment']);
 
 /** How steeply the camera looks down on what it follows or looks at closely, and how much of the view's height that fills: a thing that moves, or a place, which fills more. */
 const closeUp = { pitch: (24 * Math.PI) / 180, fill: 0.42, place: 0.72 } as const;
 
 /** The shot of a robot falling down the chute: how far aside of it the camera looks, to take in the pad riding beside it, and how closely it keeps up with the fall. */
-const chuteShot = { aside: 0.4, keeps: 30 } as const;
-
-/** How much of a robot's taking a book is the slide out along its ledge, before it lifts the book to its hands. */
-const slideShare = 0.25;
+const chuteShot = { aside: 0.328, keeps: 27 } as const;
 
 /** A share from 0 to 1, held there and eased in and out. */
 const eased = (share: number) => {
@@ -474,16 +468,11 @@ const eased = (share: number) => {
 const droneKinds: ReadonlyArray<DroneKind> = ['scanner', 'camera', 'courier'];
 
 /** What the tip says of each drone. */
-const droneWords = (kind: DroneKind) => {
-  switch (kind) {
-    case 'scanner':
-      return 'The gate’s drone: it reads each build’s checks as it passes under';
-    case 'camera':
-      return 'The camera drone: it films the floor for ci-doctor’s report';
-    case 'courier':
-      return 'The courier drone: it flies parts round the workshop';
-  }
-};
+const droneWords = {
+  scanner: 'Scans builds at the gate',
+  camera: 'Films the floor for ci-doctor’s report',
+  courier: 'Drop a build over a free worker with F',
+} as const;
 
 /**
  * How thrown drones get on: how near two must come to collide, how fast a throw must be for a
@@ -515,8 +504,8 @@ const clickMoves = 6;
 const doubleClick = 280;
 
 /**
- * How much room the whole shelf leaves round itself when the camera frames it square on, against
- * the close-ups' own: about three quarters of the view's height, so the skills read.
+ * Frame the books at about three quarters of the height. Keep the full width allowance on
+ * narrower screens so Iris's outer fan clears the edge while she hovers beside the sign.
  */
 const shelfFill = 0.95;
 
@@ -781,25 +770,28 @@ interface Takeover {
  * the hub with the others round it. Then how fast it eases from one to the next; for the wide
  * shot, how tall the overlord stands over the hologram's foot, as it is and towering, how far its
  * towering arms reach either side of it, how far in front of it the hub's front is, how far the
- * robot's head is over its middle, and how near its leap the robot is when the shot starts making
+ * robot's head is over its middle, and how near the hub the robot is when the shot starts making
  * room for the towering overlord; and how far over the robot on the hub and the towering
  * overlord's chest it looks.
  */
 const takeoverShots = {
   wide: 2.6,
   widest: 9,
-  held: 3.3,
+  pitch: 0.597,
+  face: 0.399,
+  held: 3.31,
+  arms: 4.08,
   burst: 3.5,
   end: 2.8,
   eases: 2.8,
   stands: 1.4,
-  tall: 3,
+  tall: 3.74,
   reach: 1.4,
   front: 0.6,
   robot: 0.45,
   opens: 6,
   over: 0.45,
-  head: 0.35,
+  head: 1.11,
 } as const;
 
 /** The light the drones shine on the robot that took the overlord: its colour, how strong their beams show and how bright their lights are. */
@@ -913,7 +905,8 @@ const inSight = (object: Object3D | null): boolean =>
 interface BenchLift {
   readonly hatch: Hatch;
   readonly ram: Group;
-  readonly at: Spot;
+  readonly at: Bay;
+  test: { load: LiftLoad; elapsed: number; returning: boolean } | null;
   wait: number;
   share: number;
 }
@@ -1086,6 +1079,10 @@ const toolLine = (tool: Tool) => {
 
 /** How a build's check went, for the tip. */
 const crateLine = (crate: Crate) => {
+  if (crate.place === 'courier') return 'a delivery from Zip';
+
+  if (crate.holder !== null) return `in ${serial(crate.holder)}’s hands, going to the hopper`;
+
   if (crate.place === 'queued') return 'waiting its turn in the hopper';
 
   if (crate.place === 'lifted') return 'in an arm’s grip';
@@ -1239,31 +1236,7 @@ export const openWorkshop = async ({
   onSound,
   onRadio,
   onProgress,
-}: {
-  readonly host: HTMLElement;
-  readonly skills: ReadonlyArray<WorkshopSkill>;
-  readonly labels: ReadonlyArray<HTMLElement>;
-  readonly tip: {
-    readonly host: HTMLElement;
-    readonly title: HTMLElement;
-    readonly detail: HTMLElement;
-  };
-  readonly hint: {
-    readonly host: HTMLElement;
-    readonly words: HTMLElement;
-    readonly ring: SVGElement;
-  };
-  readonly bubble: {
-    readonly host: HTMLElement;
-    readonly spoken: HTMLElement;
-    readonly unspoken: HTMLElement;
-  };
-  readonly still: boolean;
-  readonly onFocus: (index: number | null) => void;
-  readonly onSound: (on: boolean) => void;
-  readonly onRadio: (radio: RadioState | null) => void;
-  readonly onProgress: (share: number, words: string) => void;
-}): Promise<Workshop> => {
+}: Stage): Promise<Workshop> => {
   /** Tells the page how far the build has come, and lets it draw that before the next, heavier step. */
   const reach = async (share: number, words: string) => {
     onProgress(share, words);
@@ -1273,6 +1246,7 @@ export const openWorkshop = async ({
   };
 
   await reach(0.4, 'Unpacking the crates');
+  const grain = loadGrain();
   const inks = inksOf(host);
   const renderer = rendererOf();
   const scene = new Scene();
@@ -1293,7 +1267,7 @@ export const openWorkshop = async ({
   await document.fonts.load(`500 40px ${inks.sans}`).catch(() => undefined);
   await document.fonts.load(`500 40px ${inks.mono}`).catch(() => undefined);
   const anisotropy = renderer.capabilities.getMaxAnisotropy();
-  const materials: Materials = materialsOf(inks);
+  const materials: Materials = materialsOf(inks, surfacesOf(await grain, anisotropy));
 
   const world: World = worldOf(
     skills.map((skill) => skill.name),
@@ -1331,15 +1305,28 @@ export const openWorkshop = async ({
   };
 
   await reach(0.48, 'Raising the walls');
+  const benchBays = world.stations.map(({ kind, station: { block } }) =>
+    kind === 'hub'
+      ? null
+      : {
+          x: block.x,
+          z: block.z,
+          turn: block.turn,
+          wide: 2 * (block.halfWidth + benchLift.margin),
+          deep: 2 * (block.halfDepth + benchLift.margin),
+          slot: benchLift.slot,
+        },
+  );
   const fixtures: Fixtures = fixturesModel(materials, inks, anisotropy, {
     bench,
+    bays: [...benchBays.filter((bay) => bay !== null), ...floodlights.map(floodBay)],
+    hauler: haulerLayout,
     platform,
     wall,
     belt,
-    hopper: { ...hopper, second: stackAt(1), third: stackAt(2) },
+    hopper: { ...hopper, third: stackAt(2) },
     bin,
     loop,
-    pad,
     pile,
     socket: { y: socket.y, across: slotOrder.map((_, slot) => slotAt(slot)) },
   });
@@ -1360,11 +1347,22 @@ export const openWorkshop = async ({
   scene.add(fixtures.group, room.group, lamps.group);
   pickable(pickOf, lamps.box, {
     kind: 'fixture',
-    words: () => 'The switch box: a lever for each circuit of lights',
+    words: () => 'Lighting: click a switch to flip its circuit',
+    frame: () => ({
+      at: new Vector3(switchBox.x, 0.973, wall.z + 0.1),
+      width: 1.013,
+      height: 0.834,
+      pitch: 0.052,
+      turn: -0.139,
+    }),
   } satisfies Pick);
   lamps.floods.forEach((flood, index) => {
+    const place = floodlights[index];
+    if (place === undefined) return;
+
     pickable(pickOf, flood.body, {
       kind: 'fixture',
+      frame: () => floodFrame(place, floodStates[index]?.raised ?? 0),
       words: () => floodWords(index),
       poke: () => {
         const state = floodStates[index];
@@ -1416,11 +1414,15 @@ export const openWorkshop = async ({
     const start = courseOf(kind, 0, { reading: true, burning: false }).at;
     const flight: Flight = flightAt(still ? start : start.clone().add(droneEntry(world.random)));
     pickable(pickOf, model.group, { kind: 'drone', index } satisfies Pick);
+    model.beam.traverse((child) => pickOf.delete(child));
     scene.add(model.group);
 
     return { kind, model, flight };
   });
   const scanner = drones[0]?.model;
+  const courier = drones.find(({ kind }) => kind === 'courier');
+  const deliveries = deliveriesOf(world);
+  const coworkers = coworkersOf(world);
 
   /** Where the drones' outings reach, set as the camera frames the stage. */
   const outingReach: Reach = {
@@ -1447,7 +1449,10 @@ export const openWorkshop = async ({
   drones.forEach(({ model, flight }, index) => {
     model.group.visible = index === playful;
 
-    if (index === playful) flight.position.copy(preludeCourse(0).at);
+    if (index === playful) {
+      flight.position.copy(preludeCourse(0).at);
+      flight.heading = preludeCourse(0).face ?? shelf.turn;
+    }
   });
   const pageShadows = pageShadowsOf(scene, {
     halfWidth: bench.halfWidth,
@@ -1500,7 +1505,11 @@ export const openWorkshop = async ({
     scene.add(model.group);
   });
   /** Whether a station stands ready on the floor: the hub always, and a workbench once it has risen out of its hatch. */
-  const risen = (index: number) => (benchLifts[index]?.share ?? 1) >= 1;
+  const risen = (index: number) => {
+    const lift = benchLifts[index];
+
+    return (lift?.share ?? 1) >= 1 && lift?.test?.load !== 'docked';
+  };
 
   /** How far the bench a tool is put away on stands above the floor, rising out of it or resting on its hatch, so the tool rides on it. */
   const benchUnder = (tool: Tool) => {
@@ -1517,7 +1526,47 @@ export const openWorkshop = async ({
    */
   const liftBench = (index: number, seconds: number, clock: number) => {
     const lifting = benchLifts[index];
-    if (lifting === undefined || lifting === null || lifting.share >= 1) return null;
+    if (lifting === undefined || lifting === null) return null;
+
+    if (lifting.share >= 1) {
+      const { hatch, ram, at, test } = lifting;
+      if (test === null) return null;
+
+      // If someone walks into the bay, run back along the same path from this pose.
+      if (
+        !still &&
+        !test.returning &&
+        test.load !== 'blocked' &&
+        loadAt(world, index, at) !== test.load
+      ) {
+        test.returning = true;
+        test.elapsed = Math.max(test.elapsed, testLength - test.elapsed);
+        sounds.extra('ratchet', at.x, 0.55);
+      }
+
+      const was = test.elapsed;
+      test.elapsed += seconds;
+      const drive = liftTest(test.load, test.elapsed, still);
+      hatch.open(
+        drive.opening,
+        clock,
+        drive.complete ? undefined : drive.blocked || test.returning ? 'blocked' : 'test',
+      );
+      ram.visible = !drive.complete && drive.ram !== null;
+
+      if (drive.ram !== null) ram.position.y = groundAt(at.x) + hatchRaised + drive.ram;
+
+      if (was < testLength / 2 && test.elapsed >= testLength / 2)
+        sounds.extra('ratchet', at.x, 0.43);
+
+      if (drive.complete) {
+        lifting.test = null;
+
+        if (!still && !drive.blocked) sounds.extra('clank', at.x, 0.65);
+      }
+
+      return drive.lift;
+    }
 
     if (entered) lifting.wait -= seconds;
     const was = lifting.share;
@@ -1548,43 +1597,66 @@ export const openWorkshop = async ({
     return groundAt(block.x) + (over ? hatchRaised : 0);
   };
 
-  const benchLifts = world.stations.map(({ kind, station: { block } }, index) => {
-    if (kind === 'hub') return null;
+  const benchLifts = benchBays.map((block, index): BenchLift | null => {
+    if (block === null) return null;
 
-    const { margin, slot, ram: radius, meets } = benchLift;
-    const hatch = hatchOf(materials, anisotropy, {
-      wide: block.halfWidth * 2 + margin * 2,
-      deep: block.halfDepth * 2 + margin * 2,
-      slot,
-    });
-    hatch.group.position.set(block.x, groundAt(block.x), block.z);
-    hatch.group.rotation.y = block.turn;
-    const ram = groupOf(
-      [
-        part(cylinder(radius, radius, 2.2, 16), materials.chrome, [0, meets - 1.1, 0]),
-        part(cylinder(radius + 0.018, radius + 0.018, 0.05, 16), materials.graphite, [
-          0,
-          meets - 0.04,
-          0,
-        ]),
-        part(
-          rounded(0.3, 0.02, 0.22, 0.006),
-          materials.steel,
-          [0, meets - 0.01, 0],
-          [0, block.turn, 0],
-        ),
-      ],
-      [block.x, benchLift.low, block.z],
-    );
+    const { ram: radius, meets } = benchLift;
+    const hatch = hatchOf(materials, inks, anisotropy, block, { kind: 'bench', index });
+    const ram = pistonOf(materials, block, radius, meets);
+    ram.visible = false;
     scene.add(hatch.group, ram);
 
     return {
       hatch,
       ram,
-      at: { x: block.x, z: block.z },
+      at: block,
+      test: null,
       wait: benchLift.after + (index - 1) * benchLift.stagger,
       share: still ? 1 : 0,
-    } satisfies BenchLift;
+    };
+  });
+
+  benchLifts.forEach((lift, index) => {
+    if (lift === null) return;
+    const { at } = lift;
+    const name = 'Floor lift ' + String(index).padStart(2, '0');
+    const gate: Pick = {
+      kind: 'fixture',
+      words: () => {
+        if (lift.share < 1) return name + ': raising the bench';
+
+        if (lift.test?.returning) return name + ': stopping to clear the bay';
+        const load = lift.test?.load ?? loadAt(world, index, at);
+        if (load === 'blocked') return name + ': clear the gate before testing';
+
+        if (lift.test !== null) return name + (still ? ': ready' : ': testing the lift');
+
+        return name + (still ? ': click to check the lights' : ': click to test the doors and ram');
+      },
+      frame: () => {
+        const station = world.stations[index]?.station.block;
+        const docked =
+          station === undefined
+            ? 0
+            : 1 - eased(between(Math.hypot(at.x - station.x, at.z - station.z), 0.15, 1.65));
+
+        return {
+          at: new Vector3(at.x, 0.086 + 0.306 * docked, at.z),
+          height: 1.508 + 0.112 * docked,
+          width: 2.352,
+          turn: at.turn + 0.366 + 0.152 * docked,
+          pitch: 0.75 - 0.533 * docked,
+        };
+      },
+      poke: () => {
+        if (lift.share < 1 || lift.test !== null) return;
+        const load = loadAt(world, index, at);
+        lift.test = { load, elapsed: 0, returning: false };
+        sounds.extra(load === 'blocked' ? 'ratchet' : still ? 'button' : 'whirr', at.x, 0.7);
+      },
+    };
+    pickable(pickOf, lift.hatch.group, gate);
+    pickable(pickOf, lift.ram, gate);
   });
 
   const shelfParts = shelfModel(
@@ -1605,7 +1677,6 @@ export const openWorkshop = async ({
     pickable(pickOf, book.group, { kind: 'book', index } satisfies Pick);
   });
   scene.add(shelfParts.group);
-  const bookPulls = shelfParts.books.map(() => 0);
 
   /** The whole shelf as the camera frames it square on: its middle, how wide it stands across its face, and how tall. */
   const shelfView = (() => {
@@ -1619,9 +1690,6 @@ export const openWorkshop = async ({
       tall: size.y,
     };
   })();
-
-  /** How far each book is from its ledge toward the hands of the robot reading it, eased, and which robot, kept while the book goes back. */
-  const holds = shelfParts.books.map(() => ({ share: 0, by: -1 }));
 
   const fire = moneyFireModel(materials, anisotropy);
   fire.group.position.set(pile.x, 0, pile.z);
@@ -1645,8 +1713,12 @@ export const openWorkshop = async ({
   beacon.group.scale.setScalar(1.2);
   const alarmPost = alarmPostModel(materials, alarm.high);
   alarmPost.position.set(alarm.x, 0, alarm.z);
+  let loaded = 0;
+  let lastBuild: Crate | undefined;
+  const seeElevator = () => elevatorFrame(world.elevator.depth / hoist.depth, loaded);
   const alarmPick = {
     kind: 'fixture',
+    frame: seeElevator,
     words: () =>
       world.elevator.phase === 'filling'
         ? `The elevator’s alarm: it turns while the elevator takes the merged builds down, once ${binHolds} are stacked`
@@ -1659,20 +1731,21 @@ export const openWorkshop = async ({
   mergeParts.group.rotation.y = -0.3;
   pickable(pickOf, mergeParts.group, {
     kind: 'fixture',
+    frame: seeElevator,
     words: () => mergeWords(),
     poke: () => {
       pressMerge();
     },
   } satisfies Pick);
-  /** When the visitor last pressed the merge button, on the scene's clock. */
-  let pressedAt = -10;
+  /** Release the mechanism even if the idle animation clock stands still. */
+  let buttonTime = 1;
 
   /**
    * Presses the merge button: the elevator takes the merged builds down to main now, if it can, and
    * stays open at the bottom a while for the visitor to drop robots down it; the robots look round.
    */
   const pressMerge = () => {
-    pressedAt = clock;
+    buttonTime = 0;
     sounds.extra('button', mergeButton.x);
 
     if (mergeNow(world)) sounds.extra('clank', mergeButton.x);
@@ -1683,35 +1756,70 @@ export const openWorkshop = async ({
   const mergeWords = () => {
     switch (world.elevator.phase) {
       case 'filling':
-        return 'The merge button: press it to send the bin’s builds down to main now, and the elevator stays open a while for you to drop a robot in';
+        return 'Press Merge to send the builds down to main. Drop a robot into the open elevator and double-click it as it waves to follow it down.';
       case 'alarm':
         return 'The merge button: the elevator is about to go down';
       case 'lowering':
       case 'open':
-        return 'The merge button: the elevator is open. Drop a robot in and it rides down to main';
+        return 'The elevator is open. Drop a robot in, then double-click it as it waves to ride down to main.';
       case 'rising':
         return 'The merge button: the elevator is coming back up';
     }
   };
 
   const foamPatches = foamPatchesModel(anisotropy, foaming.most);
-  const floorStains = stainsModel(anisotropy, bench);
-  const papers = papersOf(inks, anisotropy, { bench, robotRadius });
+  const floorStains = stainsModel(fixtures.concrete, fixtures.slab, bench);
+  const papers = papersOf(inks, materials.surfaces.paper, { bench, robotRadius });
   papers.sheets.forEach((mesh, index) => {
     pickable(pickOf, mesh, { kind: 'note', index } satisfies Pick);
   });
   const wallLife = wallLifeOf(materials, anisotropy, { wall, steamVent });
   pickable(pickOf, wallLife.clock, {
     kind: 'fixture',
-    words: () => 'The clock: it keeps your own time',
+    frame: () => ({
+      at: wallLife.clock.getWorldPosition(new Vector3()).add(new Vector3(0, 0, 0.088)),
+      width: 0.77,
+      height: 0.688,
+      turn: 0.162,
+      pitch: 0.084,
+    }),
+    words: () =>
+      wallLife.utc()
+        ? 'Clock: showing UTC. Click for local time'
+        : 'Clock: showing local time. Click for UTC',
+    poke: () => {
+      wallLife.changeZone();
+      sounds.extra('glint', wallLife.clock.position.x, 0.62);
+    },
   } satisfies Pick);
   pickable(pickOf, wallLife.fan, {
     kind: 'fixture',
-    words: () => 'The extractor fan: it draws the workshop’s fumes out',
+    frame: () => ({
+      at: wallLife.fan.getWorldPosition(new Vector3()).add(new Vector3(0, 0, 0.055)),
+      width: 0.758,
+      height: 0.616,
+      turn: -0.208,
+      pitch: 0.087,
+    }),
+    words: () =>
+      wallLife.boosted()
+        ? 'Extractor fan: boost on. Click to return to low speed'
+        : 'Extractor fan: click to boost the airflow',
+    poke: () => {
+      wallLife.boost();
+      sounds.extra(wallLife.boosted() ? 'whirr' : 'ratchet', wallLife.fan.position.x, 0.52);
+    },
   } satisfies Pick);
   pickable(pickOf, wallLife.pipe, {
     kind: 'fixture',
-    words: () => 'The steam pipe: it blasts when a build merges. Click for a puff',
+    frame: () => ({
+      at: new Vector3(steamVent.x, steamVent.y + 0.24, wall.z + steamVent.out),
+      width: 0.92,
+      height: 0.81,
+      turn: 0.36,
+      pitch: 0.186,
+    }),
+    words: () => 'Steam valve: it opens when the elevator descends. Click for a puff',
     poke: () => {
       vent('puff');
     },
@@ -1724,6 +1832,7 @@ export const openWorkshop = async ({
   scene.add(haul.group);
   pickable(pickOf, haul.body, {
     kind: 'fixture',
+    frame: () => haulerFrame(world.hauler, world.heavy),
     words: () =>
       world.hauler.driver === null
         ? 'The hauler: it lifts heavy boxes in its beam. Click to honk'
@@ -1734,6 +1843,7 @@ export const openWorkshop = async ({
   } satisfies Pick);
   pickable(pickOf, haul.crate, {
     kind: 'fixture',
+    frame: () => cargoFrame(world.hauler, world.heavy),
     words: () => 'A box of node_modules: far too heavy to lift, it waits for the hauler',
     poke: () => {
       nudge(world);
@@ -1743,22 +1853,75 @@ export const openWorkshop = async ({
   const heard = { phase: world.hauler.phase, landings: 0, honkedAt: -10, state: world.heavy.state };
   const flights = drones.map(({ flight }) => flight);
   const blast = blastModel(anisotropy);
-  const chargerParts = chargerModel(materials, inks, { charger, pad });
-  pickable(pickOf, chargerParts.post, {
+  const chargerParts = chargerModel(materials, inks, { charger, pad }, anisotropy);
+  pickable(pickOf, chargerParts.group, {
     kind: 'fixture',
-    words: () =>
-      world.robots.some((robot) => plugOf(robot) > 0)
-        ? 'The charger: plugged into the back of a robot’s head, filling its battery'
-        : 'The charger: its cable plugs into the back of a robot’s head while it rests on the pad',
-    poke: chargerParts.poke,
+    frame: () => {
+      let nearest = Infinity;
+
+      for (const robot of world.robots) {
+        if (robot.mode !== 'active') continue;
+        const { x, z } = robot.body.position;
+        nearest = Math.min(nearest, Math.hypot(x - pad.x, z - pad.z));
+      }
+
+      return chargeFrame(nearest);
+    },
+    words: () => {
+      const robot = chargerUser(world);
+
+      if (robot === undefined) {
+        if (!world.lively) return 'Charging dock: click to test the meter';
+
+        return world.nextCharge <= world.time
+          ? 'Charging dock: waiting for a free worker'
+          : 'Charging dock: click to call the next worker for a top-up';
+      }
+
+      const fill = chargeLevel(robot);
+      if (fill === null) return `Charging dock: reserved for ${serial(robot)}`;
+
+      return `Charging dock: ${serial(robot)} at ${Math.round(fill * 100)}%`;
+    },
+    poke: () => {
+      requestCharge(world);
+      chargerParts.poke();
+      sounds.extra('scan', pad.x, 0.48);
+    },
   } satisfies Pick);
-  const poolParts = poolModel(pool);
+  const poolParts = poolModel(materials, pool);
   pickable(pickOf, poolParts.group, {
     kind: 'fixture',
+    frame: () => {
+      const rider = world.robots.find((robot) => robot.swamFor > 0);
+      const height = rider === undefined ? 0 : Math.max(0, rider.body.position.y - 0.4);
+
+      return {
+        at: new Vector3(pool.x, rider === undefined ? 0.214 : 0.514 + height * 0.5, pool.z),
+        width: rider === undefined ? 2.065 : 2.5,
+        height: rider === undefined ? 1.603 : 2 + height * 0.8,
+        turn: -0.327,
+        pitch: rider === undefined ? 0.71 : 0.561,
+      };
+    },
     words: () =>
       world.robots.some((robot) => robot.swamFor > 0)
-        ? 'The paddling pool: ci-doctor is having a float on its duck'
-        : 'The paddling pool: ci-doctor takes a dip here now and then',
+        ? 'Paddling pool: the toy swims around the worker'
+        : 'Paddling pool: click the water to call the wind-up duck',
+    poke: (point) => {
+      const x = (point?.x ?? pool.x) - pool.x;
+      const z = (point?.z ?? pool.z) - pool.z;
+      const scale = Math.min(
+        1,
+        (pool.radius - pool.tube - 0.045) / Math.max(0.001, Math.hypot(x, z)),
+      );
+      const tap = new Vector3(pool.x + scale * x, pool.water + 0.012, pool.z + scale * z);
+      poolParts.call(tap, clock, still);
+
+      if (!still) drops.emit(tap, 16, 1.31, 1.62);
+      sounds.extra('splash', tap.x, 0.45);
+      sounds.extra('squeak', tap.x, 0.52);
+    },
   } satisfies Pick);
   scene.add(
     poolParts.group,
@@ -1856,13 +2019,6 @@ export const openWorkshop = async ({
 
     return lamp;
   });
-  const readAts = robotModels.map((model) => {
-    const at = groupOf([], [-0.11, -0.08, -0.02], [0.42, Math.PI, 0]);
-    at.scale.setScalar(0.6);
-    model.front.add(at);
-
-    return at;
-  });
   const poises: Array<Poise> = world.robots.map(poiseOf);
 
   const toolModels = new Map<Tool, Group>();
@@ -1910,56 +2066,122 @@ export const openWorkshop = async ({
     scene.add(model.group);
   });
 
-  const fixtureWords: ReadonlyArray<readonly [Object3D | undefined, () => string, (() => void)?]> =
+  pickable(pickOf, fixtures.hopper.group, {
+    kind: 'fixture',
+    frame: () => hopperFrame(stackOf(world).length),
+    words: () => {
+      const next = stackOf(world)[0];
+
+      return next === undefined
+        ? 'Hopper: the next build rolls in through the wall'
+        : `Hopper: ${next.hash} is next. Click to read each build in the stack`;
+    },
+    poke: () => {
+      fixtures.hopper.poke(stackOf(world));
+      sounds.extra('scan', hopper.x, 0.52);
+    },
+  } satisfies Pick);
+  pickable(pickOf, fixtures.bin.group, {
+    kind: 'fixture',
+    frame: seeElevator,
+    words: () =>
+      world.elevator.phase === 'filling'
+        ? `Merge elevator: ${loaded} of ${binHolds} loaded. Click to see the last hash, or press the red button to send them down`
+        : mergeWords(),
+    poke: () => {
+      fixtures.bin.poke();
+      sounds.extra('button', bin.x, 0.6);
+    },
+  } satisfies Pick);
+
+  const fixtureWords: ReadonlyArray<readonly [Object3D, () => string]> = [
     [
-      [
-        fixtures.group.children[2],
-        () =>
-          `The hopper: ${backlogOf(world)} PRs waiting to be checked. New ones roll in through the hatch`,
-      ],
-      [
-        fixtures.group.children[3],
-        () => `The bin: ${world.merged.toLocaleString('en-US')} builds merged to main`,
-      ],
-      [fixtures.group.children[4], () => 'The charging pad'],
-      [
-        fixtures.group.children[5],
-        () => {
-          const looping = world.crates.filter((crate) => crate.place === 'looped').length;
-          const flaky = Math.round(world.line.flakyShare * 100);
+      fixtures.loop,
+      () => {
+        const looping = world.crates.filter((crate) => crate.place === 'looped').length;
+        const flaky = Math.round(world.line.flakyShare * 100);
 
-          return looping === 0
-            ? `The retry loop: it carries a build that failed on a flaky test back to be checked again. Now ${flaky}% of checks flake`
-            : `The retry loop: ${looping} ${looping === 1 ? 'build' : 'builds'} going round again after a flaky test, ${flaky}% of checks flake`;
-        },
-      ],
-      [
-        fixtures.group.children[1],
-        () => {
-          const failed = world.crates.some(
-            (crate) => crate.place === 'belt' && crate.check === 'failed',
-          );
-          const waiting =
-            world.gateBy === null &&
-            world.crates.some((crate) => crate.place === 'belt' && crate.check === 'new');
+        return looping === 0
+          ? `The retry loop: it carries a build that failed on a flaky test back to be checked again. Now ${flaky}% of checks flake`
+          : `The retry loop: ${looping} ${looping === 1 ? 'build' : 'builds'} going round again after a flaky test, ${flaky}% of checks flake`;
+      },
+    ],
+    [
+      fixtures.belt.group,
+      () => {
+        const failed = world.crates.some(
+          (crate) => crate.place === 'belt' && crate.check === 'failed',
+        );
+        const waiting =
+          world.gateBy === null &&
+          world.crates.some((crate) => crate.place === 'belt' && crate.check === 'new');
 
-          const { line } = world;
-          const now = `checks take ${minutesOf(line.checkSeconds)} min, ${Math.round(line.flakyShare * 100)}% flaky`;
-          if (failed) return `The belt: a build failed at the gate, and waits for a fix. ${now}`;
+        const { line } = world;
+        const now = `checks take ${minutesOf(line.checkSeconds)} min, ${Math.round(line.flakyShare * 100)}% flaky`;
+        if (failed) return `The belt: a build failed at the gate, and waits for a fix. ${now}`;
 
-          return waiting
-            ? 'The belt: builds wait at the gate for a robot to check them'
-            : `The belt: each build rides through the gate to be checked. Now ${now}`;
-        },
-      ],
-    ];
-  fixtureWords.forEach(([object, words, poked]) => {
-    if (object === undefined) return;
-
-    const pick: Pick =
-      poked === undefined ? { kind: 'fixture', words } : { kind: 'fixture', words, poke: poked };
-    pickable(pickOf, object, pick);
+        return waiting
+          ? 'The belt: builds wait at the gate for a robot to check them'
+          : `The belt: each build rides through the gate to be checked. Now ${now}`;
+      },
+    ],
+  ];
+  fixtureWords.forEach(([object, words]) => {
+    pickable(pickOf, object, { kind: 'fixture', words } satisfies Pick);
   });
+
+  world.upgrades.forEach((upgrade) => {
+    const port = fixtures.belt.sockets[upgrade.slot];
+    const index = skillIndex.get(upgrade.skill);
+    if (port === undefined || index === undefined) return;
+    const x = slotAt(upgrade.slot);
+
+    pickable(pickOf, port.plate, {
+      kind: 'fixture',
+      words: () =>
+        `Socket ${upgrade.slot + 1} · ${upgrade.skill} · ${upgradeLine(upgrade)}. Click to read the skill`,
+      frame: () => ({
+        at: new Vector3(x, socket.y + 0.055, socket.z),
+        width: 0.79,
+        height: 0.578,
+        turn: x < belt.gate ? -0.22 : 0.22,
+        pitch: 0.289,
+      }),
+      poke: () => look({ kind: 'book', index }),
+    } satisfies Pick);
+  });
+
+  pickable(pickOf, fixtures.gate.group, {
+    kind: 'fixture',
+    frame: () => ({
+      at: new Vector3(belt.gate - 0.087, 0.718, belt.z + 0.066),
+      width: 1.84,
+      height: 1.539,
+      turn: -0.792,
+      pitch: 0.374,
+    }),
+    words: () => {
+      const crate = atGate(world);
+      if (crate === undefined) return 'Inspection gate: click to sweep the empty belt';
+
+      if (crate.check === 'new')
+        return world.lively
+          ? 'Inspection gate: click to start the waiting check'
+          : 'Inspection gate: waiting for an operator';
+
+      if (crate.check === 'checking')
+        return `Inspection gate: checking ${crate.hash}. Click to show the hash`;
+
+      return `Inspection gate: ${crate.hash} ${crate.check}`;
+    },
+    poke: () => {
+      const crate = atGate(world);
+      fixtures.gate.poke(crate?.check === 'checking' ? crate.hash : undefined);
+
+      if (crate?.check === 'new' && world.lively) startCheck(world, crate);
+      else sounds.extra('scan', belt.gate, 0.52);
+    },
+  } satisfies Pick);
 
   const sparks = sparksOf(inks.attention, 0.05, 200);
   const embers = sparksOf(inks.conflict, 0.05, 80);
@@ -2107,24 +2329,23 @@ export const openWorkshop = async ({
   /**
    * The stop below the workshop, none of it loaded until the visitor follows a robot down the
    * shaft: its chute, its room and its view through the robot's eyes; how much of it has loaded
-   * and whether that failed; the robot that was down there last frame; how far below the camera
-   * is and how far into the robot's eyes, each 0 to 1; the camera's field now; how white the
-   * flash on the way out is; how long the keeper's stamp still shows; whether the camera is all
-   * the way into the robot's eyes, where nothing of the workshop can be seen; how muffled the
-   * workshop's sounds were last set; and who wears the coat.
+   * and whether that failed; the robot that was down there last frame; whether the camera has
+   * cut to the lift; how far into the robot's eyes it is, from 0 to 1; its field of view; the
+   * flash on the way out; how long the stamp shows; whether the robot is out of sight; and who
+   * wears the coat.
    */
   let shaft: ShaftModel | null = null;
   let limboParts: LimboModel<Limbo> | null = null;
   let limboView: LimboView | null = null;
   const limboLoad = { started: false, failed: false, share: 0 };
+  const loading = new AbortController();
   let wasBelow: Robot | null = null;
-  let depth = 0;
+  let underground = false;
   let inEyes = 0;
   let fovNow: number = view.fov;
   let whiteOut = 0;
   let stampShown = 0;
   let eyesOnly = false;
-  let muffled = 0;
   let freeFor = 0;
   let flapped = 0;
   const coated = new Set<RobotModel>();
@@ -2233,20 +2454,87 @@ export const openWorkshop = async ({
   const falling = () => world.below !== null && world.limbo.rider?.act === 'falling';
 
   /** Where what the camera follows or looks at is this frame, and how big it is, to frame it by. */
-  const subjectOf = (close: Exclude<Shot, { kind: 'book' | 'limbo' }>) => {
+  const subjectOf = (close: Exclude<Shot, { kind: 'book' | 'limbo' | 'equipment' }>) => {
+    // Only widen a close-up the visitor chose. Keep both grips in view through the exchange.
+    const delivery = deliveries.active;
+
+    if (delivery !== null && delivery.second !== null && courier !== undefined) {
+      const { first, second, phase, time, crate } = delivery;
+      const near = courier.flight.position.distanceTo(delivery.course) < 0.74;
+      const following =
+        (close.kind === 'robot' && (close.robot === first.robot || close.robot === second.robot)) ||
+        (close.kind === 'thing' && close.thing === crate) ||
+        (close.kind === 'drone' && drones[close.index] === courier && near);
+
+      if (
+        following &&
+        first.robot.job[0] === first.wait &&
+        second.robot.job[0] === second.wait &&
+        phase !== 'fetch' &&
+        (phase !== 'approach' || near)
+      ) {
+        const a = first.robot.body.position;
+        const b = second.robot.body.position;
+        let high = 1;
+        if (phase === 'caught') high = 1 - eased(time / 0.65);
+
+        if (phase === 'pass') high = 0;
+        const at = new Vector3((a.x + b.x) / 2, 0.53 + 0.46 * high, (a.z + b.z) / 2);
+
+        return { at, size: Math.max(0.6 + 0.46 * high, 0.84 / camera.aspect) };
+      }
+    }
+
     switch (close.kind) {
       case 'robot': {
         const { x, y, z } = close.robot.body.position;
-        const high = close.robot.mode === 'sinking' ? Math.max(0.3, y) : y;
-        const aside = close.robot.mode === 'below' && falling() ? chuteShot.aside : 0;
+        const step = close.robot.job[0];
 
-        return { at: new Vector3(x + aside, high + 0.12, z), size: 1.15 };
+        if (step?.do === 'highFive' && close.robot.motion === 'highFive') {
+          const other = step.partner.body.position;
+          const t = close.robot.motionFor;
+          const share = eased(t / 0.35) * eased((1 - t) / 0.3);
+          const at = new Vector3(x, y + 0.19, z);
+          at.x += (other.x - x) * 0.5 * share;
+          at.z += (other.z - z) * 0.5 * share;
+
+          return { at, size: Math.max(0.83 - 0.18 * share, 0.79 / camera.aspect) };
+        }
+
+        if (close.robot.mode === 'sinking') {
+          if (y > stop.chute.entry) return { at: new Vector3(x, y + 0.131, z), size: 1.15 };
+
+          return {
+            at: new Vector3(x + chuteShot.aside, y + 0.106, z),
+            size: Math.max(0.85, 0.974 / camera.aspect),
+          };
+        }
+
+        const rider = world.limbo.rider;
+
+        if (close.robot.mode === 'below' && rider?.act === 'falling') {
+          const inTube = eased((rider.position.y - 0.67) / 3.16);
+          const lead = still ? 0 : Math.min(0.156, -rider.velocity.y * 0.017);
+          const aside = chuteShot.aside * inTube;
+
+          return {
+            at: new Vector3(x + aside, y + 0.146 - lead, z),
+            size: Math.max(0.85 + 0.14 * (1 - inTube), 0.974 / camera.aspect),
+          };
+        }
+
+        if (close.robot.mode === 'active') return { at: new Vector3(x, y + 0.19, z), size: 0.83 };
+
+        if (close.robot.mode === 'below' && rider?.act === 'down')
+          return { at: new Vector3(x, y + 0.09 * eased(rider.for), z), size: 0.972 };
+
+        return { at: new Vector3(x, y + 0.12, z), size: 1.15 };
       }
 
       case 'drone': {
         const flight = drones[close.index]?.flight;
 
-        return { at: flight?.position.clone() ?? new Vector3(), size: 0.95 };
+        return { at: flight?.position.clone() ?? new Vector3(), size: 0.42 };
       }
 
       case 'thing': {
@@ -2263,7 +2551,7 @@ export const openWorkshop = async ({
       case 'shelf':
         return {
           at: shelfView.at,
-          size: Math.max(shelfView.across / camera.aspect, shelfView.tall) * shelfFill,
+          size: Math.max(shelfView.across / camera.aspect, shelfView.tall * shelfFill),
         };
       case 'place':
         return { at: close.at, size: Math.max(0.8, Math.min(6, close.size)) };
@@ -2283,9 +2571,21 @@ export const openWorkshop = async ({
   const pitchOf = (next: Shot) => {
     if (next.kind === 'note') return noteHeld.pitch;
 
+    if (next.kind === 'place') return next.pitch ?? closeUp.pitch;
+
+    if (next.kind === 'drone') return 0.2;
+
+    if (next.kind === 'robot' && next.robot.mode === 'active') return 0.254;
+
     const rider = world.limbo.rider;
-    const inChute = rider !== null && rider.position.y > stop.ceiling + 1;
-    if (next.kind === 'robot' && next.robot.mode === 'below' && inChute) return 0.08;
+    if (next.kind === 'robot' && next.robot.mode === 'sinking')
+      return next.robot.body.position.y > stop.chute.entry ? 0.416 : 0.121;
+
+    if (next.kind === 'robot' && next.robot.mode === 'below' && rider !== null) {
+      if (rider.act === 'falling') return 0.061 + 0.252 * eased((4.95 - rider.position.y) / 4.6);
+
+      if (rider.act === 'down') return 0.313 + 0.081 * eased(rider.for / 0.46);
+    }
 
     return next.kind === 'shelf' ? close.pitch : closeUp.pitch;
   };
@@ -2301,7 +2601,28 @@ export const openWorkshop = async ({
       return limboView.eye(rider, clock);
     }
 
-    const turned = (shot.kind === 'shelf' ? shelf.turn : 0) + orbit;
+    if (shot.kind === 'equipment') {
+      // Keep the floor still under the pointer until the visitor lets go of this bench.
+      if (
+        shot.pick.kind === 'station' &&
+        drag?.kind === 'station' &&
+        drag.index === shot.pick.index
+      )
+        return eye;
+
+      return equipmentEye(shot.frame(), camera, orbit, rest);
+    }
+
+    if (shot.kind === 'robot' && shot.robot === world.hauler.driver)
+      return equipmentEye(haulerFrame(world.hauler, world.heavy), camera, orbit, rest);
+
+    const dropping =
+      shot.kind === 'robot' && (shot.robot.mode === 'below' || shot.robot.mode === 'sinking');
+    const turn = dropping ? Math.max(-0.37, Math.min(0.37, orbit)) : orbit;
+    const rider = world.limbo.rider;
+    const coast =
+      !still && dropping && rider?.act === 'falling' ? 0.1 * Math.sin(3.07 * rider.for) : 0;
+    const turned = (shot.kind === 'shelf' ? shelf.turn : 0) + turn + coast;
     const front = new Vector3(Math.sin(turned), 0, Math.cos(turned));
     const right = new Vector3(Math.cos(turned), 0, -Math.sin(turned));
     const wide = camera.aspect > 1.4;
@@ -2363,7 +2684,7 @@ export const openWorkshop = async ({
   eye.position.copy(opening.position);
   eye.target.copy(opening.target);
 
-  /** Whether two shots are close on the same thing: the same book, robot, drone or thing, the radio, or the same place. */
+  /** A moving machine stays the same pick even when its middle and size change. */
   const sameShot = (was: Shot | null, next: Shot) => {
     if (was === null) return false;
 
@@ -2384,6 +2705,8 @@ export const openWorkshop = async ({
         return was.kind === 'shelf';
       case 'limbo':
         return was.kind === 'limbo';
+      case 'equipment':
+        return was.kind === 'equipment' && was.pick === next.pick;
       case 'place':
         return was.kind === 'place' && was.at.distanceTo(next.at) < 0.05;
     }
@@ -2453,9 +2776,35 @@ export const openWorkshop = async ({
       case 'radio':
         return { kind: 'radio' };
       case 'switch':
-      case 'station':
         return placeOf(pick);
+      case 'station': {
+        const kind = world.stations[pick.index]?.kind;
+        const model = stationModels[pick.index];
+        if (kind === undefined || model === undefined) return placeOf(pick);
+
+        if (kind === 'hub') {
+          const display = model.display;
+          if (display === null) return placeOf(pick);
+          const { hologram, overlord } = display;
+
+          return {
+            kind: 'equipment',
+            pick,
+            frame: () =>
+              consoleFrame(
+                hologram,
+                overlord.away() ? 0 : overlord.scale(),
+                model.group.rotation.y,
+              ),
+          };
+        }
+
+        return { kind: 'equipment', pick, frame: () => benchFrame(kind, model.group) };
+      }
+
       case 'fixture':
+        if (pick.frame !== undefined) return { kind: 'equipment', pick, frame: pick.frame };
+
         return pick === shelfPick ? { kind: 'shelf' } : placeOf(pick);
     }
   };
@@ -2650,7 +2999,10 @@ export const openWorkshop = async ({
   };
 
   /** Whether a robot is on its feet and in the middle of no reaction, free to take a new one. */
-  const calm = (robot: Robot) => robot.mode === 'active' && robot.job[0]?.do !== 'react';
+  const calm = (robot: Robot) =>
+    robot.mode === 'active' &&
+    robot.job[0]?.do !== 'react' &&
+    !robot.job.some((step) => step.do === 'delivery');
 
   /**
    * Where a robot looks this frame, or null for where its pose looks: at the camera when the
@@ -2659,6 +3011,39 @@ export const openWorkshop = async ({
    */
   const gazeOf = (robot: Robot) => {
     if (robot.mode !== 'active') return null;
+
+    const step = robot.job[0];
+
+    if (step?.do === 'work' && step.at.on === 'book' && robot.motion === 'reach') {
+      const book = shelfParts.books[step.at.book];
+      if (book !== undefined) return book.hit.getWorldPosition(gazeAt);
+    }
+
+    if (step?.do === 'highFive') {
+      const at = step.partner.body.position;
+
+      return gazeAt.set(at.x, at.y + 0.33, at.z);
+    }
+
+    const delivery = deliveries.active;
+
+    if (delivery !== null && robot.job[0]?.do === 'delivery') {
+      const { first, second, phase, time, crate } = delivery;
+      const partner = first.robot === robot ? second : first;
+
+      if (
+        partner !== null &&
+        ((phase === 'caught' && time > 0.36) || (phase === 'pass' && time > 0.68))
+      ) {
+        const at = partner.robot.body.position;
+
+        return gazeAt.set(at.x, at.y + 0.33, at.z);
+      }
+
+      if (crate !== null) return gazeAt.copy(crate.body.position);
+
+      if (courier !== undefined) return courier.flight.position;
+    }
 
     const picked = hovered?.kind === 'robot' && hovered.robot === robot;
     if (picked || ties.rushed > 0) return camera.position;
@@ -2706,6 +3091,12 @@ export const openWorkshop = async ({
     if (hit === null || shot === null) return false;
 
     if (shot.kind === 'place') return hit.point.distanceTo(shot.at) < shot.size * 0.8;
+
+    if (shot.kind === 'equipment') {
+      const { at, height } = shot.frame();
+
+      return shot.pick === hit.pick || hit.point.distanceTo(at) < height * 0.7;
+    }
 
     if (shot.kind === 'shelf') return hit.pick.kind === 'book';
 
@@ -2835,7 +3226,7 @@ export const openWorkshop = async ({
 
     for (const hit of below.intersectObjects(picks, false)) {
       const pick = pickOf.get(hit.object);
-      if (pick !== undefined && pick.kind !== 'drone' && !isHeld(pick))
+      if (pick !== undefined && pick.kind !== 'drone' && !isHeld(pick) && inSight(hit.object))
         return { pick, point: hit.point };
     }
 
@@ -2896,6 +3287,8 @@ export const openWorkshop = async ({
       if (station === undefined) return;
 
       station.lifted = true;
+
+      if (shot?.kind === 'equipment' && shot.pick === pick) eye.travel = 1;
       lift(world, pick.index);
       replan(world);
       slides.delete(pick.index);
@@ -2971,7 +3364,7 @@ export const openWorkshop = async ({
     let nearest = 0.75;
 
     for (const robot of world.robots) {
-      if (robot.mode !== 'active' || robot.carrying !== null) continue;
+      if (robot.mode !== 'active' || robot.carrying !== null || bookHeldOf(robot) > 0) continue;
 
       const distance = Math.hypot(robot.body.position.x - x, robot.body.position.z - z);
       if (distance >= nearest) continue;
@@ -3135,7 +3528,11 @@ export const openWorkshop = async ({
       case 'station': {
         const block = world.stations[pick.index]?.station.block;
         if (block !== undefined) glanceAt(world, block);
-        stationModels[pick.index]?.poke();
+        const unit = stationModels[pick.index];
+        unit?.poke();
+
+        if (unit?.display && !unit.display.overlord.away())
+          sounds.extra('glint', unit.group.position.x, 0.53);
         break;
       }
 
@@ -3151,7 +3548,7 @@ export const openWorkshop = async ({
         glanceAt(world, switchSpot);
         break;
       case 'fixture':
-        if (pick.poke !== undefined) pick.poke();
+        pick.poke?.(point);
 
         if (point !== null) glanceAt(world, { x: point.x, z: point.z });
         break;
@@ -3161,6 +3558,7 @@ export const openWorkshop = async ({
 
         if (!entered && prank.phase === 'waiting') prank.next = 0;
 
+        drones[pick.index]?.model.poke();
         flight.position.y += 0.3;
         sounds.extra('whine', flight.position.x);
         break;
@@ -3279,7 +3677,7 @@ export const openWorkshop = async ({
     const named = benchWords[station.kind];
     const at = station.busyBy;
     if (station.kind === 'hub')
-      return `${named}|${world.story.planned ? `The plan: ${done} of ${world.upgrades.length} upgrades in` : 'The plan isn’t written yet'}. Drag to move it`;
+      return `${named}|${world.story.planned ? `The plan: ${done} of ${world.upgrades.length} upgrades in` : 'The plan isn’t written yet'}. ${world.overlordGone ? 'Drag to move it' : 'Click the Overlord or drag the console'}`;
 
     return `${named}|${at === null ? 'Where the workers build upgrades. Drag to move it' : `${serial(at)} is ${at.words}`}`;
   };
@@ -3337,7 +3735,10 @@ export const openWorkshop = async ({
         const drone = drones[pick.index];
         if (drone?.flight.mode === 'wrecked') return '|Blown up. A new drone flies in soon';
 
-        return `|${droneWords(drone?.kind ?? 'scanner')}. Drag to throw it`;
+        const kind = drone?.kind ?? 'scanner';
+        const { name, id } = liveries[kind];
+
+        return `${id} · ${name}|${droneWords[kind]}. Drag to throw it`;
       }
 
       case 'fixture':
@@ -3662,6 +4063,7 @@ export const openWorkshop = async ({
     if (!on) heckle('dark', { x: switchSpot.x, y: 1, z: switchSpot.z }, 0.5);
   };
 
+  const visitor = new Vector3();
   const bowerHead = new Vector3();
   const heart = new Vector3();
   const taking: Takeover = {
@@ -3687,9 +4089,7 @@ export const openWorkshop = async ({
   const stageAt = new Vector3();
   const lordAt = new Vector3();
   const pairAt = new Vector3();
-  const shineWay = new Vector3();
-  const downward = new Vector3(0, -1, 0);
-  const droneTurn = new Quaternion();
+  const scanTarget = new Vector3();
   const shone = drones.map(() => false);
   const prankAt = new Vector3();
   const binnedRed = new Set<Crate>();
@@ -3769,9 +4169,15 @@ export const openWorkshop = async ({
 
   /**
    * Points the camera at a place of a size for a robot's taking of the overlord, easing from where
-   * it last pointed. It leaves the camera alone once the visitor has taken it somewhere else.
+   * it last pointed. Lower the eye to the crown as the Overlord towers above the hub.
+   * Leave the camera alone once the visitor has taken it somewhere else.
    */
-  const shootAt = (at: Vector3, size: number, seconds: number) => {
+  const shootAt = (
+    at: Vector3,
+    size: number,
+    seconds: number,
+    pitch: number = takeoverShots.pitch,
+  ) => {
     if (!taking.directed) return;
 
     if (taking.shot !== null && shot !== taking.shot) {
@@ -3784,7 +4190,14 @@ export const openWorkshop = async ({
     const eased = first ? 1 : 1 - Math.exp(-takeoverShots.eases * seconds);
     stageAt.lerp(at, eased);
     taking.size += (size - taking.size) * eased;
-    taking.shot = { kind: 'place', at: stageAt, size: taking.size, words: 'The overlord' };
+    const previous = taking.shot?.kind === 'place' ? (taking.shot.pitch ?? pitch) : pitch;
+    taking.shot = {
+      kind: 'place',
+      at: stageAt,
+      size: taking.size,
+      pitch: previous + (pitch - previous) * eased,
+      words: 'The overlord',
+    };
     shot = taking.shot;
 
     if (!first) return;
@@ -3796,12 +4209,12 @@ export const openWorkshop = async ({
 
   /** How high a point shows on the screen in a close shot, along the camera's up, at its pitch. */
   const upOnScreen = (y: number, z: number) =>
-    y * Math.cos(closeUp.pitch) - z * Math.sin(closeUp.pitch);
+    y * Math.cos(takeoverShots.pitch) - z * Math.sin(takeoverShots.pitch);
 
   /**
    * The takeover's wide shot: the coated robot where it is and the overlord, both in frame from
-   * the robot's return through its leap, the camera pushing in as the robot runs closer. Over the
-   * robot's last stretch, `towering` going from 0 to 1, it makes room over the overlord for its
+   * the robot's return through its leap, the camera pushing in as the robot runs closer. As the
+   * robot squares up, `towering` going from 0 to 1, it makes room over the overlord for its
    * swelling as the robot leaps. It frames the robot, from where it steps onto the bench, to the
    * overlord's far arm, and the lower of the robot's feet and the hub's front to the higher of
    * their tops, as the camera sees them, sized to the wider of the two on this view, within the
@@ -3823,7 +4236,8 @@ export const openWorkshop = async ({
     );
     const size = Math.max(takeoverShots.wide, (right - left) / camera.aspect, high - low);
     const z = (heroAt.z + lordAt.z) / 2;
-    const y = ((low + high) / 2 + z * Math.sin(closeUp.pitch)) / Math.cos(closeUp.pitch);
+    const y =
+      ((low + high) / 2 + z * Math.sin(takeoverShots.pitch)) / Math.cos(takeoverShots.pitch);
     pairAt.set((left + right) / 2, y, z);
     shootAt(pairAt, Math.min(size, takeoverShots.widest), seconds);
   };
@@ -3876,12 +4290,18 @@ export const openWorkshop = async ({
     lord.look(bowerHead);
     swallowed = at.leg === 'inside' && at.burst < 0.4 ? robot : null;
 
-    if (at.leg !== 'inside') shootWide(1, seconds);
+    if (at.leg === 'squaring')
+      shootWide(0.14 + 0.86 * eased(between(at.share, 0.33, 0.87)), seconds);
+    else if (at.leg === 'leaping') shootWide(1, seconds);
     else
       shootAt(
         pairAt.copy(heart).setY(heart.y + takeoverShots.head),
-        at.burst > 0 ? takeoverShots.burst : takeoverShots.held,
+        Math.max(
+          at.burst > 0 ? takeoverShots.burst : takeoverShots.held,
+          takeoverShots.arms / camera.aspect,
+        ),
         seconds,
+        takeoverShots.face,
       );
 
     if (at.leg === 'squaring') return;
@@ -4005,7 +4425,7 @@ export const openWorkshop = async ({
       const leap = robot.job[1];
       const away =
         leap?.do === 'possess' ? Math.hypot(heroAt.x - leap.from.x, heroAt.z - leap.from.z) : 0;
-      if (whiteOut <= 0.05) shootWide(Math.max(0, 1 - away / takeoverShots.opens), seconds);
+      if (whiteOut <= 0.05) shootWide(0.14 * Math.max(0, 1 - away / takeoverShots.opens), seconds);
 
       return lord.away();
     }
@@ -4028,22 +4448,12 @@ export const openWorkshop = async ({
         if (shone[index] !== true) return;
 
         shone[index] = false;
-        model.beam.quaternion.identity();
-        model.beam.scale.set(1, 1, 1);
         model.light.opacity = 0;
 
         return;
       }
 
       shone[index] = true;
-      shineWay.subVectors(heroAt, flight.position);
-      const far = shineWay.length();
-      model.group.getWorldQuaternion(droneTurn).invert();
-      model.beam.quaternion.setFromUnitVectors(
-        downward,
-        shineWay.normalize().applyQuaternion(droneTurn),
-      );
-      model.beam.scale.set(0.6, far / 0.85, 0.6);
       model.light.color.set(tributeLight.ink);
       model.light.opacity += (tributeLight.beam - model.light.opacity) * Math.min(1, seconds * 6);
       light(model.lamp, tributeLight.ink, 1);
@@ -4060,6 +4470,19 @@ export const openWorkshop = async ({
     const hub = stationModels[0];
     const lord = hub?.display?.overlord;
     if (hub === undefined || lord === undefined) return;
+
+    const pointedAt = hovered?.kind === 'station' && hovered.index === 0;
+    const framed =
+      shot?.kind === 'equipment' && shot.pick.kind === 'station' && shot.pick.index === 0;
+
+    if ((pointedAt || framed) && drag === null && !lord.away()) {
+      const reach = pointedAt && !still ? camera.position.distanceTo(hub.group.position) : 0;
+      visitor
+        .set(pointer.x * reach * 0.53, pointer.y * reach * 0.37, 0)
+        .applyQuaternion(camera.quaternion)
+        .add(camera.position);
+      lord.watch(visitor);
+    } else lord.watch(null);
 
     const typed = lord.typed();
     if (typed < audience.typed) audience.typed = 0;
@@ -4159,13 +4582,11 @@ export const openWorkshop = async ({
   const popAt = new Map<Upgrade, number>();
 
   const anchor = new Vector3();
+  const hip = new Vector3();
+  const tucked = new Quaternion();
   const torchAt = new Vector3();
-  const quaternion = new Quaternion();
   const lyingTool = new Quaternion();
-  const toolInHand = new Quaternion().setFromEuler(new Euler(1.15, 0, 0));
-  let padGlow = 0;
   const plug = { out: 0, port: new Vector3(), facing: new Vector3(0, 0, 1) };
-  let beltShift = 0;
   let loopShift = 0;
   let strikeWas = 0;
   let clock = 0;
@@ -4273,21 +4694,60 @@ export const openWorkshop = async ({
 
     const { position } = thing.body;
 
+    model.visible =
+      !(thing.kind === 'crate' && thing.place === 'waiting') &&
+      !(thing.kind === 'upgrade' && thing.state === 'unmade');
+
+    if (!model.visible) return;
+
+    const delivery = deliveries.active;
+
+    if (thing === delivery?.crate) {
+      model.position.copy(position);
+      model.rotation.set(0, delivery.yaw, 0);
+      orient.copy(model.quaternion);
+
+      return;
+    }
+
     if (thing.holder !== null) {
       const robotModelOf = robotModels[thing.holder.id];
 
       if (robotModelOf !== undefined) {
-        const handle = thing.kind === 'tool' ? robotModelOf.hand : robotModelOf.front;
-        handle.getWorldPosition(anchor);
-        robotModelOf.root.getWorldQuaternion(quaternion);
-        model.position.copy(anchor);
-
         if (thing.kind === 'tool') {
-          model.quaternion.copy(quaternion).multiply(toolInHand);
-          model.position.y -= 0.02;
+          robotModelOf.handle.getWorldPosition(anchor);
+          robotModelOf.handle.getWorldQuaternion(model.quaternion);
+          model.position.copy(anchor);
+
+          if (thing.tool === 'oilcan') model.translateX(0.1);
+
+          if (thing.tool === 'screwdriver') model.translateY(0.06);
+
+          if (thing.tool === 'magnifier') model.translateY(0.028);
+
+          // A tool collected en route clips to the belt so the reader has both hands free.
+          const reading = bookHeldOf(thing.holder);
+
+          if (reading > 0) {
+            const share = eased(reading / slideShare);
+            robotModelOf.clip.localToWorld(hip.set(0, 0, thing.tool === 'oilcan' ? 0.065 : 0));
+            robotModelOf.clip.getWorldQuaternion(tucked);
+            model.position.lerp(hip, share);
+            model.quaternion.slerp(tucked, share);
+            anchor.copy(model.position);
+          }
         } else {
-          model.quaternion.copy(quaternion);
-          model.position.y += thing.kind === 'crate' ? 0.02 : 0.06;
+          if (thing.kind === 'crate')
+            robotModelOf.bob.localToWorld(anchor.set(0, cradle.high, cradle.out));
+          else robotModelOf.front.getWorldPosition(anchor);
+          robotModelOf.root.getWorldQuaternion(model.quaternion);
+
+          // The build label is on both sides. Keep the same side forward when the grip changes.
+          if (thing.kind === 'crate' && Math.abs(model.quaternion.dot(orient)) < Math.SQRT1_2)
+            model.rotateY(Math.PI);
+          model.position.copy(anchor);
+
+          if (thing.kind === 'upgrade') model.position.y += 0.06;
         }
 
         orient.copy(model.quaternion);
@@ -4316,17 +4776,6 @@ export const openWorkshop = async ({
 
       return;
     }
-
-    if (
-      (thing.kind === 'crate' && thing.place === 'waiting') ||
-      (thing.kind === 'upgrade' && thing.state === 'unmade')
-    ) {
-      model.visible = false;
-
-      return;
-    }
-
-    model.visible = true;
 
     if (thing.kind === 'upgrade' && thing.state === 'fitted') {
       orient.slerp(new Quaternion(), 1 - Math.exp(-16 * seconds));
@@ -4462,6 +4911,7 @@ export const openWorkshop = async ({
       return (
         drone === undefined ||
         drone.flight.mode !== 'flying' ||
+        (drone.kind === 'courier' && deliveries.course !== null) ||
         (drone.kind === 'scanner' && reading) ||
         (drone.kind === 'camera' && goings.burning)
       );
@@ -4525,7 +4975,6 @@ export const openWorkshop = async ({
   ) => {
     const { kind, model, flight } = drone;
     flight.modeFor += seconds;
-    model.glow(clock, flight.mode === 'wrecked' ? 0 : 1);
 
     switch (flight.mode) {
       case 'flying': {
@@ -4536,7 +4985,20 @@ export const openWorkshop = async ({
 
         const over =
           hailed === null ? null : tributeCourse(index, drones.length, taking.hailed, heroAt);
-        fly(model, flight, over ?? out ?? course, clock, seconds);
+        const delivery = kind === 'courier' ? deliveries.course : null;
+        const path =
+          over ??
+          out ??
+          (delivery === null ? course : { at: delivery, face: deliveries.active?.yaw ?? 0 });
+        const watched = shot?.kind === 'drone' && shot.index === index;
+        if (watched && still) flight.heading = 0;
+        fly(
+          model,
+          flight,
+          watched && delivery === null ? { ...path, face: 0 } : path,
+          clock,
+          seconds,
+        );
         break;
       }
 
@@ -4545,7 +5007,7 @@ export const openWorkshop = async ({
         const rise = using === null ? 0 : poseOf(using.use, shareOf(using)).rise;
         lifted.copy(to ?? flight.position);
         lifted.y += rise;
-        carry(model, flight, lifted, clock, seconds, rise !== 0 ? 3.2 : 1.6);
+        carry(model, flight, lifted, clock, seconds, camera.position, rise !== 0 ? 3.2 : 1.6);
         break;
       }
 
@@ -4711,7 +5173,7 @@ export const openWorkshop = async ({
 
     if (pick.kind === 'switch') flick(pick.circuit);
 
-    if (pick.kind === 'fixture') pick.poke?.();
+    if (pick.kind === 'fixture') pick.poke?.(point);
   };
 
   const upward = new Vector3(0, 1, 0);
@@ -4897,7 +5359,11 @@ export const openWorkshop = async ({
 
     if (use === 'snap') {
       tricks.flash = droneTricks.flash;
-      flash.position.set(x, y - 0.05, z + 0.12);
+      flash.position.set(
+        x + Math.sin(flight.heading) * 0.23,
+        y,
+        z + Math.cos(flight.heading) * 0.23,
+      );
       sounds.extra('shutter', x);
       world.robots.forEach((robot) => {
         const far = Math.hypot(robot.body.position.x - x, robot.body.position.z - z);
@@ -4908,7 +5374,7 @@ export const openWorkshop = async ({
       return;
     }
 
-    const build = dropBuild(world, { x, y: y - 0.3, z });
+    const build = deliveries.drop(flight.position);
     sounds.extra(build === null ? 'button' : 'whine', x);
 
     if (build !== null) glanceAt(world, { x, z });
@@ -5056,9 +5522,9 @@ export const openWorkshop = async ({
    */
   const ripple = (now: number) => {
     spitOut(now);
-    const floater = world.robots.find(
-      (robot) => robot.swamFor > 0 && (robot.motion === 'float' || robot.motion === 'flail'),
-    );
+    const swimmer = world.robots.find((robot) => robot.swamFor > 0);
+    const floater =
+      swimmer?.motion === 'float' || swimmer?.motion === 'flail' ? swimmer : undefined;
     const paint = floater === undefined ? undefined : paints[floater.id];
     if (paint !== undefined) paint.soot = Math.min(paint.soot, 0.4);
 
@@ -5072,7 +5538,20 @@ export const openWorkshop = async ({
       sounds.extra('splash', pool.x, afloat ? 1 : 0.55);
     }
 
-    poolParts.step(now, floater === undefined ? null : floatedAt);
+    // The toy has the length of the hop to clear the landing, even if the visitor
+    // just wound it up and sent it to that exact spot.
+    const job = swimmer?.job[0];
+
+    if (swimmer && swimmer.swamFor < swimming.hop && job?.do === 'swim') {
+      const arc = Math.atan2(job.from.x - pool.x, job.from.z - pool.z);
+      floatedAt.set(
+        pool.x + Math.sin(arc) * swimming.out,
+        pool.water,
+        pool.z + Math.cos(arc) * swimming.out,
+      );
+    }
+
+    poolParts.step(now, swimmer === undefined ? null : floatedAt, afloat, still);
   };
 
   /** How near the money the extinguisher's horn must be for the visitor's spray to reach it. */
@@ -5368,7 +5847,6 @@ export const openWorkshop = async ({
       return;
     }
 
-    model.glow(clock, prank.phase === 'waiting' ? 1 : 0.25);
     const robot = prank.robot;
     const head = robot === null ? undefined : robotModels[robot.id]?.head;
     head?.getWorldPosition(headAt);
@@ -5479,6 +5957,12 @@ export const openWorkshop = async ({
     const tuned = sounds.on() && sounds.music.on();
     world.dancing = tuned && (tracks[sounds.music.track()]?.dance ?? false);
     const hits = stepWorkshop(world, seconds);
+    if (entered && courier !== undefined)
+      deliveries.step(
+        courier.flight,
+        seconds,
+        hailed === null && !eyesOnly && (outing === null || drones[outing.index] !== courier),
+      );
 
     for (const hit of hits) {
       const robot = world.robots.find((each) => each.body === hit.body && each.mode === 'flying');
@@ -5627,6 +6111,11 @@ export const openWorkshop = async ({
    */
   let sharpness = 1;
 
+  // The edge of the overhead light catches the bookcase and Iris when the visitor reads at night.
+  const towardShelf = shelf.x * 0.55;
+  let readingLight = towardShelf;
+  let detailLight = 0;
+
   /**
    * Lights the workshop for this frame: the time of day easing toward the page's, each circuit
    * easing toward its switch, its lever springing over, and the light on everything, robots'
@@ -5654,17 +6143,29 @@ export const openWorkshop = async ({
 
       lever.speed += ((throwOf(on) - lever.angle) * 260 - lever.speed * 16) * seconds;
       lever.angle += lever.speed * seconds;
-      parts.pivot.rotation.x = lever.angle;
+      parts.pivot.rotation.x = still ? throwOf(on) : lever.angle;
       light(parts.lamp, on ? inks.done : inks.conflict, on ? 0.9 : 0.3);
     });
 
     const ceiling = shownLevel('ceiling', now);
     const wall = levels.get('wall') ?? 0;
-    lights.light({ day, ceiling, wall, overcast: room.overcast(), below: depth });
+    const toward = shot?.kind === 'shelf' || shot?.kind === 'book' ? towardShelf : 0;
+    readingLight = still ? toward : approach(readingLight, toward, seconds * 6);
+    const detail = shot?.kind === 'equipment' ? 1 : 0;
+    detailLight = still ? detail : approach(detailLight, detail, seconds * 2.3);
+    lights.light({
+      day,
+      ceiling,
+      detail: detailLight,
+      toward: readingLight,
+      wall,
+      overcast: room.overcast(),
+      below: underground ? 1 : 0,
+    });
     lightLamps(lamps, (circuit) => shownLevel(circuit, now), day);
     lightRoom(room, { day, wall });
-    composer.glow((0.3 + (1 - day) * 0.32) * (1 - depth) + depth * 0.2);
-    const sharp = shot !== null && (read.has(shot.kind) || shot.kind === 'limbo');
+    composer.glow(underground ? 0.2 : 0.3 + (1 - day) * 0.32);
+    const sharp = underground || (shot !== null && read.has(shot.kind));
     sharpness = approach(sharpness, sharp ? 1 : 0, seconds * 2.5);
     composer.sharpen(sharpness);
     fixtures.shade.opacity = 0.18 + (1 - day) * 0.37;
@@ -5756,8 +6257,8 @@ export const openWorkshop = async ({
   const ties = { tilt: 0, rushed: 0, beam: 0, floor: 0.74 };
   const [sillPoint, scanAt] = [{ x: 0, y: 0, z: 0 }, new Vector3()];
 
-  /** How high a drone's middle stands over the skids it lands on, and how far over the headline's capitals the scanner reads it, in pixels. */
-  const [droneHull, scanOver] = [0.12, 34];
+  /** How far over the headline’s capitals the scanner reads it, in pixels. */
+  const scanOver = 34;
 
   /**
    * Ties the workshop to the page round it, a frame: gives the world the hero's ledges, while the
@@ -5977,42 +6478,17 @@ export const openWorkshop = async ({
     return reading || pointed === index || picked ? 1 : 0;
   };
 
-  const showBooks = (seconds: number) => {
-    shelfParts.books.forEach((book, index) => {
-      const hold = holds[index];
-      const reader = world.books[index]?.readBy ?? null;
-      const goal = reader === null ? 0 : bookHeldOf(reader);
-      if (hold === undefined) return;
+  const showBooks = readingOfShelf(
+    shelfParts,
+    robotModels,
+    (index) => {
+      const reader = world.books[index]?.readBy;
 
-      if (reader !== null && goal > 0) hold.by = reader.id;
-      hold.share += Math.max(-seconds * 2.5, Math.min(seconds * 2.5, goal - hold.share));
-      const hands = readAts[hold.by];
-
-      if (hold.share > slideShare && hands !== undefined) {
-        const share = (hold.share - slideShare) / (1 - slideShare);
-        hands.updateWorldMatrix(true, false);
-        book.hold(hands.matrixWorld, eased(share), eased((share - 0.6) / 0.4));
-        bookPulls[index] = 1;
-        book.cover.emissiveIntensity = 0.05 + (1 - day) * 0.14 + 0.45;
-
-        return;
-      }
-
-      const was = bookPulls[index] ?? 0;
-      const goalPull = Math.max(bookOut(index), hold.share / slideShare);
-      const pull = Math.max(
-        hold.share / slideShare,
-        was + (goalPull - was) * (1 - Math.exp(-10 * seconds)),
-      );
-      bookPulls[index] = pull;
-      book.pull(pull);
-      book.cover.emissiveIntensity = 0.05 + (1 - day) * 0.14 + pull * 0.45;
-    });
-
-    const pulse = still ? 1 : 0.85 + 0.15 * Math.sin(clock * 3.2);
-    shelfParts.bulbs.emissiveIntensity = (1.1 + (1 - day) * 1.6) * pulse;
-    shelfParts.sign.emissiveIntensity = 0.55 + (1 - day) * 0.55;
-  };
+      return reader == null ? null : { id: reader.id, amount: bookHeldOf(reader) };
+    },
+    bookOut,
+    still,
+  );
 
   let beaconOn = 0;
   let [lowering, puffIn] = [false, puffEvery.least];
@@ -6057,7 +6533,7 @@ export const openWorkshop = async ({
     floorStains.show(world.stains, world.robots, moving);
     papers.read(shot?.kind === 'note' ? shot.index : null, orbit, 0.22 + (1 - day) * 0.6);
     papers.step(moving, clock, { flights, robots: world.robots, blocks: blocksOf(world.stations) });
-    wallLife.show(moving, day, still);
+    wallLife.show(seconds, day, still);
     showHaul(moving);
   };
 
@@ -6069,6 +6545,11 @@ export const openWorkshop = async ({
   const showHaul = (seconds: number) => {
     const { hauler, heavy } = world;
     haul.show(hauler, heavy, { seconds, clock, time: world.time, day });
+
+    if (!eyesOnly && hauler.driver !== null && hauler.driver.motion === 'reach') {
+      const driver = robotModels[hauler.driver.id];
+      if (driver !== undefined) steer(driver, haul.deck, haul.handles, robotRadius);
+    }
 
     if (heavy.state === 'falling' && heard.state === 'none') sounds.extra('whee', heavy.x);
 
@@ -6121,12 +6602,30 @@ export const openWorkshop = async ({
     const byHand = sprayingByHand();
     spray.spray(nozzle, byHand ? aimSpray() : pileTop, spraying() || byHand, still ? 0 : seconds);
 
-    fixtures.deck.position.y = bin.top - world.elevator.depth;
+    loaded = 0;
+    lastBuild = undefined;
+
+    for (const crate of world.crates) {
+      if (crate.place !== 'bin') continue;
+      loaded++;
+
+      if (lastBuild === undefined || crate.binnedAt > lastBuild.binnedAt) lastBuild = crate;
+    }
+
+    fixtures.bin.show(
+      world.elevator,
+      world.elevator.depth / hoist.depth,
+      loaded,
+      binHolds,
+      lastBuild?.hash,
+      seconds,
+      still,
+    );
     const merge = merging.includes(world.elevator.phase);
     beaconOn += ((merge ? 1 : 0) - beaconOn) * (1 - Math.exp(-8 * seconds));
     beacon.spin(beaconOn, clock);
-    const since = clock - pressedAt;
-    const pushed = since < 0.18 ? 1 : Math.max(0, 1 - (since - 0.18) / 0.3);
+    buttonTime = Math.min(1, buttonTime + seconds);
+    const pushed = buttonTime < 0.18 ? 1 : Math.max(0, 1 - (buttonTime - 0.18) / 0.3);
     mergeParts.press(Math.max(pushed, merge ? 0.3 : 0));
     const down = world.elevator.phase === 'lowering';
     if (down && !lowering && !still) vent('blast');
@@ -6187,40 +6686,43 @@ export const openWorkshop = async ({
    * straight back.
    */
   const loadLimbo = async () => {
-    if (limboLoad.started) return;
+    const { signal } = loading;
+    if (limboLoad.started || signal.aborted) return;
 
     limboLoad.started = true;
-    shaft = shaftModel(materials, inks, anisotropy, stop);
-    scene.add(shaft.group);
 
     try {
+      shaft = shaftModel(materials, inks, anisotropy, stop, robotRadius);
+      scene.add(shaft.group);
       const [model, seen] = await Promise.all([
         import('./models/limbo-model'),
         import('./kit/limbo-view'),
-        composer.join(shaft.group),
+        composer.join(shaft.group, signal),
       ]);
+      signal.throwIfAborted();
       limboLoad.share = 0.4;
-      const nextFrame = () =>
-        new Promise<void>((resolve) => {
-          requestAnimationFrame(() => resolve());
-        });
-      await nextFrame();
-      const built = await model.limboModel(renderer, materials, inks, stampInk, nextFrame, {
+      const pause = () => nextFrame(signal);
+      await pause();
+      const built = await model.limboModel(renderer, materials, inks, stampInk, pause, {
         stop,
         rail,
         shove,
         boardOf,
       });
+      signal.throwIfAborted();
       built.group.visible = false;
       built.yard.visible = false;
       scene.add(built.group, built.yard);
       limboLoad.share = 0.75;
-      await Promise.all([composer.join(built.group), composer.join(built.yard)]);
+      await Promise.all([composer.join(built.group, signal), composer.join(built.yard, signal)]);
+      signal.throwIfAborted();
       limboParts = built;
       limboView = seen.limboViewOf(host, stop.at);
       limboLoad.share = 1;
       world.limbo.ready = true;
     } catch {
+      if (signal.aborted) return;
+      loading.abort();
       limboLoad.failed = true;
       giveUp(world.limbo);
     }
@@ -6284,15 +6786,27 @@ export const openWorkshop = async ({
   /** Sounds what the stop below did, clear of the muffle on the workshop's sounds, jolts the camera at the hard ones, and shows the keeper's stamp. */
   const hearBelow = (heard: Heard) => {
     switch (heard) {
+      case 'release':
+        sounds.deep('clank', 0, 0.85);
+        break;
+      case 'swoop':
+        sounds.deep('swoop', 0);
+        break;
+      case 'joint':
+        sounds.deep('joint', world.limbo.train.x);
+        break;
+      case 'brake':
+        sounds.deep('brake', -1.9);
+        break;
       case 'land':
         sounds.deep('thud', 0, 1.4);
         jolt(0.35);
         break;
       case 'rumble':
-        sounds.deep('lift', -0.6);
+        sounds.deep('roll', -5);
         break;
       case 'doors':
-        sounds.deep('clank', 0, 0.6);
+        sounds.deep('doors', 0, world.limbo.train.phase === 'shut' ? 0.75 : 1);
         break;
       case 'slam':
         sounds.deep('slam', 0);
@@ -6304,7 +6818,7 @@ export const openWorkshop = async ({
         jolt(0.4);
         break;
       case 'depart':
-        sounds.deep('whirr', 0.6);
+        sounds.deep('roll', 2.1);
         break;
       case 'board':
         sounds.deep('plug', 0, 0.5);
@@ -6393,7 +6907,22 @@ export const openWorkshop = async ({
       camera.updateProjectionMatrix();
     }
 
-    depth = Math.min(1, Math.max(0, (-eye.position.y - 2.5) / 4.5));
+    // Cut inside the car as the robot sinks out of sight. Following the camera continuously
+    // through the deck would show the underside of the workshop in front of the rider.
+    const entry = world.followed?.body.position.y;
+    const passenger =
+      robot ?? (entry !== undefined && entry <= stop.chute.entry ? world.followed : null);
+    const shown = passenger !== null && shaft !== null;
+
+    if (shown !== underground) {
+      underground = shown;
+      sounds.below(shown ? 1 : 0);
+      eye.travel = 1;
+      const goal = aim();
+      eye.position.copy(goal.position);
+      eye.target.copy(goal.target);
+    }
+
     whiteOut = Math.max(0, whiteOut - seconds / 1.3);
     stampShown = Math.max(0, stampShown - seconds);
     const rising = rider !== null && rider.act === 'rising' ? Math.min(1, rider.for * 1.4) : 0;
@@ -6405,34 +6934,30 @@ export const openWorkshop = async ({
       hint: inLimbo() && inEyes >= 1 && freeFor < 9 && rider?.act === 'free',
     });
 
-    if (depth !== muffled) {
-      muffled = depth;
-      sounds.below(depth);
-    }
-
-    const shown = robot !== null || depth > 0;
-
     if (shaft !== null) {
-      shaft.group.visible = shown || world.followed !== null;
+      shaft.group.visible = shown;
 
-      if (shaft.group.visible) shaft.show(limbo, limboLoad.share);
+      if (shown) shaft.show(limbo, limboLoad.share, still, entry);
     }
 
     if (limboParts !== null) {
       limboParts.group.visible = shown;
       limboParts.yard.visible = shown;
 
-      if (shown && limboParts.show(limbo, clock) && clock - flapped > 0.085) {
+      if (shown && limboParts.show(limbo, clock, camera.position) && clock - flapped > 0.085) {
         flapped = clock;
         sounds.deep('chatter', 0.4, 0.3);
       }
     }
 
-    composer.alone(
-      eyesOnly && limboParts !== null && shaft !== null
-        ? [limboParts.group, limboParts.yard, shaft.group]
-        : null,
-    );
+    if (passenger !== null && shaft !== null) {
+      const below: Array<Object3D> = [shaft.group];
+      const ridingModel = robotModels[passenger.id];
+      if (!eyesOnly && ridingModel !== undefined) below.push(ridingModel.root);
+
+      if (limboParts !== null) below.push(limboParts.group, limboParts.yard);
+      composer.alone(below);
+    } else composer.alone(null);
 
     world.robots.forEach((each, index) => {
       const model = robotModels[index];
@@ -6444,7 +6969,7 @@ export const openWorkshop = async ({
       if (!each.coat || coated.has(model)) return;
 
       coated.add(model);
-      wearCoat(model);
+      wearCoat(model, materials);
     });
   };
 
@@ -6487,6 +7012,14 @@ export const openWorkshop = async ({
     lightUp(seconds, wallNow);
     notice(still ? 0 : seconds);
 
+    if (!hint.hidden && courier?.flight.mode === 'held') {
+      const receiver = deliveries.receiver(courier.flight.position);
+      const words = receiver === null ? plays.deliver.words : `Deliver to ${serial(receiver)}`;
+      if (hintWords.textContent !== words) hintWords.textContent = words;
+    }
+
+    if (entered && !eyesOnly && !still) coworkers.step();
+
     let shouter: Robot | null = null;
     let shoutedFor = 0;
 
@@ -6495,8 +7028,14 @@ export const openWorkshop = async ({
       const poise = poises[index];
       if (model === undefined || poise === undefined || eyesOnly) return;
 
-      const gaze = gazeOf(robot);
-      const looking = gaze === camera.position;
+      let gaze = gazeOf(robot);
+      const response = gaze === null && robot !== slowedBy ? coworkers.reaction(robot) : null;
+
+      if (response?.watch) {
+        const { x, y, z } = response.toward;
+        gaze = gazeAt.set(x, y + 0.33, z);
+      }
+
       const aloft = robot.aloft === null ? null : aloftAt(robot.aloft, robot.modeFor);
 
       if (shouter === null && aloft !== null && aloft.shout !== null) {
@@ -6504,18 +7043,34 @@ export const openWorkshop = async ({
         shoutedFor = aloft.shout;
       }
 
+      const step = robot.job[0];
       poseRobot(model, robot, poise, {
         now: clock,
         seconds,
         still,
         glanceAt: aloft === null ? gaze : null,
+        capture: deliveries.pose(robot),
+        partner: step?.do === 'highFive' ? step.partner.body.position : null,
+        aside: response?.aside ?? null,
         beats: sounds.music.beats(),
         halt: robot === slowedBy && aloft === null ? haltOf(robot) : null,
         aloft,
       });
+
+      // The route ends within a step of the socket. Centre the worker's stance on
+      // the rubber insert while the cable extends, and step back as it retracts.
+      if (step?.do === 'charge' && robot.mode === 'active') {
+        const settle = eased(between(plugOf(robot), 0, 0.73));
+        const feet = model.root.position;
+        feet.x += (pad.x - feet.x) * settle;
+        feet.z += (pad.z - feet.z) * settle;
+        feet.y += 0.032 * settle + 0.034 * Math.sin(Math.PI * settle);
+      }
+
       spreadFingers(model, robot === slowedBy ? armAt(slowed) : 0);
 
       if (coated.has(model)) blowCoat(model, aloft?.flare ?? 0, aloft?.stream ?? 0, clock);
+      else if (!still) moveCostume(model, robot.motion, clock, seconds);
 
       hearAloft(robot, aloft);
 
@@ -6526,8 +7081,9 @@ export const openWorkshop = async ({
 
       const battery = robot.face === 'lowBattery' || robot.face === 'charging';
       const blink = battery ? 0 : blinkOf(poise, seconds, still);
-      const look = looking ? { x: 0, y: 0.6 } : { x: Math.sin(model.head.rotation.y) * -0.6, y: 0 };
-      showFace(model, robot.face, blink, look, beatOf(robot));
+      const face =
+        response === null ? robot.face : response.aside.kind === 'startle' ? 'surprised' : 'happy';
+      showFace(model, face, blink, poise.look, beatOf(robot));
       showFoam(model, robot.foam, clock);
       light(model.tip, inks.primary, tipOf(robot, clock));
       light(
@@ -6574,7 +7130,7 @@ export const openWorkshop = async ({
         model.group.scale.setScalar(Math.max(0.05, grow));
         const [color, strength] = upgradeLamp(upgrade);
         light(model.lamp, color, strength);
-        const socketLamp = fixtures.sockets[upgrade.slot];
+        const socketLamp = fixtures.belt.sockets[upgrade.slot]?.lamp;
         if (socketLamp === undefined) return;
 
         const [ink, glow] = socketGlow(upgrade);
@@ -6647,7 +7203,7 @@ export const openWorkshop = async ({
       }
     });
 
-    showBooks(seconds);
+    showBooks(seconds, day, clock);
     showHazards(seconds);
 
     if (entered && !eyesOnly) stepOverlord(still ? 0 : seconds);
@@ -6675,11 +7231,7 @@ export const openWorkshop = async ({
     const moving = world.crates.some(
       (crate) => crate.place === 'belt' && crate.body.velocity.x > 0,
     );
-
-    if (moving) {
-      beltShift -= seconds * world.line.beltSpeed * 5;
-      fixtures.beltSurface.offset.x = beltShift;
-    }
+    if (moving) fixtures.belt.advance(seconds * world.line.beltSpeed);
 
     const looping = world.crates.filter((crate) => crate.place === 'looped');
     const rolling = looping.some((crate) => crate.body.velocity.x < 0);
@@ -6696,42 +7248,19 @@ export const openWorkshop = async ({
     showPress(seconds);
     hear(seconds, moving, rolling);
 
-    const checking = world.crates.find(
-      (crate) =>
-        crate.place === 'belt' &&
-        Math.abs(crate.body.position.x - belt.gate) < 0.05 &&
-        crate.check !== 'new',
-    );
-    const waitingAtGate =
-      world.gateBy === null &&
-      world.crates.some(
-        (crate) =>
-          crate.place === 'belt' &&
-          crate.check === 'new' &&
-          Math.abs(crate.body.position.x - belt.gate) < 0.05,
-      );
-    if (checking?.check === 'failed')
-      light(fixtures.gateLamp, inks.conflict, Math.sin(clock * 8) > 0 ? 1 : 0.3);
-    else if (checking?.check === 'checking')
-      light(fixtures.gateLamp, inks.primary, 0.6 + 0.4 * Math.sin(clock * 14));
-    else if (checking?.check === 'passed') light(fixtures.gateLamp, inks.done, 0.9);
-    else if (waitingAtGate)
-      light(fixtures.gateLamp, inks.attention, Math.sin(clock * 4) > 0 ? 0.9 : 0.25);
-    else light(fixtures.gateLamp, inks.primary, world.gateBy === null ? 0.1 : 0.45);
+    const current = atGate(world);
+    const checking = current?.check === 'new' ? undefined : current;
+    const waitingAtGate = current?.check === 'new' && world.gateBy === null;
     const scanning = checking?.check === 'checking';
-    const [curtainColor, curtainStrength] =
-      checking === undefined ? [inks.primary, 0] : crateLamp(checking, inks, clock);
-    fixtures.curtain.color.set(curtainColor);
-    fixtures.curtain.opacity +=
-      ((scanning ? 0.16 + 0.08 * Math.sin(clock * 20) : curtainStrength * 0.12) -
-        fixtures.curtain.opacity) *
-      Math.min(1, seconds * 8);
+    fixtures.gate.show(
+      current?.check ?? 'idle',
+      (checking?.checking ?? 0) / world.line.checkSeconds,
+      clock,
+      seconds,
+      still,
+    );
     const stack = stackOf(world);
-    const rising = stack.some((crate) => Math.abs(crate.body.position.z - hopper.z) > 0.05);
-    light(fixtures.hopperLamp, rising ? inks.attention : inks.primary, rising ? 0.9 : 0.25);
-    fixtures.lift.position.y +=
-      (belt.top + Math.max(0, stack.length - 1) * 0.004 - fixtures.lift.position.y) *
-      Math.min(1, seconds * 6);
+    fixtures.hopper.show(stack, seconds, still);
 
     const followOf = (arm: Arm) => {
       if (arm.crate === null) return 7;
@@ -6793,11 +7322,7 @@ export const openWorkshop = async ({
       scanner.light.opacity +=
         (Math.max(lit * steady, flare) - scanner.light.opacity) * Math.min(1, seconds * 10);
       const floor = ties.beam > 0 ? ties.floor : 0.74;
-      scanner.beam.scale.set(
-        1,
-        (position.y - (flare > 0 ? groundAt(position.x) : floor)) / 0.85,
-        1,
-      );
+      scanTarget.set(position.x, flare > 0 ? groundAt(position.x) : floor, position.z);
       light(scanner.lamp, scanning ? inks.primary : inks.done, scanning ? 0.9 : 0.35);
     }
 
@@ -6807,6 +7332,41 @@ export const openWorkshop = async ({
       else if (model !== scanner) light(model.lamp, inks.done, 0.5 + 0.4 * Math.sin(clock * 3));
     });
     shineOn(seconds);
+    drones.forEach(({ model, kind, flight }, index) => {
+      if (!model.group.visible) return;
+
+      const filming = !entered && index === playful && prank.phase !== 'waiting';
+      const noticed =
+        (hovered?.kind === 'drone' && hovered.index === index) ||
+        (shot?.kind === 'drone' && shot.index === index);
+      const job = kind === 'courier' ? deliveries.active : null;
+      const load = job?.phase === 'approach' || job?.phase === 'ready' ? job.crate : null;
+      model.pose({
+        clock,
+        seconds: still ? 0 : seconds,
+        flight,
+        noticed: noticed || filming,
+        working: using?.use === droneUses[kind] || load !== null || job?.phase === 'fall',
+        loaded: load !== null,
+        shutter: kind === 'camera' ? Math.min(1, flashed * 1.6) : 0,
+      });
+
+      // Zip banks as it flies. Pin the lamp rail to the moving jaws until release.
+      if (load !== null) {
+        const parcel = crateModels.get(load)?.group;
+
+        if (parcel !== undefined) {
+          model.bay.tool.localToWorld(parcel.position.set(0, -0.072 - crateSize / 2, 0));
+          parcel.quaternion.copy(model.group.quaternion);
+          Object.assign(load.body.position, parcel.position);
+        }
+      }
+
+      if (model.beam.visible) {
+        if (shone[index]) model.shineAt(heroAt, 0.6);
+        else model.shineAt(scanTarget, 1);
+      }
+    });
 
     const sinceKick = world.time - world.kickedAt;
     const push = sinceKick < 0.1 ? sinceKick / 0.1 : Math.max(0, 1 - (sinceKick - 0.1) / 0.45);
@@ -6817,7 +7377,7 @@ export const openWorkshop = async ({
       world.line.ejects || sinceKick < 0.8 ? 0.8 : 0.3,
     );
 
-    const plugged = world.robots.find((robot) => plugOf(robot) > 0);
+    const plugged = chargerUser(world);
     const plugTo = plugged === undefined ? undefined : robotModels[plugged.id];
     const plugGoal = plugged === undefined ? 0 : plugOf(plugged);
 
@@ -6832,14 +7392,12 @@ export const openWorkshop = async ({
 
     if (plug.out >= 1 && plugWas < 1) sounds.extra('plug', charger.x);
 
-    const charging = world.robots.some((robot) => robot.face === 'charging');
-    const glow = charging ? 0.5 + 0.5 * Math.sin(clock * 3) : 0;
-
-    if (Math.abs(glow - padGlow) > 0.05) {
-      padGlow = glow;
-      drawPad(fixtures.pad.context, inks, glow);
-      fixtures.pad.texture.needsUpdate = true;
-    }
+    chargerParts.show(
+      plugged === undefined ? null : chargeLevel(plugged),
+      plugged !== undefined || (world.lively && world.nextCharge <= world.time),
+      seconds,
+      still,
+    );
 
     if (still) {
       const goal = aim();
@@ -6858,7 +7416,8 @@ export const openWorkshop = async ({
       eye.target.copy(goal.target);
     } else {
       const goal = aim();
-      const keeps = 1 - Math.exp(-(falling() ? chuteShot.keeps : 6) * real);
+      const keeps =
+        1 - Math.exp(-(falling() || world.followed !== null ? chuteShot.keeps : 6) * real);
       eye.position.lerp(goal.position, keeps);
       eye.target.lerp(goal.target, keeps);
     }
@@ -6984,8 +7543,13 @@ export const openWorkshop = async ({
         robotModels.filter((_, index) => sighted.ever[index] === true),
       );
       begin(world);
-      drones.forEach(({ model }) => {
+      drones.forEach(({ model, flight, kind }) => {
         model.group.visible = true;
+
+        if (still && kind === 'camera') {
+          flight.position.copy(courseOf(kind, 0, { reading: false, burning: false }).at);
+          flight.heading = 0;
+        }
       });
       laser.visible = false;
       prank.phase = 'waiting';
@@ -7012,6 +7576,7 @@ export const openWorkshop = async ({
       pointed = index;
     },
     dispose: () => {
+      loading.abort();
       limboView?.dispose();
       cancelAnimationFrame(frame);
 
@@ -7036,26 +7601,11 @@ export const openWorkshop = async ({
       window.removeEventListener('pointercancel', up);
 
       if (pending !== null) window.clearTimeout(pending.timer);
-      scene.traverse((child) => {
-        const mesh = meshOf(child);
-        if (mesh === null) return;
-
-        mesh.geometry.dispose();
-        const materials: ReadonlyArray<Material> = Array.isArray(mesh.material)
-          ? mesh.material
-          : [mesh.material];
-        materials.forEach((each) => {
-          if (each instanceof MeshStandardMaterial)
-            [each.map, each.emissiveMap, each.roughnessMap, each.bumpMap].forEach((texture) =>
-              texture?.dispose(),
-            );
-          each.dispose();
-        });
-      });
-      glyphs.forEach((texture) => texture.dispose());
+      code.points.removeFromParent();
       code.dispose();
-      scene.environment?.dispose();
       composer.dispose();
+      disposeModels(scene, glyphs.values());
+      scene.environment?.dispose();
       renderer.dispose();
       renderer.forceContextLoss();
       renderer.domElement.remove();

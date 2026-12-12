@@ -6,7 +6,7 @@ import { type ComponentProps, useEffect, useRef, useState } from 'react';
 import { afterLoad } from './after-load';
 import type { Skill } from './skills';
 import { SoundButton } from './sound-button';
-import type { RadioState, Workshop } from './workshop/scene';
+import type { RadioState, Shelf, Stage, Workshop } from './workshop/stage';
 import { onWorkshopRest } from './workshop-rest';
 
 /** A play mark, a triangle pointing right, drawn like the icon set's marks. */
@@ -57,11 +57,18 @@ const cells = 12;
 /** The id of the home page's skills section, which Browse skills scrolls to where there's no workshop. */
 export const skillsId = 'skills';
 
-/** The workshop's code, three.js with it. The Worker's build leaves it out, as only the browser draws it. */
-const sceneCode = () =>
-  import.meta.env.SSR
-    ? Promise.reject(new Error('The workshop draws only in the browser.'))
-    : import('./workshop/scene');
+/** A build choice shared by the Worker and browser. Only workshop mode bundles the full floor. */
+const full = import.meta.env.MODE === 'workshop';
+
+const fetchingWords = full ? 'Fetching the workshop' : 'Fetching the skills';
+
+const sceneCode = async (): Promise<(stage: Stage) => Promise<Shelf | Workshop>> => {
+  if (import.meta.env.SSR) throw new Error('The shelf draws only in the browser.');
+
+  return full
+    ? (await import('./workshop/scene')).openWorkshop
+    : (await import('./workshop/opening')).openShelf;
+};
 
 /** Where the hero's Browse skills button asks the skills to show themselves. */
 const browsing = new EventTarget();
@@ -86,54 +93,19 @@ export function BrowseSkills() {
 }
 
 /**
- * The skills as a workshop, drawn in 3D from 768 px. ci-doctor's skills are books on a shelf in
- * the middle of the floor, under a lit SKILLS sign: hovering one slides it out, and clicking it,
- * or tabbing to its tag, opens it beside the shelf to read. The workshop opens on the shelf, square
- * on, in a prelude: two robots keep it, one up front and one at the back, now and then trading
- * places. The one up front waves and, in a bubble over its head, types out that any book opens;
- * the one at the back takes books down to read, or slips off behind the shelf and comes back with
- * its torch on. A camera drone plays over it, now and then zapping one with its laser, and the
- * visitor can pick up and throw the robots and the drone, until they press Enter the
- * workshop. Then the camera pulls back, and round the shelf, a belt of builds opens in chaos, racing builds off its end while a big pile of money burns,
- * until a robot puts the fire out with the extinguisher and the line settles, backed up, slow and
- * flaky. An arm lifts each build from the hopper onto the belt, a drone checks it at the gate while
- * a camera drone and a courier drone fly round the floor, and an arm stacks it in the bin,
- * whose elevator takes each full load away under a turning beacon. Once the cache is on, a press
- * stamps builds it has seen as cached so they skip the check, and a flaky build rides a retry loop
- * back to the start. ci-doctor measures the line and writes a plan; the workers read each skill's
- * book, build its upgrade at a workbench and fit it on the belt, and the line speeds up, until new
- * code breaks some of it and they mend it again. ci-doctor's console projects a hologram of where
- * that story is, with the line's numbers, its score and its plan. The page's theme is the time of day: light, the sun is up; dark,
- * it's night, and the lamps, the robots' headlamps and the switch box that turns the lights on and
- * off come into their own. The visitor can pick up and throw robots, tools, builds and upgrades,
- * and carry benches elsewhere, and, holding one, press F to use it: the hammer knocks, the wrench
- * tightens, the oil can oils, the extinguisher sprays, a robot giggles, tickled, or blows up,
- * tickled seven times quickly, the robot back from below in its coat slows time, everything but
- * the camera and the pointer going slow while F is held, its hand out, a line filling round F's
- * key as time slows, and a drone does its job, with F's hint by the pointer. Let go of, the
- * coated robot never falls: dropped, it floats down onto its feet; thrown, it brakes, hovers, and
- * flies off past the edge of the view, crossing it again and again, faster each time, shouting on
- * every pass, before it floats down to the floor. A click
- * pokes, tosses or flips what it's on, and a double click takes the camera close: it follows a
- * robot, a drone or a build as it moves; Back, a double click again, or a click on the floor,
- * takes it back. Close on the radio, its controls play, pause and change its
- * tracks, and on its dance track the robots drop their work to dance round it. The workshop is
- * silent until the visitor turns its sound on, with the sound button at its stage's foot or the
- * radio's play, and the radio plays over the workshop's own sounds. The hero's `BrowseSkills` brings the
- * visitor here and the camera to the shelf, square on. While the checks card's dialog is open over it, it rests: it stops drawing and falls
- * silent. three.js loads only here, once the page has loaded and the browser is idle
- * (`afterLoad`), the loading belt holding the workshop's place till then; below 768 px, and
- * where WebGL can't draw, there's nothing here; then, and while the workshop is still loading,
- * that button scrolls to the skills' grid, `skillsId`, instead.
+ * The skills as books on a shelf. Only the browser loads the scene, after the page has settled
+ * and only while the stage fits. The two views share their book tags, reading panel, fallback
+ * grid and pause while the checks dialog is open. Workshop mode also has a floor and a radio.
  */
 export function SkillWorkshop({ skills }: { readonly skills: ReadonlyArray<Skill> }) {
   const [flat, setFlat] = useState(false);
+  const [wide, setWide] = useState(false);
   const [ready, setReady] = useState(false);
   const [entered, setEntered] = useState(false);
   const [open, setOpen] = useState<number | null>(null);
   const [sound, setSound] = useState(false);
   const [radio, setRadio] = useState<RadioState | null>(null);
-  const [loading, setLoading] = useState({ share: 0, words: 'Fetching the workshop' });
+  const [loading, setLoading] = useState({ share: 0, words: fetchingWords });
   const stage = useRef<HTMLDivElement>(null);
   const marks = useRef<HTMLDivElement>(null);
   const tip = useRef<HTMLDivElement>(null);
@@ -147,7 +119,21 @@ export function SkillWorkshop({ skills }: { readonly skills: ReadonlyArray<Skill
   const unspoken = useRef<HTMLSpanElement>(null);
   const tags = useRef<Array<HTMLButtonElement | null>>([]);
   const panel = useRef<HTMLHeadingElement>(null);
-  const workshop = useRef<Workshop | null>(null);
+  const workshop = useRef<Shelf | Workshop | null>(null);
+  const controls = () => {
+    const made = workshop.current;
+
+    return made !== null && 'enter' in made ? made : null;
+  };
+
+  useEffect(() => {
+    const desktop = matchMedia('(min-width: 768px)');
+    const fit = () => setWide(desktop.matches);
+    fit();
+    desktop.addEventListener('change', fit);
+
+    return () => desktop.removeEventListener('change', fit);
+  }, []);
 
   useEffect(() => {
     const browse = () => {
@@ -196,12 +182,13 @@ export function SkillWorkshop({ skills }: { readonly skills: ReadonlyArray<Skill
       bubbleBox === null ||
       said === null ||
       unsaid === null ||
-      !matchMedia('(min-width: 768px)').matches
+      !wide ||
+      flat
     )
       return;
 
     let gone = false;
-    let made: Workshop | undefined;
+    let made: Shelf | Workshop | undefined;
     let fetched = false;
     let fetching: number | undefined;
     const svgs = Array.from(icons.querySelectorAll('svg'));
@@ -214,13 +201,14 @@ export function SkillWorkshop({ skills }: { readonly skills: ReadonlyArray<Skill
       fetching = window.setInterval(() => {
         if (fetched) return;
 
-        reach(0.36 * (1 - Math.exp(-(performance.now() - began) / 2200)), 'Fetching the workshop');
+        reach(0.36 * (1 - Math.exp(-(performance.now() - began) / 2200)), fetchingWords);
       }, 120);
       void sceneCode()
-        .then(async ({ openWorkshop }) => {
+        .then(async (openScene) => {
+          if (gone) return;
           fetched = true;
           window.clearInterval(fetching);
-          made = await openWorkshop({
+          made = await openScene({
             host,
             skills: skills.map(({ name, words }, index) => ({
               name,
@@ -263,8 +251,14 @@ export function SkillWorkshop({ skills }: { readonly skills: ReadonlyArray<Skill
       window.clearInterval(fetching);
       made?.dispose();
       workshop.current = null;
+      setReady(false);
+      setOpen(null);
+      setEntered(false);
+      setSound(false);
+      setRadio(null);
+      setLoading({ share: 0, words: fetchingWords });
     };
-  }, [skills]);
+  }, [skills, wide, flat]);
 
   useEffect(() => {
     if (!ready) return;
@@ -290,13 +284,14 @@ export function SkillWorkshop({ skills }: { readonly skills: ReadonlyArray<Skill
         <div
           ref={stage}
           className={cn(
-            'workshop relative left-1/2 hidden h-[30rem] w-screen -translate-x-1/2 lg:h-[38rem]',
+            'workshop relative left-1/2 hidden w-screen -translate-x-1/2',
+            full ? 'h-[30rem] lg:h-[38rem]' : 'h-[clamp(22rem,min(44vw,84svh_-_12rem),38rem)]',
             !flat && 'md:block',
           )}
         >
           <div
             role="progressbar"
-            aria-label="Loading the workshop"
+            aria-label={full ? 'Loading the workshop' : 'Loading the skills shelf'}
             aria-valuemin={0}
             aria-valuemax={100}
             aria-valuenow={Math.round(loading.share * 100)}
@@ -358,6 +353,7 @@ export function SkillWorkshop({ skills }: { readonly skills: ReadonlyArray<Skill
           </div>
           <div
             role="group"
+            inert={!ready}
             aria-label="ci-doctor's skills"
             className={cn(
               'pointer-events-none absolute inset-0 z-10 transition-opacity duration-300',
@@ -423,77 +419,86 @@ export function SkillWorkshop({ skills }: { readonly skills: ReadonlyArray<Skill
           <div
             aria-hidden="true"
             className={cn(
-              'workshop-lip pointer-events-none absolute inset-x-0 bottom-0 transition-opacity duration-500',
+              'workshop-lip pointer-events-none absolute inset-x-0 bottom-0 z-[1] transition-opacity duration-500',
               (!ready || entered || open !== null) && 'opacity-0',
             )}
           />
-          {ready && !flat && <SoundButton on={sound} turn={(on) => workshop.current?.sound(on)} />}
-          <section
-            aria-label="The radio"
-            className={cn(
-              'workshop-panel absolute top-1/2 right-6 z-30 flex w-[18rem] max-w-[calc(100%-3rem)] -translate-y-1/2 flex-col gap-3 rounded-lg p-4 transition-[opacity,translate] duration-300 ease-(--ease-snappy) max-lg:top-auto max-lg:right-1/2 max-lg:bottom-6 max-lg:translate-x-1/2 max-lg:translate-y-0',
-              radio === null &&
-                'pointer-events-none translate-x-4 opacity-0 max-lg:translate-x-1/2 max-lg:translate-y-4',
-            )}
-          >
-            <div className="flex flex-col gap-0.5">
-              <span className="font-mono text-mono-s text-muted-foreground">
-                {radio?.playing === true ? 'On air' : 'Radio'}
-              </span>
-              <span className="text-h3">{radio?.tracks[radio.track] ?? ''}</span>
-            </div>
-            <div className="flex items-center gap-2">
-              <Button
-                variant="outline"
-                size="icon-sm"
-                aria-label="Previous track"
-                onClick={() => workshop.current?.radio.step(-1)}
-              >
-                <SkipMark back aria-hidden="true" />
-              </Button>
-              <Button
-                size="icon"
-                aria-label={radio?.playing === true ? 'Pause' : 'Play'}
-                onClick={() => workshop.current?.radio.play(radio?.playing !== true)}
-              >
-                {radio?.playing === true ? (
-                  <PauseIcon aria-hidden="true" />
-                ) : (
-                  <PlayMark aria-hidden="true" />
-                )}
-              </Button>
-              <Button
-                variant="outline"
-                size="icon-sm"
-                aria-label="Next track"
-                onClick={() => workshop.current?.radio.step(1)}
-              >
-                <SkipMark aria-hidden="true" />
-              </Button>
-            </div>
-            <ol className="flex flex-col">
-              {radio?.tracks.map((name, index) => (
-                <li key={name}>
-                  <button
-                    type="button"
-                    aria-current={index === radio.track ? 'true' : undefined}
-                    onClick={() => workshop.current?.radio.choose(index)}
-                    className="flex w-full items-center gap-2 rounded-sm px-1.5 py-1 text-left text-body-s text-muted-foreground outline-none hover:bg-accent hover:text-foreground focus-visible:outline-[1.5px] focus-visible:outline-ring focus-visible:outline-solid aria-[current]:font-medium aria-[current]:text-foreground"
-                  >
-                    <span className="w-4 font-mono text-mono-s">{index + 1}</span>
-                    {name}
-                  </button>
-                </li>
-              ))}
-            </ol>
-          </section>
+          {full && ready && !flat && (
+            <SoundButton on={sound} turn={(on) => controls()?.sound(on)} />
+          )}
+          {full && (
+            <section
+              inert={radio === null}
+              aria-label="The radio"
+              className={cn(
+                'workshop-panel absolute top-1/2 right-6 z-30 flex w-[18rem] max-w-[calc(100%-3rem)] -translate-y-1/2 flex-col gap-3 rounded-lg p-4 transition-[opacity,translate] duration-300 ease-(--ease-snappy) max-lg:top-auto max-lg:right-1/2 max-lg:bottom-6 max-lg:translate-x-1/2 max-lg:translate-y-0',
+                radio === null &&
+                  'pointer-events-none translate-x-4 opacity-0 max-lg:translate-x-1/2 max-lg:translate-y-4',
+              )}
+            >
+              <div className="flex flex-col gap-0.5">
+                <span className="font-mono text-mono-s text-muted-foreground">
+                  {radio?.playing === true ? 'On air' : 'Radio'}
+                </span>
+                <span className="text-h3">{radio?.tracks[radio.track] ?? ''}</span>
+              </div>
+              <div className="flex items-center gap-2">
+                <Button
+                  variant="outline"
+                  size="icon-sm"
+                  aria-label="Previous track"
+                  onClick={() => controls()?.radio.step(-1)}
+                >
+                  <SkipMark back aria-hidden="true" />
+                </Button>
+                <Button
+                  size="icon"
+                  aria-label={radio?.playing === true ? 'Pause' : 'Play'}
+                  onClick={() => controls()?.radio.play(radio?.playing !== true)}
+                >
+                  {radio?.playing === true ? (
+                    <PauseIcon aria-hidden="true" />
+                  ) : (
+                    <PlayMark aria-hidden="true" />
+                  )}
+                </Button>
+                <Button
+                  variant="outline"
+                  size="icon-sm"
+                  aria-label="Next track"
+                  onClick={() => controls()?.radio.step(1)}
+                >
+                  <SkipMark aria-hidden="true" />
+                </Button>
+              </div>
+              <ol className="flex flex-col">
+                {radio?.tracks.map((name, index) => (
+                  <li key={name}>
+                    <button
+                      type="button"
+                      aria-current={index === radio.track ? 'true' : undefined}
+                      onClick={() => controls()?.radio.choose(index)}
+                      className="flex w-full items-center gap-2 rounded-sm px-1.5 py-1 text-left text-body-s text-muted-foreground outline-none hover:bg-accent hover:text-foreground focus-visible:outline-[1.5px] focus-visible:outline-ring focus-visible:outline-solid aria-[current]:font-medium aria-[current]:text-foreground"
+                    >
+                      <span className="w-4 font-mono text-mono-s">{index + 1}</span>
+                      {name}
+                    </button>
+                  </li>
+                ))}
+              </ol>
+            </section>
+          )}
           <section
             id="workshop-skill"
+            inert={shown === undefined}
             aria-label={shown === undefined ? undefined : `${shown.name} skill`}
             className={cn(
-              'workshop-panel absolute top-1/2 right-6 z-30 flex w-[24rem] max-w-[calc(100%-3rem)] -translate-y-1/2 flex-col gap-3 rounded-lg p-5 text-left transition-[opacity,translate] duration-300 ease-(--ease-snappy) max-lg:top-auto max-lg:right-1/2 max-lg:bottom-6 max-lg:translate-x-1/2 max-lg:translate-y-0',
-              shown === undefined &&
-                'pointer-events-none translate-x-4 opacity-0 max-lg:translate-x-1/2 max-lg:translate-y-4',
+              'workshop-panel absolute top-1/2 z-30 flex w-[24rem] -translate-y-1/2 flex-col gap-3 rounded-lg p-5 text-left transition-[opacity,translate] duration-300 ease-(--ease-snappy) motion-reduce:transition-none',
+              full
+                ? 'right-6 max-w-[calc(100%-3rem)] max-lg:top-auto max-lg:right-1/2 max-lg:bottom-6 max-lg:translate-x-1/2 max-lg:translate-y-0'
+                : 'left-1/2 max-w-[calc(50%-1.5rem)]',
+              shown === undefined && 'pointer-events-none translate-x-4 opacity-0',
+              full && shown === undefined && 'max-lg:translate-x-1/2 max-lg:translate-y-4',
             )}
           >
             {shown !== undefined && ShownMark !== undefined && (
@@ -537,22 +542,24 @@ export function SkillWorkshop({ skills }: { readonly skills: ReadonlyArray<Skill
             )}
           </section>
         </div>
-        <Button
-          size="lg"
-          inert={!ready || entered || open !== null}
-          onClick={() => {
-            workshop.current?.enter();
-            setEntered(true);
-          }}
-          className={cn(
-            'absolute bottom-5 left-1/2 z-20 hidden -translate-x-1/2 rounded-full shadow-lg transition-opacity duration-300',
-            !flat && 'md:inline-flex',
-            (!ready || entered || open !== null) && 'pointer-events-none opacity-0',
-          )}
-        >
-          Enter the workshop
-          <ChevronIcon data-icon="inline-end" />
-        </Button>
+        {full && (
+          <Button
+            size="lg"
+            inert={!ready || entered || open !== null}
+            onClick={() => {
+              controls()?.enter();
+              setEntered(true);
+            }}
+            className={cn(
+              'absolute bottom-5 left-1/2 z-20 hidden -translate-x-1/2 rounded-full shadow-lg transition-opacity duration-300',
+              !flat && 'md:inline-flex',
+              (!ready || entered || open !== null) && 'pointer-events-none opacity-0',
+            )}
+          >
+            Enter the workshop
+            <ChevronIcon data-icon="inline-end" />
+          </Button>
+        )}
       </div>
     </>
   );

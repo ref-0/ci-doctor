@@ -70,7 +70,7 @@ describe('a measured runner', () => {
 
   it('is listed with its provider’s, x64 Linux first', () => {
     expect(blacksmith.map(({ system }) => system)).toEqual(['linux', 'linuxArm', 'macos']);
-    expect(measuredOf('jog')).toEqual([]);
+    expect(measuredOf('unlisted')).toEqual([]);
   });
 
   it('is set against GitHub’s nearest runner of the same system, more than 1 being better either way', () => {

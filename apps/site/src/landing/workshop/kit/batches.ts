@@ -11,6 +11,7 @@ import {
   MeshStandardMaterial,
   type Object3D,
   RGBAFormat,
+  ShaderChunk,
   SkinnedMesh,
   Texture,
 } from 'three';
@@ -83,6 +84,8 @@ interface Staged {
 export interface Batches {
   /** How many meshes the batches draw, and in how many draws. */
   readonly counts: () => { readonly meshes: number; readonly batches: number };
+  /** The original surface meshes that can draw on their own in a close-up. */
+  readonly draws: (object: Object3D) => boolean;
   readonly sync: () => void;
   readonly dispose: () => void;
 }
@@ -135,20 +138,34 @@ const batchable = (object: Object3D): Mesh<BufferGeometry, Material> | null => {
 /**
  * What a plain material has in common with others a finish batch can draw beside it: everything
  * about it but its colour, its glow, and how rough and how metal it is, which the batch keeps for
- * each mesh. Null for a material that isn't plain: one that isn't a standard material, has a
- * drawing on it, or has a shader hook of its own.
+ * each mesh. The workshop's repeating surfaces can share a batch when both textures and the
+ * relief scale match. Other drawings and materials with shader hooks stay separate.
  */
-const plainKind = (material: Material) => {
-  if (!(material instanceof MeshStandardMaterial)) return null;
+const plainKind = (material: MeshStandardMaterial) => {
+  if (
+    Object.hasOwn(material, 'onBeforeCompile') ||
+    Object.hasOwn(material, 'customProgramCacheKey')
+  )
+    return null;
 
-  // SAFETY: a material's own values are only looked through for the textures among them.
-  const values = Object.values(material) as ReadonlyArray<unknown>;
-  const hooked =
-    Object.hasOwn(material, 'onBeforeCompile') || Object.hasOwn(material, 'customProgramCacheKey');
-  if (hooked || values.some((value) => value instanceof Texture)) return null;
+  const { map, bumpMap, roughnessMap, bumpScale } = material;
+  const textured = bumpMap !== null && bumpMap === roughnessMap;
+  const other = Object.entries(material).some(
+    ([key, value]) =>
+      value instanceof Texture &&
+      !(textured && (key === 'map' || key === 'roughnessMap' || key === 'bumpMap')),
+  );
+  if (other) return null;
+
+  // Serialising the maps would encode their canvases for every mesh. Compare the textures by
+  // identity instead, so two dyes over the same cloth cost one draw even while one changes.
+  const bare = textured
+    ? Object.assign(twinOf(material), { map: null, roughnessMap: null, bumpMap: null })
+    : material;
 
   return JSON.stringify({
-    ...material.toJSON(),
+    ...bare.toJSON(),
+    grain: textured ? [map?.uuid, bumpMap.uuid, bumpScale] : null,
     uuid: '',
     name: '',
     color: 0,
@@ -160,16 +177,35 @@ const plainKind = (material: Material) => {
   });
 };
 
-/** Each material's kind as last worked out, and the version of the material it was worked out for. */
-const kinds = new WeakMap<Material, { readonly version: number; readonly kind: string | null }>();
+/** Swapping a drawing or changing a bump scale doesn't require a new shader. Track those
+ * changes too, so one mesh can't keep drawing with a previous batch's textures. */
+interface KnownKind {
+  readonly version: number;
+  readonly kind: string | null;
+  readonly map: Texture | null;
+  readonly bumpMap: Texture | null;
+  readonly roughnessMap: Texture | null;
+  readonly bumpScale: number;
+}
 
-/** A material's kind, worked out again only once the material is marked as changed. */
+const kinds = new WeakMap<MeshStandardMaterial, KnownKind>();
+
 const kindOf = (material: Material) => {
+  if (!(material instanceof MeshStandardMaterial)) return null;
+
   const known = kinds.get(material);
-  if (known?.version === material.version) return known.kind;
+  const { version, map, bumpMap, roughnessMap, bumpScale } = material;
+  if (
+    known?.version === version &&
+    known.map === map &&
+    known.bumpMap === bumpMap &&
+    known.roughnessMap === roughnessMap &&
+    known.bumpScale === bumpScale
+  )
+    return known.kind;
 
   const kind = plainKind(material);
-  kinds.set(material, { version: material.version, kind });
+  kinds.set(material, { version, kind, map, bumpMap, roughnessMap, bumpScale });
 
   return kind;
 };
@@ -262,7 +298,13 @@ flat varying vec4 vFinishGlow;`,
     'vec4 diffuseColor = vec4( vFinishTint.rgb, opacity );',
   ],
   ['vec3 totalEmissiveRadiance = emissive;', 'vec3 totalEmissiveRadiance = vFinishGlow.rgb;'],
-  ['#include <roughnessmap_fragment>', 'float roughnessFactor = vFinishTint.a;'],
+  [
+    '#include <roughnessmap_fragment>',
+    ShaderChunk.roughnessmap_fragment.replace(
+      'float roughnessFactor = roughness;',
+      'float roughnessFactor = vFinishTint.a;',
+    ),
+  ],
   ['#include <metalnessmap_fragment>', 'float metalnessFactor = vFinishGlow.a;'],
 ] as const;
 
@@ -466,7 +508,7 @@ const batchOf = (
 /**
  * Hands the scene's meshes that share a material to batches, so each such material draws in one
  * call, its meshes placed by the graphics card from a texture of their placings rather than one
- * by one by the page. Meshes in plain materials, with no drawing on them, go to one batch for each
+ * by one by the page. Meshes in plain materials or over the same grain go to one batch for each
  * kind of material, whoever's material each is: the batch keeps each mesh's colour, glow,
  * roughness and metalness, and follows them as they change. A mesh a batch draws stays in the scene where it was, on `stagedLayer`, so
  * what moves it, points at it, outlines it or measures it carries on as before. Built once the
@@ -497,6 +539,10 @@ export const batchesOf = (scene: Object3D): Batches => {
     return batch === null ? [] : [batch];
   });
   const staged = made.flatMap((each) => each.staged);
+  const surfaces = new WeakSet<Object3D>();
+  staged.forEach(({ mesh, layers }) => {
+    if (layers === drawn) surfaces.add(mesh);
+  });
   made.forEach(({ batch }) => {
     scene.add(batch);
   });
@@ -504,12 +550,14 @@ export const batchesOf = (scene: Object3D): Batches => {
   /** Hands a mesh back to draw itself, as when what it's made of changed under the batch. */
   const loosen = (each: Staged) => {
     each.loose = true;
+    surfaces.delete(each.mesh);
     each.batch.setVisibleAt(each.id, false);
     each.mesh.layers.mask = each.layers;
   };
 
   return {
     counts: () => ({ meshes: staged.filter((each) => !each.loose).length, batches: made.length }),
+    draws: (object) => surfaces.has(object),
     sync: () => {
       for (const each of staged) {
         if (each.loose) continue;
@@ -552,11 +600,14 @@ export const batchesOf = (scene: Object3D): Batches => {
     },
     dispose: () => {
       staged.forEach((each) => {
+        surfaces.delete(each.mesh);
         each.mesh.layers.mask = each.layers;
       });
       made.forEach(({ batch, finishes }) => {
         batch.removeFromParent();
         batch.dispose();
+        const materials: ReadonlyArray<Material> = [batch.material].flat();
+        materials.forEach((material) => material.dispose());
         finishes?.texture.dispose();
       });
       depth.dispose();

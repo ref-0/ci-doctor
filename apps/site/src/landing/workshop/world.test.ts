@@ -23,6 +23,9 @@ import {
   begin,
   bookHeldOf,
   checkByHand,
+  chargeLevel,
+  chargerUser,
+  requestCharge,
   fling,
   foamUp,
   grab,
@@ -39,6 +42,9 @@ import {
   switchLights,
 } from './robots';
 import {
+  atGate,
+  startCheck,
+  stepBelt,
   byShelf,
   catching,
   emergingAt,
@@ -198,6 +204,35 @@ describe('the line’s machines', () => {
 
     expect(oldest?.place).toBe('belt');
     expect(oldest?.body.position.x).toBeLessThan(belt.from + 1);
+  });
+
+  it('lets the visitor start a waiting check without skipping time or rerolling a verdict', () => {
+    const world = worldOf(names, { lively: true, random: randomOf(5), opening: 'fixed' });
+    const crate = world.crates.find((each) => each.place === 'belt');
+    if (crate === undefined) throw new Error('Missing test build');
+
+    for (const each of world.crates) if (each !== crate) each.place = 'waiting';
+    crate.check = 'new';
+    crate.body.position.x = belt.gate - 0.01;
+    startCheck(world, crate);
+    expect(crate.check).toBe('new');
+    expect(atGate(world)).toBeUndefined();
+    crate.body.velocity.x = world.line.beltSpeed;
+    world.gateBy = null;
+    stepBelt(world, 1 / 60);
+    expect(atGate(world)).toBe(crate);
+    expect(crate.body.velocity.x).toBe(0);
+    startCheck(world, crate);
+    const duration = world.line.checkSeconds;
+    stepBelt(world, duration * 0.42);
+    expect(crate.check).toBe('checking');
+    startCheck(world, crate);
+    expect(crate.checking).toBeCloseTo(duration * 0.42);
+    stepBelt(world, duration * 0.59);
+    const verdict = crate.check;
+    expect(['passed', 'failed']).toContain(verdict);
+    startCheck(world, crate);
+    expect(crate.check).toBe(verdict);
   });
 
   it('pushes a failed build off the line once the merge workflow works, and holds the line without it', () => {
@@ -776,6 +811,46 @@ describe('the lights', () => {
 });
 
 describe('the charger', () => {
+  it('queues a top-up for the next available worker without interrupting a job or double-booking the pad', () => {
+    const world = worldOf(names, { lively: true, random: randomOf(11), opening: 'fixed' });
+    const jobs = world.robots.map((robot) => robot.job);
+    requestCharge(world);
+    expect(world.nextCharge).toBe(world.time);
+    world.robots.forEach((robot, i) => expect(robot.job).toBe(jobs[i]));
+    until(world, 40, () => chargerUser(world) !== undefined);
+    const worker = chargerUser(world);
+    if (!worker) throw new Error('No worker accepted the top-up');
+    const scheduled = world.nextCharge;
+    expect(scheduled).toBeGreaterThan(world.time);
+    expect(chargeLevel(worker)).toBeNull();
+    requestCharge(world);
+    expect(world.nextCharge).toBe(scheduled);
+    until(world, 30, () => plugOf(worker) === 1);
+    const step = worker.job[0];
+    if (step?.do !== 'charge') throw new Error('Worker did not arrive');
+
+    for (const [time, level] of [
+      [0.45, 0],
+      [0.9, 0],
+      [step.seconds / 2 + 0.1, 0.5],
+      [step.seconds - 0.5, 1],
+    ] as const) {
+      worker.stepFor = time;
+      expect(chargeLevel(worker)).toBeCloseTo(level);
+    }
+
+    requestCharge(world);
+    expect(world.nextCharge).toBe(scheduled);
+  });
+
+  it('leaves a still workshop parked when its pad lights are tested', () => {
+    const world = still();
+    const next = world.nextCharge;
+    requestCharge(world);
+    expect(world.nextCharge).toBe(next);
+    expect(chargerUser(world)).toBeUndefined();
+  });
+
   it('sends a worker to the pad for a top-up about a minute after the line opens, and another every half minute or so, one at a time, never in the opening’s chaos', () => {
     for (const seed of [1, 2, 3]) {
       const starts: Array<number> = [];
@@ -1449,6 +1524,22 @@ describe('a thing the visitor takes from a robot', () => {
 });
 
 describe('the merge button', () => {
+  it('opens on request in reduced motion, then resets without starting the conveyor', () => {
+    const world = still();
+    const before = world.limbo.batch;
+    const arrival = world.nextArrival;
+    expect(mergeNow(world)).toBe(true);
+    expect(world.elevator).toMatchObject({ phase: 'open', depth: hoist.depth });
+    expect(mergeNow(world)).toBe(false);
+    expect(world.limbo.batch).toBe(before + 1);
+    stepBelt(world, hoist.open - 0.1);
+    expect(world.elevator.phase).toBe('open');
+    stepBelt(world, 0.11);
+    expect(world.elevator).toMatchObject({ phase: 'filling', depth: 0, holds: 0 });
+    expect(world.nextArrival).toBe(arrival);
+    expect(mergeNow(world)).toBe(true);
+  });
+
   it('takes the bin’s builds down to main now and holds the elevator open a while, even with none, only while it’s filling', () => {
     const world = worldOf(names, { lively: true, random: randomOf(2), opening: 'fixed' });
     const phases: Array<World['elevator']['phase']> = [];

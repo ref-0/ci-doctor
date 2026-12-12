@@ -1,12 +1,6 @@
 import type { Spot } from '../kit/physics';
 import {
-  AdditiveBlending,
-  CircleGeometry,
-  Color,
-  ConeGeometry,
-  DoubleSide,
   type Group,
-  MeshBasicMaterial,
   MeshPhysicalMaterial,
   MeshStandardMaterial,
   PlaneGeometry,
@@ -18,20 +12,15 @@ import type { Inks } from '../kit/inks';
 import {
   bake,
   ball,
-  beamLightOf,
-  beamOf,
   box,
   cable,
   cylinder,
-  everyFrame,
   groupOf,
   lampOf,
   type Materials,
-  onePass,
   part,
   ring,
   rounded,
-  shine,
   spring,
   ventOf,
 } from '../kit/parts';
@@ -58,18 +47,10 @@ export interface ArmModel {
   closed: number;
 }
 
-/** Industrial enamel for an arm's links: the workers' off-white, glossy, so arms and robots read as one family. */
-const enamel = new MeshPhysicalMaterial({
-  color: '#ebe7de',
-  roughness: 0.36,
-  clearcoat: 1,
-  clearcoatRoughness: 0.14,
-});
-
 /** A link of an arm, `length` long up its local height: an enamel shell over a dark spine with an edge-lit line down it, and a hose along its back. */
 const linkOf = (materials: Materials, length: number, width: number) =>
   [
-    part(rounded(width, length, width * 0.82, width * 0.36), enamel, [0, length / 2, 0]),
+    part(rounded(width, length, width * 0.82, width * 0.36), materials.shell, [0, length / 2, 0]),
     part(rounded(width * 0.5, length * 0.7, 0.02, 0.008), materials.graphite, [
       0,
       length / 2,
@@ -139,7 +120,7 @@ export const armModel = (materials: Materials, base: Spot): ArmModel => {
     [
       part(cylinder(0.17, 0.19, 0.08, 32), materials.graphite, [0, 0.04, 0]),
       part(ring(0.175, 0.012), lamp, [0, 0.082, 0], [Math.PI / 2, 0, 0]),
-      part(rounded(0.24, 0.12, 0.2, 0.04), enamel, [0, 0.13, 0]),
+      part(rounded(0.24, 0.12, 0.2, 0.04), materials.shell, [0, 0.13, 0]),
       groupOf([ventOf(materials, 0.16, 0.06, 4)], [0, 0.13, -0.101], [0, Math.PI, 0]),
       shoulder,
     ],
@@ -267,183 +248,6 @@ export const poseArm = (
   });
 };
 
-/**
- * A drone and the parts the scene moves: the drone, its four rotors, the cone of light the gate's
- * drone reads each build with and that cone's material, and the lamp on its nose.
- */
-export interface DroneModel {
-  readonly group: Group;
-  readonly rotors: ReadonlyArray<Group>;
-  readonly beam: Group;
-  readonly light: MeshBasicMaterial;
-  readonly lamp: MeshStandardMaterial;
-  /**
-   * Lights its red nav LEDs and sweeps its laser down, at the page's clock, `on` from 0, dark, to
-   * 1, full. Until the scene first calls it, the drone runs it itself at full.
-   */
-  readonly glow: (clock: number, on: number) => void;
-}
-
-/** What a drone does: the gate's scanner, the camera filming the floor, or the courier flying parts round it. */
-export type DroneKind = 'scanner' | 'camera' | 'courier';
-
-/** The red of a drone's nav LEDs and its laser. */
-const navRed = '#ff2418';
-
-/** How far a drone's laser reaches down before it fades out; the floor cuts it short. */
-const laserReach = 2.6;
-
-/** Brown card and pale tape, for the courier's parcel. */
-const parcel = new MeshStandardMaterial({ color: '#b7895a', roughness: 0.9 });
-
-/** The pale tape round the courier's parcel. */
-const tape = new MeshStandardMaterial({ color: '#e8dcc4', roughness: 0.6 });
-
-/**
- * What a drone carries under it by its kind: the scanner nothing but its eye; the camera a
- * gimbal, a dark ball holding a lens that looks ahead; the courier a taped parcel on a short
- * strap.
- */
-const payloadOf = (materials: Materials, kind: DroneKind) => {
-  switch (kind) {
-    case 'scanner':
-      return [];
-    case 'camera':
-      return [
-        part(cylinder(0.012, 0.012, 0.04, 8), materials.graphite, [0, -0.07, 0.02]),
-        part(ball(0.045), materials.graphite, [0, -0.11, 0.02]),
-        part(
-          cylinder(0.024, 0.028, 0.04, 16),
-          materials.graphite,
-          [0, -0.11, 0.07],
-          [Math.PI / 2, 0, 0],
-        ),
-        part(ball(0.02), materials.glass, [0, -0.11, 0.09]),
-      ];
-    case 'courier':
-      return [
-        part(cylinder(0.006, 0.006, 0.1, 6), materials.rubber, [0, -0.1, 0]),
-        part(rounded(0.16, 0.12, 0.14, 0.012), parcel, [0, -0.2, 0]),
-        part(rounded(0.165, 0.03, 0.145, 0.006), tape, [0, -0.2, 0]),
-      ];
-  }
-};
-
-/**
- * Builds a drone: a small enamel body with a dark glass eye looking down, four arms with guarded
- * rotors, landing skids, what its kind carries, and a cone of light under it that the scene shows
- * while the gate's drone reads a build. Its still parts are baked, and each rotor's blades.
- */
-export const droneModel = (materials: Materials, ink: string, kind: DroneKind): DroneModel => {
-  const blur = new MeshBasicMaterial({
-    color: '#c9ccce',
-    transparent: true,
-    opacity: 0.18,
-    depthWrite: false,
-    side: DoubleSide,
-    ...onePass,
-  });
-  const lamp = lampOf();
-  const rotors = [
-    [-1, -1],
-    [1, -1],
-    [-1, 1],
-    [1, 1],
-  ].map(([x = 0, z = 0]) => {
-    const blades = groupOf([
-      part(rounded(0.2, 0.006, 0.026, 0.003), materials.graphite),
-      part(rounded(0.026, 0.006, 0.2, 0.003), materials.graphite),
-      part(new CircleGeometry(0.11, 24), blur, [0, 0.002, 0], [-Math.PI / 2, 0, 0]),
-    ]);
-    blades.position.set(x * 0.2, 0.05, z * 0.2);
-
-    return blades;
-  });
-  const light = new MeshBasicMaterial({
-    color: ink,
-    transparent: true,
-    opacity: 0,
-    depthWrite: false,
-    side: DoubleSide,
-    ...onePass,
-    blending: AdditiveBlending,
-  });
-  const beam = groupOf([part(new ConeGeometry(0.3, 0.8, 32, 1, true), light, [0, -0.45, 0])]);
-  const nav = new MeshBasicMaterial({
-    color: new Color(navRed).multiplyScalar(3),
-    toneMapped: false,
-  });
-  const ray = beamLightOf(navRed);
-  const laser = beamOf(laserReach, 0.0035, 0.006, ray);
-  const sweep = groupOf([laser], [0, -0.08, 0.06]);
-  let driven = false;
-  const glow = (clock: number, on: number) => {
-    const blink = (clock * 0.8) % 1;
-    const strobe = blink < 0.06 || (blink > 0.16 && blink < 0.22) ? 1 : 0.35;
-    nav.color.set(navRed).multiplyScalar(on * (0.6 + strobe * 2.8));
-    sweep.rotation.x = Math.sin(clock * 1.9) * 0.42;
-    sweep.rotation.z = Math.sin(clock * 0.7) * 0.2;
-    shine(ray, on * 1.6);
-  };
-
-  everyFrame(laser, (clock) => {
-    if (!driven) glow(clock, 1);
-  });
-  const group = groupOf([
-    part(rounded(0.24, 0.1, 0.24, 0.05), enamel),
-    part(rounded(0.16, 0.03, 0.16, 0.015), materials.graphite, [0, 0.06, 0]),
-    part(ball(0.05), materials.glass, [0, -0.05, 0.02]),
-    part(ring(0.05, 0.008), materials.aluminium, [0, -0.04, 0.02], [Math.PI / 2, 0, 0]),
-    part(ball(0.014), lamp, [0, 0.02, 0.123]),
-    ...[
-      [-1, -1],
-      [1, -1],
-      [-1, 1],
-      [1, 1],
-    ].flatMap(([x = 0, z = 0]) => [
-      part(
-        rounded(0.2, 0.024, 0.03, 0.01),
-        materials.graphite,
-        [x * 0.1, 0.03, z * 0.1],
-        [0, Math.atan2(-z, x), 0],
-      ),
-      part(ring(0.115, 0.008), materials.graphite, [x * 0.2, 0.05, z * 0.2], [Math.PI / 2, 0, 0]),
-      part(cylinder(0.02, 0.02, 0.03, 12), materials.graphite, [x * 0.2, 0.035, z * 0.2]),
-    ]),
-    ...[-1, 1].map((side) =>
-      part(rounded(0.012, 0.012, 0.22, 0.005), materials.aluminium, [side * 0.08, -0.08, 0]),
-    ),
-    ...[
-      [-1, -1],
-      [1, -1],
-      [-1, 1],
-      [1, 1],
-    ].map(([x = 0, z = 0]) => part(ball(0.009), nav, [x * 0.2, 0.012, z * 0.2])),
-    part(box(0.12, 0.006, 0.006), materials.trim, [0, 0.02, 0.122]),
-    part(cylinder(0.012, 0.012, 0.016, 10), materials.graphite, [0, -0.072, 0.06]),
-    part(ball(0.006), nav, [0, -0.08, 0.06]),
-    sweep,
-    ...rotors,
-    ...payloadOf(materials, kind),
-    beam,
-  ]);
-  group.rotation.order = 'YXZ';
-  bake(group, [sweep, beam, ...rotors]);
-  rotors.forEach((blades) => bake(blades));
-
-  return {
-    group,
-    rotors,
-    beam,
-    light,
-    lamp,
-    glow: (clock, on) => {
-      driven = true;
-      glow(clock, on);
-    },
-  };
-};
-
 /** The kicker's model and the parts the scene moves: the push plate on its rod, and its lamp. */
 export interface KickerModel {
   readonly group: Group;
@@ -546,6 +350,7 @@ export const pressModel = (
   { press, belt, wall }: PressPlaces,
 ): PressModel => {
   const paint = new MeshPhysicalMaterial({
+    ...materials.surfaces.enamel,
     color: inks.attention,
     roughness: 0.42,
     clearcoat: 0.6,

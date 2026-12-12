@@ -22,14 +22,14 @@ const more = [
 /**
  * ci-doctor.ref0.dev's home, led by its skills: the time and money CI costs, "See it in action",
  * which plays ci-doctor fixing a slow run, open on load with `play`, and "Browse skills", which
- * takes the visitor to the skills' shelf; then, from 768 px, every skill as a machine in a workshop
- * robots work in. Below that the hero is its words and buttons alone, and Browse skills goes to
+ * takes the visitor to the skills' shelf. From 768 px two robots and a camera drone keep the books.
+ * Below that the hero is its words and buttons alone, and Browse skills goes to
  * the skills' grid. Then the Quickstart prompt that installs them, picked by agent, every skill as
  * a card in a grid, on every screen, and a short pitch for scores, marked experimental: what one
  * is, a link to the Scores page, an example repo's score before and after the skills, and the
  * command that scores a repo on the visitor's machine; then the Runners pages at a glance, leading
  * to them. What CI costs the stored reports' repos is on Findings. The
- * workshop treats the hero's headline, subtitle and buttons, marked `data-ledge` and
+ * full workshop mode treats the hero's headline, subtitle and buttons, marked `data-ledge` and
  * `data-ledges`, as ledges things thrown up over the page land on, reads the headline, marked
  * `data-scan`, with its scanner drone, and now and then sends a robot down to sit on the
  * Quickstart prompt, marked `data-sill`. The headline, the subtitle and the buttons stand in front of
@@ -38,7 +38,7 @@ const more = [
 export function LandingPage({ play }: { readonly play?: boolean | undefined }) {
   return (
     <SitePage width="wide">
-      <div className="landing flex flex-col gap-20 pt-12 sm:gap-32 sm:pt-20">
+      <div className="landing flex flex-col gap-20 pt-12 sm:gap-32 sm:pt-20 md:pt-[clamp(1.5rem,16svh_-_6rem,5rem)]">
         <section className="flex flex-col items-center gap-4 text-center">
           <h1 data-ledge data-scan className="landing-title relative z-[1]">
             Burning time and money on CI?
@@ -54,7 +54,7 @@ export function LandingPage({ play }: { readonly play?: boolean | undefined }) {
             <WatchFix open={play} />
             <BrowseSkills />
           </div>
-          <div className="w-full max-md:hidden md:pt-2">
+          <div className="w-full max-md:hidden md:-mt-2">
             <SkillWorkshop skills={skills} />
           </div>
         </section>

@@ -21,7 +21,7 @@ import {
   Vector3,
 } from 'three';
 
-import { canvasOf, textureOf } from '../kit/drawings';
+import { canvasOf, printGrain, textureOf } from '../kit/drawings';
 import type { Inks } from '../kit/inks';
 import {
   bake,
@@ -85,9 +85,10 @@ const drawBill = (context: CanvasRenderingContext2D) => {
 };
 
 /** A banknote, drawn once for every bundle. */
-const billOf = (anisotropy: number) => {
+const billOf = (materials: Materials, anisotropy: number) => {
   const { canvas, context } = canvasOf(256, 128);
   drawBill(context);
+  printGrain(context, materials.surfaces.paper.map);
 
   return textureOf(canvas, anisotropy);
 };
@@ -215,8 +216,9 @@ const ashLump = (radius: number, flat: number, seed: number) => {
  * of ash and a burnt bill or two on the floor round its foot. `heap` holds what's on the pile and
  * `fallen` what's on the floor.
  */
-const ashesOf = (bills: Texture, anisotropy: number) => {
+const ashesOf = (materials: Materials, bills: Texture, anisotropy: number) => {
   const ash = new MeshStandardMaterial({
+    ...materials.surfaces.concrete,
     map: ashOf(anisotropy),
     roughness: 1,
     emissive: new Color(1, 0.42, 0.12),
@@ -224,12 +226,18 @@ const ashesOf = (bills: Texture, anisotropy: number) => {
     emissiveIntensity: 0,
   });
   const burnt = new MeshStandardMaterial({
+    ...materials.surfaces.paper,
     map: burntBillOf(anisotropy),
     roughness: 0.95,
     alphaTest: 0.5,
     side: DoubleSide,
   });
-  const charred = new MeshStandardMaterial({ map: bills, color: '#2b2622', roughness: 1 });
+  const charred = new MeshStandardMaterial({
+    ...materials.surfaces.paper,
+    map: bills,
+    color: '#2b2622',
+    roughness: 1,
+  });
   const bill = new PlaneGeometry(0.19, 0.085);
   const bundle = rounded(0.2, 0.06, 0.09, 0.008);
   const lumps: ReadonlyArray<readonly [number, number, readonly [number, number, number]]> = [
@@ -356,14 +364,20 @@ const bundlesOf = () =>
  * top of the mound black under a heap of ash, half-burnt bills in it, embers dying in the ash.
  */
 export const moneyFireModel = (materials: Materials, anisotropy: number): FireModel => {
-  const bills = billOf(anisotropy);
+  const bills = billOf(materials, anisotropy);
   const paper = new MeshStandardMaterial({
+    ...materials.surfaces.paper,
     map: bills,
-    roughness: 0.9,
+    roughness: 0.94,
     emissive: new Color(1, 0.3, 0.08),
     emissiveIntensity: 0,
   });
-  const gold = new MeshStandardMaterial({ color: '#d8a93a', metalness: 1, roughness: 0.32 });
+  const gold = new MeshStandardMaterial({
+    ...materials.surfaces.brushed,
+    color: '#d8a93a',
+    metalness: 0.94,
+    roughness: 0.4,
+  });
   const [fresh, burnt, goldFresh, goldBurnt] = [
     new Color('#ffffff'),
     new Color('#3b3833'),
@@ -421,7 +435,7 @@ export const moneyFireModel = (materials: Materials, anisotropy: number): FireMo
   const glow = new PointLight('#ff8a3a', 0, 5, 1.6);
   glow.position.set(0, 0.95, 0);
 
-  const ashes = ashesOf(bills, anisotropy);
+  const ashes = ashesOf(materials, bills, anisotropy);
   ashes.heap.visible = false;
   ashes.fallen.visible = false;
 
@@ -545,7 +559,8 @@ export const nozzleTip = new Vector3(0, 0.17, 0.17);
  */
 export const extinguisherModel = (materials: Materials) => {
   const red = new MeshPhysicalMaterial({
-    color: '#c81e1e',
+    ...materials.surfaces.enamel,
+    color: '#d72821',
     roughness: 0.3,
     clearcoat: 1,
     clearcoatRoughness: 0.12,
@@ -561,6 +576,14 @@ export const extinguisherModel = (materials: Materials) => {
     ),
     part(rounded(0.016, 0.09, 0.012, 0.005), materials.graphite, [0, -0.014, 0.052]),
     part(box(0.008, 0.078, 0.006), materials.ready, [0, -0.014, 0.058]),
+    ...[-2, -1, 0, 1, 2].map((tick) =>
+      part(
+        box(tick === 0 ? 0.012 : 0.007, 0.002, 0.002),
+        materials.shell,
+        [0.015, tick * 0.016 - 0.014, 0.053],
+        [0, 0.29, 0],
+      ),
+    ),
     part(cylinder(0.022, 0.024, 0.026, 16), materials.steel, [0, 0.168, 0]),
     part(rounded(0.05, 0.03, 0.044, 0.008), materials.graphite, [0, 0.19, 0]),
     part(rounded(0.13, 0.014, 0.03, 0.006), materials.carbon, [-0.03, 0.212, 0], [0, 0, 0.08]),
@@ -626,7 +649,12 @@ export const firePointModel = (
   anisotropy: number,
   cradle: number,
 ) => {
-  const red = new MeshStandardMaterial({ color: '#b8241c', metalness: 0.3, roughness: 0.5 });
+  const red = new MeshStandardMaterial({
+    ...materials.surfaces.enamel,
+    color: '#b8241c',
+    metalness: 0.3,
+    roughness: 0.5,
+  });
   const tall = cradle + 0.64;
 
   return bake(
@@ -983,7 +1011,11 @@ export const beaconModel = (materials: Materials): BeaconModel => {
  * an aluminium ring for the beacon to sit on.
  */
 export const alarmPostModel = (materials: Materials, high: number) => {
-  const yellow = new MeshStandardMaterial({ color: '#f2b51b', roughness: 0.45 });
+  const yellow = new MeshStandardMaterial({
+    ...materials.surfaces.enamel,
+    color: '#f2b51b',
+    roughness: 0.45,
+  });
   const bands = 4;
   const band = 0.16 / bands;
   const mast = high - 0.25;

@@ -1,0 +1,91 @@
+import { MathUtils, type Scene, Vector3 } from 'three';
+
+import { light, type Materials } from './kit/parts';
+import { droneModel } from './models/drone-model';
+import { carry, flightAt, fly, tumbleIn } from './models/drones';
+import type { Keeper } from './shelf-keepers';
+
+const tumble = tumbleIn({
+  groundAt: () => 0,
+  roam: { halfWidth: 2.23 },
+  wall: { z: 0.22 },
+  bench: { halfDepth: 0.94 },
+});
+
+/** Iris crosses above the sign, then dips to photograph a worker, banking away after the snap. */
+export const irisOf = (
+  scene: Scene,
+  materials: Materials,
+  ink: string,
+  keepers: ReadonlyArray<Keeper>,
+) => {
+  const model = droneModel(materials, ink, 'camera');
+  scene.add(model.group);
+  const at = new Vector3(1.63, 1.58, 0.2);
+  const flight = flightAt(at);
+  flight.heading = -0.23;
+  let shutter = 0;
+  let last = -1;
+  const snap = () => {
+    model.poke();
+    shutter = 0.38;
+  };
+
+  const pose = (
+    clock: number,
+    seconds: number,
+    held: Vector3 | null,
+    viewer: Vector3,
+    noticed: boolean,
+  ) => {
+    const leg = Math.floor(clock / 10);
+    const phase = clock % 10;
+    const side = leg % 2 === 0 ? 1 : -1;
+    const progress = MathUtils.smootherstep(phase, 7.4, 9.65);
+    const cross = side * (1 - progress * 2);
+    const worker = keepers.find((keeper) => keeper.side === side);
+    const photo =
+      worker?.mode === 'active' && !worker.reading && !noticed && flight.mode === 'flying';
+    const dip = photo
+      ? MathUtils.smoothstep(phase, 3.7, 4.8) * (1 - MathUtils.smoothstep(phase, 5.7, 6.5))
+      : 0;
+    const arc = Math.sin(Math.PI * progress);
+    at.set(
+      1.63 * cross + 0.055 * Math.sin(clock * 1.7) + side * 0.32 * dip,
+      1.6 + 0.055 * Math.sin(clock * 1.4) + 0.36 * arc - 0.045 * dip,
+      0.2 + 0.12 * Math.sin(clock) + 0.29 * dip,
+    );
+    const face = -0.23 * cross + 0.12 * Math.sin(clock * 0.69);
+    if (held !== null) carry(model, flight, held, clock, seconds, viewer);
+    else if (flight.mode === 'thrown') {
+      flight.modeFor += seconds;
+      tumble(model, flight, seconds);
+
+      if (flight.modeFor >= 0.65) {
+        flight.mode = 'flying';
+        flight.steady = 0;
+      }
+    } else {
+      fly(model, flight, { at, face }, clock, seconds);
+
+      if (phase >= 5.15 && phase < 5.3 && leg !== last && photo && worker !== undefined) {
+        last = leg;
+        worker.surprised = 0.61;
+        snap();
+      }
+    }
+
+    shutter = Math.max(0, shutter - seconds);
+    light(model.lamp, ink, shutter > 0 ? 1.3 : 0.5 + 0.2 * Math.sin(clock * 3));
+    model.pose({
+      clock,
+      seconds,
+      flight,
+      noticed: noticed || dip > 0,
+      working: dip > 0.45 || shutter > 0,
+      shutter: Math.min(1, shutter * 5),
+    });
+  };
+
+  return { group: model.group, flight, pose, snap };
+};

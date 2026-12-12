@@ -61,6 +61,7 @@ import {
   blocksOf,
   byShelf,
   catching,
+  type Book,
   type Bringing,
   circuits,
   type Crate,
@@ -470,16 +471,16 @@ const fitting = (upgrade: Upgrade): ReadonlyArray<Step> => [
   { do: 'fit', upgrade },
 ];
 
+const pickUp = (tool: Tool): ReadonlyArray<Step> => [
+  { do: 'go', target: { to: 'thing', thing: tool }, words: `fetching the ${tool.tool}` },
+  { do: 'take', thing: tool },
+];
+
 /** The steps that fetch a tool, after putting away anything else the robot carries; none when it already has it. */
 const fetch = (robot: Robot, tool: Tool | null): ReadonlyArray<Step> => {
-  if (tool === null || robot.carrying === tool)
-    return robot.carrying === null || tool === null ? [] : putAway(robot.carrying);
+  if (tool === null || robot.carrying === tool) return [];
 
-  return [
-    ...(robot.carrying === null ? [] : putAway(robot.carrying)),
-    { do: 'go', target: { to: 'thing', thing: tool }, words: `fetching the ${tool.tool}` },
-    { do: 'take', thing: tool },
-  ];
+  return [...(robot.carrying === null ? [] : putAway(robot.carrying)), ...pickUp(tool)];
 };
 
 /** The tools a failed build can be fixed with, the likeliest first. */
@@ -789,6 +790,21 @@ const reading = (world: World, book: number, skill: string): ReadonlyArray<Step>
   },
 ];
 
+/** Pick up a tool on the way to the shelf if that saves walking, even at carrying speed. */
+const prepare = (world: World, robot: Robot, tool: Tool | null, book: Book, bench: Spot) => {
+  const read = reading(world, book.index, book.skill);
+  if (tool === null || robot.carrying === tool) return read;
+
+  const start = robot.body.position;
+  const shelf = bookSpot(book.index);
+  const pick = reachFor(world, tool, robot);
+  const between = apart(shelf, pick);
+  const before = apart(start, pick) / pace.walk + (between + apart(shelf, bench)) / pace.carrying;
+  const after = (apart(start, shelf) + between) / pace.walk + apart(pick, bench) / pace.carrying;
+
+  return before < after ? [...pickUp(tool), ...read] : [...read, ...pickUp(tool)];
+};
+
 /**
  * The next upgrade in ci-doctor's plan a worker can take on, once the plan is written: one not
  * made yet, read up in its skill's book on the shelf, then built at a free workbench with its tool,
@@ -821,8 +837,7 @@ const upgradeJob = (world: World, robot: Robot): ReadonlyArray<Step> | null => {
 
       return [
         ...(robot.carrying === null || robot.carrying === tool ? [] : putAway(robot.carrying)),
-        ...reading(world, book.index, skill),
-        ...fetch(robot, tool),
+        ...prepare(world, robot, tool, book, station.station.spot),
         {
           do: 'go',
           target: { to: 'station', station: station.index },
@@ -895,12 +910,26 @@ const worryJob = (world: World, robot: Robot): ReadonlyArray<Step> => {
   return [react('shake', 'annoyed', 1, '…')];
 };
 
+/** A reservation starts when the worker takes the job, before it walks over to the pad. */
+export const chargerUser = (world: World) =>
+  world.robots.find(
+    (robot) => robot.mode === 'active' && robot.job.some((step) => step.do === 'charge'),
+  );
+
+/** Bring forward the next top-up. Let the scheduler finish urgent work first. */
+export const requestCharge = (world: World) => {
+  if (world.lively && chargerUser(world) === undefined)
+    world.nextCharge = Math.min(world.time, world.nextCharge);
+};
+
 /**
  * A rest on the charging pad, when nobody else is on it: a flat battery flashing in its eyes as it
  * heads there, then a charge, plugged into the charger, and a hop when it's full. A `brief` one
  * is a quick top-up, for a robot with work waiting.
  */
 const chargeJob = (world: World, robot: Robot, brief = false): ReadonlyArray<Step> | null => {
+  if (chargerUser(world) !== undefined) return null;
+
   const taken = world.robots.some(
     (other) =>
       other !== robot && apart(spotOf(other.body.position), pad) < pad.radius + robotRadius,
@@ -951,8 +980,8 @@ const duckJob = (world: World, robot: Robot): ReadonlyArray<Step> | null => {
   const doctor = world.robots.find((each) => each.role === 'doctor');
   if (doctor === undefined || !lendsDuck(world, doctor)) return null;
 
-  world.nextDuck =
-    world.time + confiding.least + world.random() * (confiding.most - confiding.least);
+  // Reserve one visit on the walk over. If it is interrupted, the next worker can try.
+  if (world.robots.some((each) => each.job.some((step) => step.do === 'confide'))) return null;
 
   return [
     ...(robot.carrying === null ? [] : putAway(robot.carrying)),
@@ -977,6 +1006,9 @@ const confide = (world: World, robot: Robot, doctor: Robot, seconds: number) => 
   if (told === 0) {
     if (!lendsDuck(world, doctor) || apart(spotOf(robot.body.position), at) > freeReach)
       return true;
+
+    world.nextDuck =
+      world.time + confiding.least + world.random() * (confiding.most - confiding.least);
 
     const listens = react(
       'stand',
@@ -2296,6 +2328,16 @@ export const plugOf = (robot: Robot) => {
   return Math.max(0, Math.min(1, out, back));
 };
 
+/** Fill the meter only while the plug is seated. The full ring holds until unplugged. */
+export const chargeLevel = (robot: Robot) => {
+  const step = robot.job[0];
+  if (robot.mode !== 'active' || step?.do !== 'charge') return null;
+
+  const duration = Math.max(0.001, step.seconds - plugging.reach - plugging.unplug);
+
+  return Math.max(0, Math.min(1, (robot.stepFor - plugging.reach) / duration));
+};
+
 /**
  * Charges a robot on the pad, turned to the viewer: flat battery eyes while the charger's cable
  * reaches for the back of its head, a jolt as the plug clicks in, a happy wiggle, then thunderbolt
@@ -2350,7 +2392,9 @@ const runStep = (world: World, robot: Robot, step: Step, seconds: number): boole
       const queued = left < waitShort && takenBy(world, robot, point);
       const closeEnough =
         atLast || (robot.stepFor > 3 && left < 0.3) || (robot.stepFor > walkFor && left < 0.6);
-      if (left < 0.09 || (closeEnough && !queued)) return true;
+      // An ordinary errand can stop short in traffic. Four hands need the same point in reach.
+      const meeting = robot.job[1]?.do === 'delivery';
+      if (meeting ? left < 0.045 : left < 0.09 || (closeEnough && !queued)) return true;
 
       if (robot.stepFor > walkFor) {
         abandon(world, robot, '?');
@@ -2370,6 +2414,15 @@ const runStep = (world: World, robot: Robot, step: Step, seconds: number): boole
 
       return false;
     }
+
+    case 'delivery':
+      // The two workers wait for each other. The courier releases them together.
+      play(robot, 'stand');
+      show(robot, step.face);
+      turnToward(robot, step.facing, seconds);
+      robot.words = step.words;
+
+      return false;
 
     case 'take': {
       const { thing } = step;
@@ -2405,6 +2458,8 @@ const runStep = (world: World, robot: Robot, step: Step, seconds: number): boole
         return false;
       }
 
+      // A worker lifting a repaired build has to put its tool down first.
+      if (robot.carrying !== null && robot.carrying !== thing) setDown(world, robot);
       play(robot, 'reach');
       turnToward(robot, spotOf(thing.body.position), seconds);
 
@@ -2553,12 +2608,24 @@ const runStep = (world: World, robot: Robot, step: Step, seconds: number): boole
 
     case 'highFive': {
       const { partner } = step;
-      const ready = partner.mode === 'active' && partner.job[0]?.do === 'highFive';
-      turnToward(robot, spotOf(partner.body.position), seconds);
-      play(robot, 'highFive');
+      const reply = partner.job[0];
+      if (
+        partner.mode !== 'active' ||
+        partner.caked ||
+        reply?.do !== 'highFive' ||
+        reply.partner !== robot
+      )
+        return true;
+
+      const here = spotOf(robot.body.position);
+      const there = spotOf(partner.body.position);
+      const withinReach =
+        robot.carrying === null && partner.carrying === null && apart(here, there) <= 1;
+      turnToward(robot, there, seconds);
+      play(robot, withinReach ? 'highFive' : 'wave');
       show(robot, 'happy', robot.stepFor === 0 ? '♪' : null);
 
-      return !ready || robot.stepFor >= 1;
+      return robot.stepFor >= 1;
     }
 
     case 'confide':
@@ -2950,11 +3017,13 @@ const partnerFor = (world: World, robot: Robot) =>
     (other) =>
       other !== robot &&
       other.mode === 'active' &&
+      !other.caked &&
       other.carrying === null &&
       other.job.every(
         (step) => step.do === 'react' || (step.do === 'go' && step.target.to === 'spot'),
       ) &&
-      apart(spotOf(other.body.position), spotOf(robot.body.position)) < 2.4,
+      apart(spotOf(other.body.position), spotOf(robot.body.position)) < 2.4 &&
+      clearBetween(world.grid, robot.body.position, other.body.position),
   );
 
 /**
@@ -3242,8 +3311,9 @@ const sink = (world: World, robot: Robot, seconds: number) => {
   position.y = Math.max(floor, position.y + velocity.y * seconds);
 
   if (position.y <= floor) velocity.y = 0;
-  play(robot, inside ? 'wave' : 'flail');
-  show(robot, inside ? 'happy' : 'surprised');
+  const riding = world.followed === robot && position.y <= stop.chute.entry;
+  play(robot, riding ? 'stand' : inside ? 'wave' : 'flail');
+  show(robot, inside && !riding ? 'happy' : 'surprised');
 
   if (position.y > sunk + robotRadius) return;
 
@@ -3319,7 +3389,12 @@ const stepBelow = (world: World, seconds: number) => {
     y: stop.at.y + rider.position.y,
     z: stop.at.z + rider.position.z,
   });
-  robot.heading = rider.heading;
+
+  // Face the cutaway on the way down, then turn toward the train while getting up.
+  if (rider.act === 'falling') robot.heading = Math.sin(rider.for * 5.8) * 0.28;
+  else if (rider.act === 'down')
+    robot.heading = Math.PI * Math.min(1, Math.max(0, (rider.for - 0.61) / 0.55));
+  else robot.heading = rider.heading;
   play(robot, motion);
   show(robot, face);
 };
@@ -3850,11 +3925,19 @@ export const handTool = (world: World, robot: Robot, tool: Tool): boolean => {
   const free =
     robot.mode === 'active' &&
     robot.carrying === null &&
+    bookHeldOf(robot) === 0 &&
     (tool.holder === null || tool.holder === robot);
   if (!free) return false;
 
   const fetching = robot.job.findIndex((step) => step.do === 'take' && step.thing === tool);
-  const rest = fetching < 0 ? null : robot.job.slice(fetching + 1);
+  // A gift replaces just the pickup. Keep a trip to the shelf that comes before it.
+  const walk = robot.job[fetching - 1];
+  const from =
+    walk?.do === 'go' && walk.target.to === 'thing' && walk.target.thing === tool
+      ? fetching - 1
+      : fetching;
+  const rest =
+    fetching < 0 ? null : [...robot.job.slice(0, from), ...robot.job.slice(fetching + 1)];
   if (rest === null) abandon(world, robot);
 
   robot.carrying = tool;
@@ -4406,8 +4489,8 @@ const chaosMost = 40;
 
 /**
  * The money catching fire, a few seconds into the opening's chaos: every robot on the floor looks
- * round, startled, and the worker nearest the extinguisher drops what it's doing at once and runs
- * for it.
+ * round, startled, and the nearest worker runs for the extinguisher. The two under the courier
+ * only break off their catch when nobody else can go.
  */
 const catchFire = (world: World) => {
   const { hauler } = world;
@@ -4426,7 +4509,7 @@ const catchFire = (world: World) => {
       robot.body.position.x - tool.body.position.x,
       robot.body.position.z - tool.body.position.z,
     );
-  const [nearest] = about
+  const responders = about
     .filter(
       (robot) =>
         robot.role === 'worker' &&
@@ -4436,6 +4519,8 @@ const catchFire = (world: World) => {
         freeFor(tool, robot),
     )
     .toSorted((a, b) => away(a) - away(b));
+  const nearest =
+    responders.find((robot) => !robot.job.some((step) => step.do === 'delivery')) ?? responders[0];
   if (nearest === undefined) return;
 
   setDown(world, nearest);

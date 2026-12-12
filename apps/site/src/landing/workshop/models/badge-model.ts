@@ -121,11 +121,12 @@ const drawSticker = (
 };
 
 /** The stickers' atlas, drawn with `marks`, and the one material every robot's sticker shares: vinyl, a little glossy, lifted off what it's stuck to so it never flickers through. */
-const atlasOf = (anisotropy: number, marks: StickerMarks) => {
+const atlasOf = (materials: Materials, anisotropy: number, marks: StickerMarks) => {
   const { canvas, context } = canvasOf(cells.across * cells.side, cells.down * cells.side);
   wornHarnesses.forEach((harness, index) => drawSticker(context, harness, index, marks));
 
   return new MeshStandardMaterial({
+    ...materials.surfaces.enamel,
     map: textureOf(canvas, anisotropy),
     transparent: true,
     roughness: 0.42,
@@ -173,7 +174,7 @@ export const badgeOf = (
   mount: BadgeMount,
   marks: StickerMarks,
 ): Badge => {
-  const material = atlases.get(materials) ?? atlasOf(anisotropy, marks);
+  const material = atlases.get(materials) ?? atlasOf(materials, anisotropy, marks);
   atlases.set(materials, material);
   const { parent } = part;
   if (parent === null) throw new Error('A sticker needs its part hung in a group');

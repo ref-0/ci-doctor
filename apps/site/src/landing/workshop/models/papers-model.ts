@@ -13,6 +13,7 @@ import type { Flight } from './drones';
 import { textureOf } from '../kit/drawings';
 import { approach, eased } from './hatch-model';
 import type { Inks } from '../kit/inks';
+import type { Surface } from '../kit/surfaces';
 import { noteCanvasOf, noteCount } from '../kit/notes';
 
 /** A printed sheet's size, flat on the floor: its width across and its length. */
@@ -147,10 +148,11 @@ const sheetOf = (
   [x, z, heading]: readonly [number, number, number],
   index: number,
   inks: Inks,
-  anisotropy: number,
+  grain: Surface,
 ): Sheet => {
-  const small = textureOf(noteCanvasOf(index % noteCount, 1, inks), anisotropy);
+  const small = textureOf(noteCanvasOf(index % noteCount, 1, inks, grain), grain.map.anisotropy);
   const material = new MeshStandardMaterial({
+    ...grain,
     map: small,
     emissive: '#ffffff',
     emissiveMap: small,
@@ -295,11 +297,14 @@ const hold = (paper: Sheet, turn: number, seconds: number) => {
  * Swaps a sheet's print to its large drawing as it's picked up to read, and back to its small one
  * once it lies loose again, so only a sheet being read holds a large one.
  */
-const sharpen = (paper: Sheet, index: number, inks: Inks, anisotropy: number) => {
+const sharpen = (paper: Sheet, index: number, inks: Inks, grain: Surface) => {
   const { material } = paper.mesh;
 
   if (paper.held > 0 && paper.large === null) {
-    paper.large = textureOf(noteCanvasOf(index % noteCount, fine, inks), anisotropy);
+    paper.large = textureOf(
+      noteCanvasOf(index % noteCount, fine, inks, grain),
+      grain.map.anisotropy,
+    );
     material.map = paper.large;
     material.emissiveMap = paper.large;
   }
@@ -339,11 +344,11 @@ const place = (paper: Sheet, clock: number, glow: number) => {
  */
 export const papersOf = (
   inks: Inks,
-  anisotropy: number,
+  grain: Surface,
   { bench, robotRadius }: PaperGround,
 ): Papers => {
   const kept = keptOn(bench);
-  const sheets = dropped.map((at, index) => sheetOf(at, index, inks, anisotropy));
+  const sheets = dropped.map((at, index) => sheetOf(at, index, inks, grain));
   const group = new Group();
   group.add(...sheets.map((paper) => paper.mesh));
   sheets.forEach((paper) => place(paper, 0, 0));
@@ -367,7 +372,7 @@ export const papersOf = (
           settle(paper, seconds);
         } else paper.y = paper.rest;
 
-        sharpen(paper, index, inks, anisotropy);
+        sharpen(paper, index, inks, grain);
         place(paper, clock, glow);
       });
     },

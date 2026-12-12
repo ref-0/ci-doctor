@@ -10,7 +10,7 @@ import {
 import { describe, expect, it, vi } from 'vite-plus/test';
 
 import { batchesOf, stagedLayer } from './batches';
-import { box, groupOf, meshIn, part } from './parts';
+import { box, groupOf, meshIn, part, shadeLayer } from './parts';
 
 /** Every batch added to a scene. */
 const batchesIn = (scene: Object3D) =>
@@ -60,6 +60,34 @@ describe('batching a scene', () => {
       crates.map(() => 1 << stagedLayer),
     );
     expect(meshOf(odd).layers.mask).toBe(1);
+  });
+
+  it('draws only the original visible surfaces when a rider leaves the rest of its batch behind', () => {
+    const { scene, crates, steel } = yard(3);
+    const surfaces = crates.map(meshOf);
+    const shadows = crates.map((crate) => {
+      const shadow = part(box(0.2, 0.2, 0.2), steel);
+      shadow.layers.set(shadeLayer);
+      crate.add(shadow);
+
+      return shadow;
+    });
+    const proxy = part(box(0.3, 0.3, 0.3), steel);
+    proxy.layers.set(stagedLayer);
+    scene.add(proxy);
+
+    const batches = batchesOf(scene);
+    expect(batches.counts()).toEqual({ meshes: 6, batches: 2 });
+    expect(surfaces.filter(batches.draws)).toHaveLength(3);
+    expect([...shadows, proxy].filter(batches.draws)).toHaveLength(0);
+
+    const first = surfaces[0];
+    if (first === undefined) throw new Error('the yard has crates');
+    first.material = new MeshStandardMaterial();
+    batches.sync();
+    expect(batches.draws(first)).toBe(false);
+    batches.dispose();
+    expect(surfaces.filter(batches.draws)).toHaveLength(0);
   });
 
   it('leaves a material too few meshes share to draw them itself', () => {
@@ -167,6 +195,43 @@ describe('batching a scene', () => {
     batches.sync();
 
     expect(batches.counts().meshes).toBe(2);
+  });
+
+  it('shares dyed fabric only with the same colour map, relief and bump scale', () => {
+    const [map, grain] = [new Texture(), new Texture()];
+    const serialise = vi.spyOn(map, 'toJSON');
+    const paint = (color: string, bumpScale: number, drawing = map) =>
+      new MeshStandardMaterial({
+        color,
+        map: drawing,
+        bumpMap: grain,
+        roughnessMap: grain,
+        bumpScale,
+      });
+    const first = paint('#24304b', 0.4);
+    const second = paint('#631934', 0.4);
+    const finishes = [
+      first,
+      second,
+      paint('#235431', 0.4),
+      paint('#631934', 0.8),
+      paint('#631934', 0.4, new Texture()),
+    ];
+    const scene = new Scene();
+    scene.add(...finishes.map((cloth) => part(box(0.2, 0.2, 0.2), cloth)));
+    const batches = batchesOf(scene);
+
+    expect(batches.counts()).toEqual({ meshes: 3, batches: 1 });
+    expect(serialise).not.toHaveBeenCalled();
+
+    first.color.set('#eead67');
+    batches.sync();
+    expect(batches.counts().meshes).toBe(3);
+
+    first.map = new Texture();
+    second.bumpScale = 0.15;
+    batches.sync();
+    expect(batches.counts().meshes).toBe(1);
   });
 
   it('puts every mesh back as it was when it is done', () => {

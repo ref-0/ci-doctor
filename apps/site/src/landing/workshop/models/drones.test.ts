@@ -1,7 +1,8 @@
-import { Group, MeshBasicMaterial, MeshStandardMaterial, Vector3 } from 'three';
+import { Group, Vector3 } from 'three';
 import { describe, expect, it } from 'vite-plus/test';
 
 import {
+  carry,
   type Course,
   courseOn,
   type Flight,
@@ -12,7 +13,6 @@ import {
   readingOf,
   tumbleIn,
 } from './drones';
-import type { DroneModel } from './machines-model';
 
 /** Where outings reach in these tests: peeks either side over the page, and the screen's edge. */
 const reach = {
@@ -156,6 +156,24 @@ describe('a drone’s outing', () => {
   });
 });
 
+describe('a drone in hand', () => {
+  it('turns the short way toward the visitor while its fans counter-rotate', () => {
+    const [left, right] = [new Group(), new Group()];
+    const model = { group: new Group(), rotors: [left, right] };
+    const flight = flightAt(new Vector3(0, 2, 0));
+    flight.heading = Math.PI - 0.1;
+    const viewer = new Vector3(-1, 2, -10);
+    const hand = flight.position.clone();
+
+    for (let i = 0; i < 60; i += 1) carry(model, flight, hand, i / 60, 1 / 60, viewer);
+
+    expect(flight.heading).toBeCloseTo(Math.PI + Math.atan(0.1), 3);
+    expect(left.rotation.y).not.toBeCloseTo(0);
+    expect(left.rotation.y).toBeCloseTo(-right.rotation.y);
+    expect(flight.position.equals(hand)).toBe(true);
+  });
+});
+
 describe('the drones’ places', () => {
   /** A belt and a pile far from the workshop's own, so a course read from anywhere else would miss them. */
   const beat = { belt: { from: 10, to: 20, z: -7, gate: 13 }, pile: { x: 40, z: 50 } } as const;
@@ -198,14 +216,7 @@ describe('the drones’ places', () => {
       bench: { halfDepth: 4 },
     };
     const tumble = tumbleIn(room);
-    const model: DroneModel = {
-      group: new Group(),
-      rotors: [],
-      beam: new Group(),
-      light: new MeshBasicMaterial(),
-      lamp: new MeshStandardMaterial(),
-      glow: () => undefined,
-    };
+    const model = { group: new Group(), rotors: [] };
     const throws = [
       new Vector3(20, 4, 0),
       new Vector3(-20, 0, 0),
@@ -228,8 +239,8 @@ describe('the drones’ places', () => {
 
       expect(seen.every(({ x }) => Math.abs(x) <= 3)).toBe(true);
       expect(seen.every(({ z }) => z >= -9.75 && z <= 4)).toBe(true);
-      expect(seen.every(({ y }) => y >= 2.12 - 1e-9)).toBe(true);
-      expect(seen.at(-1)?.y).toBeCloseTo(2.12, 1);
+      expect(seen.every(({ y }) => y >= 2.18 - 1e-9)).toBe(true);
+      expect(seen.at(-1)?.y).toBeCloseTo(2.18, 1);
       expect(model.group.position.equals(flight.position)).toBe(true);
     });
   });

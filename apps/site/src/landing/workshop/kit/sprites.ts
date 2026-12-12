@@ -396,6 +396,7 @@ export const puffsOf = (scene: Object3D, camera: Camera): Puffs => {
       mesh.removeFromParent();
       geometry.dispose();
       square.dispose();
+      maps.forEach((texture) => texture.dispose());
       material.dispose();
     },
   };

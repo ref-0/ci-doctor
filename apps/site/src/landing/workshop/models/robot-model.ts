@@ -29,12 +29,13 @@ import {
   wear,
   type WornHarness,
 } from './badge-model';
-import { canvasOf, drawFace, textureOf, type Face } from '../kit/drawings';
+import { canvasOf, drawFace, textureOf, type Eyes, type Face } from '../kit/drawings';
 import {
   bake,
   ball,
   beamLightOf,
   beamOf,
+  box,
   cylinder,
   groupOf,
   lampOf,
@@ -43,6 +44,9 @@ import {
   ring,
   rounded,
 } from '../kit/parts';
+import { type Tracks, tracksOf } from './tracks';
+import { plateOf } from './visor';
+import { apronOf, beltOf, gogglesOf, mirrorOf, shieldOf, stethoscopeOf, vestOf } from './workwear';
 
 /**
  * What a robot wears and how it builds: a welder welds its upgrades behind a mask, with no tool; a
@@ -61,47 +65,47 @@ export interface Lump {
   readonly from: number;
 }
 
-/**
- * A robot's model and the joints the scene moves: the root at its body's middle, the bob that
- * hops and squashes, the head that glances, the socket on its back the charger plugs into, each
- * arm and leg, the antenna that wobbles, its tip and chest lamps, the hand and the arms' front
- * that carry things, the visor's canvas, the mark over its head and the stars that circle it when
- * dazed. A worker wears a harness's sticker, `badge`, on its head or its kit's headgear, and
- * `wear` swaps it for another harness's, or takes it off for null, without allocating; ci-doctor
- * wears none, so its `badge` is null and `wear` does nothing. `enamel` is its shell's paint, for a
- * costume to dye. Its trade's kit adds more: a welder's
- * mask, which flips down to weld, and its torch; a porter's tracks, whose wheels turn as it
- * rolls, in place of legs, the beacon that turns on its head, and the lamp it wears or carries
- * at night. `gear` holds what its kit puts on its head, a hard hat or a head band, so it can
- * come off, and `plate` its visor and the frame round it, so its face can. `foam` is the coat of foam the visitor's extinguisher leaves on it, lump by lump.
- */
-export interface RobotModel {
-  readonly foam: ReadonlyArray<Lump>;
+/** A robot's moving joints, including the parts of its work gear that move with its actions. */
+export interface Joints {
   readonly root: Group;
   readonly bob: Group;
   readonly head: Group;
+  readonly arms: readonly [Group, Group];
+  readonly grips: readonly [Grip, Grip];
+  readonly legs: readonly [Group, Group];
+  readonly mask: Group | null;
+  readonly goggles: Group | null;
+  readonly torch: Torch | null;
+  readonly tracks: Tracks | null;
+  readonly beacon: Group | null;
+  readonly antenna: Group;
+  readonly stars: Group;
+}
+
+/**
+ * The charger plugs into the port on the head. A hand carries a tool until it clips to the hip
+ * to free both hands for a book. A worker wears a harness sticker on its helmet or head. The doctor
+ * wears none, so its badge is null. The long coat hides the headgear and visor together, while
+ * other costumes can dye the shell's enamel. Foam from the extinguisher builds up in lumps.
+ */
+export interface RobotModel extends Joints {
+  readonly foam: ReadonlyArray<Lump>;
   readonly gear: Group;
   readonly plate: Group;
   readonly port: Group;
-  readonly arms: readonly [Group, Group];
-  readonly legs: readonly [Group, Group];
-  readonly mask: Group | null;
-  readonly torch: Torch | null;
-  readonly wheels: ReadonlyArray<Group>;
-  readonly beacon: Group | null;
   readonly headlamp: Headlamp | null;
-  readonly antenna: Group;
   readonly tip: MeshStandardMaterial;
   readonly chest: MeshStandardMaterial;
-  readonly hand: Group;
+  readonly handle: Group;
+  readonly clip: Group;
   readonly front: Group;
   readonly face: {
+    readonly eyes: Eyes;
     readonly context: CanvasRenderingContext2D;
     readonly texture: CanvasTexture;
     drawn: string;
   };
   readonly say: Sprite;
-  readonly stars: Group;
   readonly badge: Badge | null;
   readonly wear: (harness: WornHarness | null) => void;
   readonly enamel: MeshPhysicalMaterial;
@@ -113,6 +117,7 @@ export interface RobotModel {
  * changes how many lights the scene has.
  */
 export interface Torch {
+  readonly filter: MeshPhysicalMaterial;
   readonly group: Group;
   readonly flame: Sprite;
   readonly glow: PointLight;
@@ -179,14 +184,24 @@ const headlampOf = (mount: LampMount, lens: MeshStandardMaterial): Headlamp => {
 };
 
 /** The enamel a robot's shell is painted in, glossy under a clear coat, like a toy: the workers' off-white, or ci-doctor's colour. */
-const enamelOf = (color: string) =>
+const enamelOf = (materials: Materials, color: string) =>
   new MeshPhysicalMaterial({
+    ...materials.surfaces.enamel,
     color,
     metalness: 0,
     roughness: 0.34,
     clearcoat: 1,
     clearcoatRoughness: 0.12,
   });
+
+/** The same display in each helmet, with a different eye shape and phosphor per trade. */
+const eyesOf: Readonly<Record<Trade, Eyes>> = {
+  welder: { ink: '#49f6d0', width: 31, height: 51, corner: 15 },
+  mechanic: { ink: '#5acaff', width: 40, height: 44, corner: 20 },
+  porter: { ink: '#ffc65c', width: 39, height: 37, corner: 10 },
+  foreman: { ink: '#ff9956', width: 43, height: 30, corner: 14 },
+  doctor: { ink: '#78daff', width: 32, height: 49, corner: 16 },
+};
 
 /** The workers' enamel. */
 const workerEnamel = '#f2efe8';
@@ -195,27 +210,128 @@ const workerEnamel = '#f2efe8';
 const legOf = (materials: Materials, enamel: Material, side: number, feet: number) =>
   groupOf(
     [
+      part(ball(0.056), materials.rubber),
       part(cylinder(0.042, 0.042, 0.1, 14), materials.graphite, [0, -0.05, 0]),
       part(rounded(0.15, 0.09, 0.21, 0.045), enamel, [0, -0.13, 0.025]),
       part(rounded(0.152, 0.025, 0.212, 0.012), materials.rubber, [0, -0.17, 0.025]),
+      part(rounded(0.147, 0.009, 0.205, 0.004), materials.graphite, [0, -0.155, 0.025]),
+      part(cylinder(0.049, 0.049, 0.018, 16), materials.copper, [0, -0.075, 0]),
+      part(
+        rounded(0.107, 0.032, 0.046, 0.014),
+        materials.graphite,
+        [0, -0.103, 0.055],
+        [0.18, 0, 0],
+      ),
+      part(
+        rounded(0.071, 0.009, 0.026, 0.004),
+        materials.aluminium,
+        [0, -0.085, 0.056],
+        [0.18, 0, 0],
+      ),
+      ...[-2, -1, 0, 1, 2].map((i) =>
+        part(rounded(0.127, 0.008, 0.023, 0.004), materials.rubber, [0, -0.183, i * 0.039 + 0.025]),
+      ),
     ],
-    [side * 0.095, -feet + 0.175, 0],
+    [side * 0.095, -feet + 0.187, 0],
   );
 
-/** One arm, hung from its shoulder: a short dark strut and a round mitten of a hand. */
+/** The wrist turns on the end of a telescoping sleeve. The fingers fold across the palm. */
+interface Grip {
+  readonly socket: Group;
+  readonly sleeve: Group;
+  readonly palm: Group;
+  readonly knuckles: Group;
+  readonly thumb: Group;
+}
+
+/** A padded digit curves from its base to the pad on a single piece of enamel. */
+const fingerOf = (length: number) => {
+  const pad = new CapsuleGeometry(0.021, length, 4, 12);
+  const points = pad.getAttribute('position');
+  const radius = 0.117;
+
+  for (let i = 0; i < points.count; i++) {
+    const y = points.getY(i) - length / 2;
+    const z = points.getZ(i);
+
+    if (y > 0) {
+      points.setY(i, y);
+      continue;
+    }
+
+    const angle = -y / radius;
+    points.setY(i, -(radius - z) * Math.sin(angle));
+    points.setZ(i, radius - (radius - z) * Math.cos(angle));
+  }
+
+  pad.computeVertexNormals();
+
+  return pad;
+};
+
+const middle = fingerOf(0.053);
+
+const outer = fingerOf(0.043);
+
+export const gloveOf = (materials: Materials, enamel: Material, side: number) => {
+  const knuckles = groupOf(
+    [-1, 0, 1].map((i) =>
+      part(i === 0 ? middle : outer, enamel, [i * 0.037, 0, 0], [0, 0, i * 0.16]),
+    ),
+    [0, -0.028, -0.013],
+    [-0.95, 0, 0],
+  );
+  const thumb = groupOf(
+    [part(rounded(0.05, 0.077, 0.053, 0.024), enamel, [0, -0.018, 0])],
+    [side * 0.044, 0.009, 0.033],
+    [-0.6, 0, -side * 0.18],
+  );
+  const palm = groupOf(
+    [part(rounded(0.118, 0.091, 0.081, 0.036), enamel), knuckles, thumb],
+    [0, 0, 0],
+    [0, -side * 1.45, 0],
+  );
+  const sleeve = groupOf(
+    [
+      part(cylinder(0.028, 0.028, 0.126, 12), materials.aluminium, [0, 0.063, 0]),
+      part(cylinder(0.041, 0.037, 0.024, 16), materials.graphite, [0, 0.005, 0]),
+    ],
+    [0, 0.04, 0],
+  );
+  const socket = groupOf([sleeve, palm], [0, -0.16, 0]);
+
+  return { socket, sleeve, palm, knuckles, thumb };
+};
+
 const armOf = (materials: Materials, enamel: Material, side: number) => {
-  const hand = groupOf([part(ball(0.068), enamel)], [0, -0.16, 0]);
+  const grip = gloveOf(materials, enamel, side);
+  const hand = grip.socket;
 
   return {
     arm: groupOf(
       [
-        part(ball(0.05), materials.graphite),
-        part(new CapsuleGeometry(0.034, 0.08, 6, 12), materials.graphite, [0, -0.07, 0]),
+        part(ball(0.053), materials.graphite),
+        part(
+          cylinder(0.032, 0.032, 0.013, 12),
+          materials.steel,
+          [side * 0.044, 0, 0],
+          [0, 0, Math.PI / 2],
+        ),
+        part(
+          cylinder(0.014, 0.014, 0.006, 6),
+          materials.copper,
+          [side * 0.052, 0, 0],
+          [0, 0, Math.PI / 2],
+        ),
+        part(cylinder(0.034, 0.034, 0.075, 12), materials.graphite, [0, -0.073, 0]),
+        part(cylinder(0.043, 0.051, 0.041, 16), materials.steel, [0, -0.08, 0]),
+        part(cylinder(0.052, 0.052, 0.015, 16), materials.rubber, [0, -0.1, 0]),
         hand,
       ],
       [side * 0.215, 0.07, 0],
     ),
     hand,
+    grip,
   };
 };
 
@@ -241,48 +357,15 @@ const serialOf = (serial: string, ink: string, mono: string, anisotropy: number)
  * resting on its front.
  */
 const doctorKit = (materials: Materials, lens: Material) => {
-  const band = part(ring(0.255, 0.014), materials.graphite, [0, 0.33, 0], [Math.PI / 2, 0, 0]);
+  const band = part(ring(0.244, 0.014), materials.graphite, [0, 0.326, 0], [Math.PI / 2, 0, 0]);
   band.scale.set(1, 0.86, 1);
-  const mirror = groupOf(
-    [
-      part(cylinder(0.085, 0.085, 0.014, 28), materials.steel, [0, 0, 0], [Math.PI / 2, 0, 0]),
-      part(ring(0.085, 0.009), materials.graphite, [0, 0, 0.002]),
-      part(cylinder(0.016, 0.016, 0.018, 12), lens, [0, 0, 0.002], [Math.PI / 2, 0, 0]),
-    ],
-    [0.1, 0.37, 0.19],
-    [-0.5, 0.25, 0],
-  );
-  const tube = part(
-    ring(0.15, 0.011, Math.PI * 1.25),
-    materials.rubber,
-    [0, 0.1, 0.03],
-    [Math.PI / 2 + 0.35, 0, Math.PI * 0.125],
-  );
-  const chestPiece = groupOf(
-    [
-      part(cylinder(0.034, 0.034, 0.016, 20), materials.steel, [0, 0, 0], [Math.PI / 2, 0, 0]),
-      part(
-        cylinder(0.026, 0.026, 0.018, 20),
-        materials.graphite,
-        [0, 0, 0.002],
-        [Math.PI / 2, 0, 0],
-      ),
-    ],
-    [-0.07, -0.03, 0.155],
-  );
-  const lead = part(
-    cylinder(0.008, 0.008, 0.11, 8),
-    materials.rubber,
-    [-0.085, 0.03, 0.15],
-    [0, 0, 0.3],
-  );
 
   return {
-    head: [band, mirror],
-    body: [tube, chestPiece, lead],
+    head: [band, mirrorOf(materials, lens)],
+    body: stethoscopeOf(materials),
     lamp: {
       on: 'head',
-      at: [0.1, 0.37, 0.2],
+      at: [0.097, 0.386, 0.209],
       parts: [],
       color: '#eef5ff',
     } satisfies LampMount,
@@ -296,9 +379,9 @@ interface Kit {
   readonly body: ReadonlyArray<Object3D>;
   readonly hand: ReadonlyArray<Object3D>;
   readonly mask: Group | null;
+  readonly goggles: Group | null;
   readonly torch: Torch | null;
-  readonly tracks: readonly [Group, Group] | null;
-  readonly wheels: ReadonlyArray<Group>;
+  readonly tracks: Tracks | null;
   readonly beacon: Group | null;
   readonly lamp: LampMount | null;
   readonly badge: BadgeMount | null;
@@ -311,9 +394,9 @@ const bare: Kit = {
   body: [],
   hand: [],
   mask: null,
+  goggles: null,
   torch: null,
   tracks: null,
-  wheels: [],
   beacon: null,
   lamp: null,
   badge: {
@@ -327,11 +410,14 @@ const bare: Kit = {
 };
 
 /** Glossy safety plastic, for a hard hat, a vest or a beacon's dome, in the given colour. */
-const plasticOf = (color: string) =>
-  new MeshPhysicalMaterial({ color, roughness: 0.38, clearcoat: 0.8, clearcoatRoughness: 0.25 });
-
-/** Worn leather, for an apron and a tool belt's pouches. */
-const leather = new MeshStandardMaterial({ color: '#4a3527', roughness: 0.78, metalness: 0 });
+const plasticOf = (materials: Materials, color: string) =>
+  new MeshPhysicalMaterial({
+    ...materials.surfaces.enamel,
+    color,
+    roughness: 0.43,
+    clearcoat: 0.8,
+    clearcoatRoughness: 0.25,
+  });
 
 /** A soft round glow, white at its heart, fading out through the given colour: a torch's flame. */
 const glowOf = (color: string, anisotropy: number) => {
@@ -352,35 +438,14 @@ const glowOf = (color: string, anisotropy: number) => {
  * its back; a leather apron; a torch in its right hand, its flame lighting what it welds; and at
  * night a flashlight in its left.
  */
-const welderKit = (materials: Materials, anisotropy: number, lens: Material): Kit => {
-  const filter = new MeshPhysicalMaterial({
-    color: '#0c2219',
-    metalness: 0.2,
-    roughness: 0.08,
-    clearcoat: 1,
-    emissive: '#3c7cff',
-    emissiveIntensity: 0,
-  });
-  const shell = part(rounded(0.52, 0.37, 0.05, 0.08), materials.graphite, [0, -0.01, 0.25]);
-  const mask = groupOf(
-    [
-      shell,
-      part(rounded(0.24, 0.09, 0.02, 0.02), filter, [0, 0.035, 0.276]),
-      part(rounded(0.26, 0.11, 0.012, 0.02), materials.aluminium, [0, 0.035, 0.27]),
-      ...[-1, 1].flatMap((side) => [
-        part(rounded(0.035, 0.32, 0.2, 0.03), materials.graphite, [side * 0.258, -0.01, 0.15]),
-        part(
-          cylinder(0.05, 0.05, 0.03, 20),
-          materials.aluminium,
-          [side * 0.28, 0, 0],
-          [0, 0, Math.PI / 2],
-        ),
-      ]),
-    ],
-    [0, 0.2, -0.01],
-    [-1.3, 0, 0],
-  );
-
+const welderKit = (
+  materials: Materials,
+  anisotropy: number,
+  lens: Material,
+  serial: string,
+  mono: string,
+): Kit => {
+  const { shell, mask, filter } = shieldOf(materials);
   const flame = new Sprite(
     new SpriteMaterial({
       map: glowOf('rgba(120,170,255,0.9)', anisotropy),
@@ -408,12 +473,11 @@ const welderKit = (materials: Materials, anisotropy: number, lens: Material): Ki
       part(cylinder(0.07, 0.07, 0.3, 20), materials.steel, [0.06, 0.03, -0.2]),
       part(ball(0.07), materials.steel, [0.06, 0.18, -0.2]),
       part(cylinder(0.03, 0.03, 0.05, 14), materials.blue, [0.06, 0.25, -0.2]),
-      part(rounded(0.26, 0.22, 0.02, 0.03), leather, [0, -0.05, 0.146]),
-      part(rounded(0.3, 0.02, 0.29, 0.01), leather, [0, 0.06, 0]),
+      ...apronOf(materials, serial, mono),
     ],
     hand: [torch, lit],
     mask,
-    torch: { group: torch, flame, glow, tip },
+    torch: { group: torch, flame, glow, tip, filter },
     lamp: {
       on: 'hand',
       at: [0, -0.02, 0.05],
@@ -424,14 +488,14 @@ const welderKit = (materials: Materials, anisotropy: number, lens: Material): Ki
       ],
       color: '#fff1da',
     },
-    badge: { on: shell, at: [-0.11, -0.095, 0.275], facing: [0, 0, 1], size: 0.12, tilt: -0.24 },
+    badge: { on: shell, at: [-0.106, -0.103, 0.286], facing: [0, 0, 1], size: 0.12, tilt: -0.24 },
     antenna: false,
   };
 };
 
 /** A mechanic's kit: a hard hat with a lamp on its front, which it lights at night, and its sticker on the hat's dome beside the lamp; and a tool belt with pouches and a wrench. */
 const mechanicKit = (materials: Materials, safety: string, lens: Material): Kit => {
-  const hat = plasticOf(safety);
+  const hat = plasticOf(materials, safety);
   const dome = part(
     new SphereGeometry(0.27, 28, 14, 0, Math.PI * 2, 0, Math.PI / 2),
     hat,
@@ -443,7 +507,22 @@ const mechanicKit = (materials: Materials, safety: string, lens: Material): Kit 
 
   return {
     ...bare,
-    head: [dome, brim, part(rounded(0.06, 0.04, 0.44, 0.02), hat, [0, 0.505, 0])],
+    head: [
+      dome,
+      brim,
+      part(ring(0.275, 0.009), materials.rubber, [0, 0.314, 0.026], [Math.PI / 2, 0, 0]),
+      ...[-1, 0, 1].map((side) => {
+        const ridge = part(
+          ring(side === 0 ? 0.254 : 0.236, side === 0 ? 0.02 : 0.012, Math.PI),
+          hat,
+          [side * 0.098, 0.331, 0],
+          [0, Math.PI / 2, 0],
+        );
+        ridge.scale.y = 0.72;
+
+        return ridge;
+      }),
+    ],
     badge: {
       on: dome,
       at: [-0.134, 0.413, 0.186],
@@ -453,25 +532,20 @@ const mechanicKit = (materials: Materials, safety: string, lens: Material): Kit 
     },
     lamp: {
       on: 'head',
-      at: [0, 0.432, 0.262],
+      at: [0, 0.433, 0.249],
       parts: [
         part(
-          cylinder(0.034, 0.034, 0.03, 16),
+          cylinder(0.042, 0.045, 0.047, 20),
           materials.graphite,
-          [0, -0.002, -0.012],
+          [0, -0.002, -0.018],
           [1.4, 0, 0],
         ),
-        part(cylinder(0.026, 0.026, 0.01, 16), lens, [0, 0, 0.004], [1.4, 0, 0]),
+        part(ring(0.033, 0.006), materials.aluminium, [0, 0, 0.007], [-0.17, 0, 0]),
+        part(cylinder(0.028, 0.028, 0.01, 20), lens, [0, 0, 0.006], [1.4, 0, 0]),
       ],
       color: '#fff1da',
     },
-    body: [
-      part(rounded(0.37, 0.05, 0.31, 0.02), materials.rubber, [0, -0.085, 0]),
-      part(rounded(0.04, 0.04, 0.012, 0.008), materials.steel, [0, -0.085, 0.158]),
-      part(rounded(0.08, 0.1, 0.07, 0.02), leather, [0.17, -0.11, 0.06]),
-      part(rounded(0.07, 0.08, 0.06, 0.02), leather, [-0.17, -0.11, 0.07]),
-      part(cylinder(0.01, 0.01, 0.13, 8), materials.steel, [0.17, -0.04, 0.06]),
-    ],
+    body: beltOf(materials),
     antenna: false,
   };
 };
@@ -488,34 +562,9 @@ const porterKit = (
   lens: Material,
   feet: number,
 ): Kit => {
-  const wheels: Array<Group> = [];
-  const track = (side: number) => {
-    const spokes = [-0.12, 0, 0.12].map((z) => {
-      const wheel = groupOf(
-        [
-          part(cylinder(0.052, 0.052, 0.02, 20), materials.steel, [0, 0, 0], [0, 0, Math.PI / 2]),
-          part(rounded(0.024, 0.08, 0.016, 0.006), materials.graphite),
-        ],
-        [side * 0.085, 0, z],
-      );
-      wheels.push(wheel);
-
-      return wheel;
-    });
-
-    return groupOf(
-      [
-        part(rounded(0.15, 0.15, 0.4, 0.07), materials.rubber),
-        part(rounded(0.16, 0.035, 0.3, 0.015), enamel, [0, 0.085, 0]),
-        ...spokes,
-      ],
-      [side * 0.13, -feet + 0.075, 0],
-    );
-  };
-
-  const tracks = [track(-1), track(1)] as const;
-
-  const dome = plasticOf(safety);
+  const tracks = tracksOf(materials, enamel, feet);
+  const domeBand = plasticOf(materials, safety);
+  const dome = domeBand.clone();
   dome.transparent = true;
   dome.opacity = 0.8;
   dome.emissive.set(safety);
@@ -527,6 +576,7 @@ const porterKit = (
   const housing = groupOf(
     [
       part(cylinder(0.055, 0.06, 0.03, 20), materials.graphite, [0, 0.015, 0]),
+      part(ring(0.054, 0.006), materials.copper, [0, 0.025, 0], [Math.PI / 2, 0, 0]),
       part(new SphereGeometry(0.05, 20, 10, 0, Math.PI * 2, 0, Math.PI / 2), dome, [0, 0.03, 0]),
       beacon,
     ],
@@ -537,7 +587,19 @@ const porterKit = (
     ...bare,
     head: [housing],
     body: [
-      part(rounded(0.3, 0.05, 0.3, 0.02), materials.graphite, [0, -0.15, 0]),
+      part(rounded(0.314, 0.058, 0.307, 0.02), materials.graphite, [0, -0.15, 0]),
+      part(rounded(0.29, 0.064, 0.04, 0.014), materials.steel, [0, -0.097, 0.14]),
+      part(rounded(0.24, 0.045, 0.016, 0.007), materials.rubber, [0, -0.097, 0.159]),
+      ...[-3, -2, -1, 0, 1, 2, 3].map((n) =>
+        part(box(0.016, 0.042, 0.009), domeBand, [n * 0.032, -0.097, 0.165], [0, 0, -0.49]),
+      ),
+      part(rounded(0.211, 0.163, 0.102, 0.021), materials.leather, [0, 0, -0.206]),
+      part(rounded(0.218, 0.047, 0.11, 0.018), materials.leather, [0, 0.058, -0.21]),
+      ...[-1, 1].flatMap((side) => [
+        part(rounded(0.032, 0.17, 0.115, 0.012), materials.rubber, [side * 0.059, 0, -0.206]),
+        part(rounded(0.04, 0.036, 0.014, 0.006), materials.copper, [side * 0.059, 0.017, -0.264]),
+        part(box(0.024, 0.021, 0.008), materials.graphite, [side * 0.059, 0.017, -0.27]),
+      ]),
       ...[-1, 1].map((side) =>
         part(rounded(0.025, 0.34, 0.025, 0.008), materials.aluminium, [side * 0.12, 0.05, -0.17]),
       ),
@@ -545,58 +607,41 @@ const porterKit = (
       part(rounded(0.27, 0.025, 0.025, 0.008), materials.aluminium, [0, -0.04, -0.17]),
     ],
     tracks,
-    wheels,
     beacon,
     lamp: {
       on: 'body',
       at: [0, -0.15, 0.16],
       parts: [-1, 1].flatMap((side) => [
         part(rounded(0.07, 0.045, 0.03, 0.012), materials.graphite, [side * 0.09, 0, -0.008]),
-        part(cylinder(0.017, 0.017, 0.008, 14), lens, [side * 0.09, 0, 0.008], [Math.PI / 2, 0, 0]),
+        part(ring(0.018, 0.004), materials.copper, [side * 0.09, 0, 0.009]),
+        part(cylinder(0.015, 0.015, 0.008, 14), lens, [side * 0.09, 0, 0.008], [Math.PI / 2, 0, 0]),
       ]),
       color: '#fff6e8',
     },
   };
 };
 
-/** A foreman's kit: a hi-vis vest with reflective bands round its body, goggles pushed up on its head, and a lamp on the goggles' band. */
+/** The foreman's inspection goggles swing up under the lamp when the job is done. */
 const foremanKit = (materials: Materials, safety: string, lens: Material): Kit => {
-  const vest = plasticOf(safety);
-  vest.clearcoat = 0;
-  vest.roughness = 0.7;
-  const band = part(ring(0.255, 0.012), materials.rubber, [0, 0.3, 0], [Math.PI / 2, 0, 0]);
-  band.scale.set(1, 0.86, 1);
+  const goggles = gogglesOf(materials);
 
   return {
     ...bare,
-    head: [
-      band,
-      ...[-1, 1].flatMap((side) => [
-        part(
-          cylinder(0.05, 0.05, 0.03, 20),
-          materials.graphite,
-          [side * 0.075, 0.32, 0.2],
-          [1.25, 0, 0],
-        ),
-        part(
-          cylinder(0.04, 0.04, 0.034, 20),
-          materials.clear,
-          [side * 0.075, 0.322, 0.204],
-          [1.25, 0, 0],
-        ),
-      ]),
-    ],
-    body: [
-      part(rounded(0.355, 0.2, 0.295, 0.1), vest, [0, -0.01, 0]),
-      ...[0.03, -0.055].map((y) =>
-        part(rounded(0.36, 0.022, 0.3, 0.012), materials.aluminium, [0, y, 0]),
-      ),
-    ],
+    head: [goggles],
+    goggles,
+    body: vestOf(materials, safety),
     lamp: {
       on: 'head',
-      at: [0, 0.385, 0.2],
+      at: [0, 0.412, 0.19],
       parts: [
-        part(rounded(0.07, 0.05, 0.04, 0.014), materials.graphite, [0, 0, -0.012]),
+        part(
+          rounded(0.037, 0.045, 0.136, 0.017),
+          materials.rubber,
+          [0, -0.019, -0.072],
+          [-0.31, 0, 0],
+        ),
+        part(rounded(0.075, 0.059, 0.061, 0.018), materials.graphite, [0, 0, -0.022]),
+        part(ring(0.022, 0.005), materials.steel, [0, 0, 0.01]),
         part(cylinder(0.018, 0.018, 0.008, 14), lens, [0, 0, 0.01], [Math.PI / 2, 0, 0]),
       ],
       color: '#fff1da',
@@ -610,12 +655,16 @@ const kitOf = (
   materials: Materials,
   {
     anisotropy,
+    serial,
+    mono,
     safety,
     enamel,
     lens,
     feet,
   }: {
     readonly anisotropy: number;
+    readonly serial: string;
+    readonly mono: string;
     readonly safety: string;
     readonly enamel: Material;
     readonly lens: Material;
@@ -624,7 +673,7 @@ const kitOf = (
 ): Kit => {
   switch (trade) {
     case 'welder':
-      return welderKit(materials, anisotropy, lens);
+      return welderKit(materials, anisotropy, lens, serial, mono);
     case 'mechanic':
       return mechanicKit(materials, safety, lens);
     case 'porter':
@@ -639,12 +688,12 @@ const kitOf = (
 /**
  * Builds a robot: a glossy enamel body on two big boots, an oversized head with a dark glass visor
  * that shows its face, ear caps in the site's blue, a charging socket on its back, an antenna with
- * a lamp at its tip, a chest lamp,
- * round mitten hands and its serial stamped on its back, its sticker, bare until it wears a
+ * a lamp at its tip, a chest lamp, jointed gloves, its serial stamped on its back and a
+ * sticker, bare until it wears a
  * harness, and its trade's kit. ci-doctor's shell is in the site's blue, with white hands and
  * boots, and it wears its head mirror and stethoscope, and no sticker. Each part that moves as
  * one is baked by itself: its body, its head, each arm, hand and leg, and each piece of its kit
- * that turns, flips or hides.
+ * that turns, flips or hides. The tool socket turns with the palm.
  */
 export const robotModel = (
   materials: Materials,
@@ -676,17 +725,17 @@ export const robotModel = (
     map: texture,
     emissiveMap: texture,
     emissive: '#ffffff',
-    emissiveIntensity: 1.4,
+    emissiveIntensity: 1.1,
     metalness: 0,
-    roughness: 0.2,
-    clearcoat: 1,
-    clearcoatRoughness: 0.05,
+    roughness: 0.24,
+    clearcoat: 0.66,
+    clearcoatRoughness: 0.12,
   });
   const tip = lampOf();
   const chest = lampOf();
   const isDoctor = trade === 'doctor';
-  const enamel = enamelOf(isDoctor ? doctor : workerEnamel);
-  const trim = isDoctor ? enamelOf(workerEnamel) : enamel;
+  const enamel = enamelOf(materials, isDoctor ? doctor : workerEnamel);
+  const trim = isDoctor ? enamelOf(materials, workerEnamel) : enamel;
   const lens = new MeshStandardMaterial({
     color: '#2a2d30',
     emissive: '#fff4e0',
@@ -694,15 +743,29 @@ export const robotModel = (
     metalness: 0.3,
     roughness: 0.15,
   });
-  const kit = kitOf(trade, materials, { anisotropy, safety, enamel: trim, lens, feet });
+  const kit = kitOf(trade, materials, {
+    anisotropy,
+    serial,
+    mono,
+    safety,
+    enamel: trim,
+    lens,
+    feet,
+  });
   const headlamp = kit.lamp === null ? null : headlampOf(kit.lamp, lens);
 
   const [left, right] = [armOf(materials, trim, -1), armOf(materials, trim, 1)];
-  if (kit.hand.length > 0) right.hand.add(...kit.hand);
+  // The long axis of a tool runs across the palm, caught between fingers and thumb.
+  const handle = groupOf([], [0, -0.034, 0.031]);
+  handle.rotation.set(0, Math.PI / 2, -Math.PI / 2, 'ZYX');
+  right.grip.palm.add(handle);
+
+  if (kit.hand.length > 0) handle.add(groupOf(kit.hand, [0, 0.01, 0.02], [Math.PI, 0, 0]));
 
   if (headlamp !== null && kit.lamp?.on === 'hand') left.hand.add(headlamp.group);
   const legs =
-    kit.tracks ?? ([legOf(materials, trim, -1, feet), legOf(materials, trim, 1, feet)] as const);
+    kit.tracks?.legs ??
+    ([legOf(materials, trim, -1, feet), legOf(materials, trim, 1, feet)] as const);
   const antenna = groupOf(
     [
       part(cylinder(0.022, 0.03, 0.03, 12), materials.graphite, [0, 0.015, 0]),
@@ -716,17 +779,32 @@ export const robotModel = (
     groupOf(
       [
         part(cylinder(0.075, 0.075, 0.05, 24), materials.graphite, [0, 0, 0], [0, 0, Math.PI / 2]),
-        part(ring(0.052, 0.011), materials.blue, [side * 0.026, 0, 0], [0, Math.PI / 2, 0]),
+        part(
+          cylinder(0.068, 0.068, 0.012, 24),
+          materials.steel,
+          [side * 0.025, 0, 0],
+          [0, 0, Math.PI / 2],
+        ),
+        part(ring(0.052, 0.009), materials.blue, [side * 0.031, 0, 0], [0, Math.PI / 2, 0]),
+        part(
+          cylinder(0.035, 0.035, 0.015, 20),
+          materials.graphite,
+          [side * 0.03, 0, 0],
+          [0, 0, Math.PI / 2],
+        ),
+        part(
+          cylinder(0.014, 0.014, 0.005, 6),
+          materials.copper,
+          [side * 0.039, 0, 0],
+          [0, 0, Math.PI / 2],
+        ),
       ],
       [side * 0.265, 0.2, -0.01],
     );
   const port = groupOf([], [0, 0.19, -0.222]);
   const shell = part(rounded(0.5, 0.38, 0.42, 0.15), enamel, [0, 0.2, 0]);
   const gear = groupOf([...kit.head]);
-  const plate = groupOf([
-    part(rounded(0.42, 0.25, 0.06, 0.09), visor, [0, 0.19, 0.192]),
-    part(rounded(0.44, 0.27, 0.04, 0.1), materials.graphite, [0, 0.19, 0.178]),
-  ]);
+  const plate = plateOf(materials, visor);
   const head = groupOf(
     [
       shell,
@@ -749,11 +827,22 @@ export const robotModel = (
     [0, 0.16, 0],
   );
   const front = groupOf([], [0, 0.04, 0.3]);
+  const clip = groupOf([], [0.208, -0.073, -0.09], [-0.62, Math.PI / 2, 0]);
   const stars = groupOf([], [0, 0.78, 0]);
   const body = groupOf([
     part(rounded(0.34, 0.27, 0.28, 0.11), enamel, [0, 0.01, 0]),
+    part(rounded(0.257, 0.068, 0.162, 0.032), materials.graphite, [0, -0.123, 0]),
     part(rounded(0.2, 0.12, 0.03, 0.03), materials.graphite, [0, 0.0, 0.13]),
     part(ball(0.022), chest, [0.05, 0.02, 0.15]),
+    part(ring(0.024, 0.004), materials.steel, [0.05, 0.02, 0.148]),
+    ...[-1, 0, 1].map((i) =>
+      part(
+        rounded(0.009, 0.046, 0.006, 0.003),
+        materials.rubber,
+        [-0.04 + i * 0.021, 0, 0.146],
+        [0, 0, -0.24],
+      ),
+    ),
     part(
       new PlaneGeometry(0.12, 0.06),
       serialOf(serial, isDoctor ? '#f2efe8' : '#2a2d2f', mono, anisotropy),
@@ -761,10 +850,18 @@ export const robotModel = (
       [0, Math.PI, 0],
     ),
     part(cylinder(0.06, 0.07, 0.05, 18), materials.graphite, [0, 0.155, 0]),
+    // A magnetic tool clip behind the right elbow, fixed to the chassis.
+    part(rounded(0.077, 0.058, 0.076, 0.015), materials.graphite, [0.142, -0.073, -0.09]),
+    part(
+      cylinder(0.023, 0.023, 0.012, 16),
+      materials.steel,
+      [0.183, -0.073, -0.09],
+      [0, 0, Math.PI / 2],
+    ),
     ...kit.body,
     ...(headlamp !== null && kit.lamp?.on === 'body' ? [headlamp.group] : []),
   ]);
-  const bob = groupOf([body, head, left.arm, right.arm, ...legs, front, stars]);
+  const bob = groupOf([body, head, left.arm, right.arm, ...legs, front, clip, stars]);
 
   const say = new Sprite(new SpriteMaterial({ transparent: true, depthTest: false }));
   say.scale.set(0.34, 0.34, 1);
@@ -797,7 +894,8 @@ export const robotModel = (
           kit.badge,
           marks,
         );
-  drawFace(context, 'calm', 0, { x: 0, y: 0 });
+  const eyes = eyesOf[trade];
+  drawFace(context, 'calm', 0, { x: 0, y: 0 }, eyes);
   texture.needsUpdate = true;
 
   const movers = [
@@ -806,15 +904,26 @@ export const robotModel = (
     plate,
     port,
     front,
+    clip,
     stars,
     left.hand,
     right.hand,
+    left.grip.sleeve,
+    right.grip.sleeve,
+    handle,
+    left.grip.palm,
+    right.grip.palm,
+    left.grip.knuckles,
+    right.grip.knuckles,
+    left.grip.thumb,
+    right.grip.thumb,
     kit.mask,
+    kit.goggles,
     kit.torch?.group,
     kit.beacon,
     headlamp?.group,
     headlamp?.housing,
-    ...kit.wheels,
+    ...(kit.tracks?.wheels ?? []),
   ].flatMap((each) => each ?? []);
   [body, head, left.arm, right.arm, ...legs, ...movers].forEach((each) => bake(each, movers));
 
@@ -827,18 +936,21 @@ export const robotModel = (
     plate,
     port,
     arms: [left.arm, right.arm],
+    grips: [left.grip, right.grip],
     legs,
     mask: kit.mask,
+    goggles: kit.goggles,
     torch: kit.torch,
-    wheels: kit.wheels,
+    tracks: kit.tracks,
     beacon: kit.beacon,
     headlamp,
     antenna,
     tip,
     chest,
-    hand: right.hand,
+    handle,
+    clip,
     front,
-    face: { context, texture, drawn: '' },
+    face: { eyes, context, texture, drawn: '' },
     say,
     stars,
     badge,
@@ -946,6 +1058,6 @@ export const showFace = (
   if (model.face.drawn === key) return;
 
   model.face.drawn = key;
-  drawFace(model.face.context, face, blink, look, beat);
+  drawFace(model.face.context, face, blink, look, model.face.eyes, beat);
   model.face.texture.needsUpdate = true;
 };
