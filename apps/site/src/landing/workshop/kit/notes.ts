@@ -1,4 +1,5 @@
-import { canvasOf } from './drawings';
+import { canvasOf, printGrain } from './drawings';
+import type { Surface } from './surfaces';
 import type { Inks } from './inks';
 
 /**
@@ -558,12 +559,15 @@ const drawNote = (context: CanvasRenderingContext2D, index: number, scale: numbe
 };
 
 /** A note's canvas, drawn `scale` times its page's units. */
-export const noteCanvasOf = (index: number, scale: number, inks: Inks) => {
+export const noteCanvasOf = (index: number, scale: number, inks: Inks, paper: Surface) => {
   const { canvas, context } = canvasOf(
     Math.round(page.wide * scale),
     Math.round(page.tall * scale),
   );
   drawNote(context, index, scale, inks);
+  context.resetTransform();
+  context.globalAlpha = 0.52;
+  printGrain(context, paper.map);
 
   return canvas;
 };

@@ -18,6 +18,7 @@ import {
 
 import { canvasOf, drawWall, textureOf } from '../kit/drawings';
 import type { Inks } from '../kit/inks';
+import { tiled } from '../kit/surfaces';
 import { sun, sunLayer } from '../kit/render';
 import { clouds, far, type Outside, outsideOf } from './outside-model';
 import {
@@ -396,12 +397,6 @@ const pipeOf = (
 };
 
 /**
- * Satin aluminium for the trim along the back wall's top: dull enough that the low sun skimming it
- * doesn't flare.
- */
-const trim = new MeshStandardMaterial({ color: '#8f8f8b', metalness: 0.5, roughness: 0.8 });
-
-/**
  * The hatch builds roll in through, low in the back wall behind the hopper: a dark opening framed
  * in hazard stripes, rubber flaps hanging across it, and the roller bed they roll along to the
  * hopper.
@@ -464,8 +459,9 @@ const paintRoom = (
   room: Pick<Room, 'face' | 'paint'>,
   inks: Inks,
   sides: { readonly x: number },
+  coating: CanvasTexture,
 ) => {
-  drawWall(room.face.context, inks, {
+  drawWall(room.face.context, inks, coating, {
     span: sides.x * 2,
     words: [
       ['LINE 01', -3.75, 0.62, 0.11],
@@ -520,7 +516,9 @@ export const roomModel = (
   const span = sides.x * 2;
   const faceCanvas = canvasOf(2048, Math.round((2048 * wall.top) / span));
   const face = { context: faceCanvas.context, texture: textureOf(faceCanvas.canvas, anisotropy) };
+  const coating = tiled(materials.surfaces.enamel, 8, 1);
   const faceMaterial = new MeshStandardMaterial({
+    ...coating,
     map: face.texture,
     metalness: 0.35,
     roughness: 0.72,
@@ -528,8 +526,24 @@ export const roomModel = (
 
   const outside = outsideOf(anisotropy, sun.toward.x / -sun.toward.z);
   const light = shaftLightOf(outside, places);
-  const paint = new MeshStandardMaterial({ color: inks.primary, metalness: 0.3, roughness: 0.45 });
-  const stripes = new MeshStandardMaterial({ color: inks.attention, roughness: 0.6 });
+  const paint = new MeshStandardMaterial({
+    ...materials.surfaces.enamel,
+    color: inks.primary,
+    metalness: 0.2,
+    roughness: 0.52,
+  });
+  // Keep the upper trim satin so it won't flare in the low sun.
+  const trim = new MeshStandardMaterial({
+    ...materials.surfaces.brushed,
+    color: '#aeb4b4',
+    metalness: 0.5,
+    roughness: 0.93,
+  });
+  const stripes = new MeshStandardMaterial({
+    ...materials.surfaces.enamel,
+    color: inks.attention,
+    roughness: 0.6,
+  });
   const glow = new MeshBasicMaterial({
     map: glowTexture(anisotropy),
     transparent: true,
@@ -551,7 +565,7 @@ export const roomModel = (
 
   const overcast = () => clouds.dims * outside.cover(windows.at);
   const room = { face, outside, overcast, light, paint, glow, bulb, motes: dust.material };
-  paintRoom(room, inks, sides);
+  paintRoom(room, inks, sides, coating.map);
 
   const wallFace = part(box(span + wall.thick * 2, wall.top, wall.thick), faceMaterial, [
     0,

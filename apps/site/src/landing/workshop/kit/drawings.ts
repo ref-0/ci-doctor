@@ -1,6 +1,8 @@
-import { CanvasTexture, SRGBColorSpace } from 'three';
+import { CanvasTexture, SRGBColorSpace, type Texture } from 'three';
 
 import type { Inks } from './inks';
+import { pourSlabs, sealSlabs } from './slabs';
+import type { Surface } from './surfaces';
 
 /** What a robot's face shows on its visor. */
 export type Face =
@@ -38,6 +40,42 @@ export const textureOf = (canvas: HTMLCanvasElement, anisotropy: number) => {
   return texture;
 };
 
+/**
+ * Fills a patch, including its gutter, with a texture. Repeats line up with the inside of the
+ * patch, where the UVs point. Use multiply for colour over paint, and copy data as it is.
+ */
+export const printGrain = (
+  context: CanvasRenderingContext2D,
+  texture: Texture | null,
+  [x, y, width, height]: readonly [number, number, number, number] = [
+    0,
+    0,
+    context.canvas.width,
+    context.canvas.height,
+  ],
+  margin = 0,
+  mode: 'multiply' | 'source-over' = 'multiply',
+) => {
+  const image: unknown = texture?.image;
+  if (texture === null || !(image instanceof HTMLCanvasElement)) return;
+
+  const pattern = context.createPattern(image, 'repeat');
+  if (pattern === null) return;
+
+  const tileWidth = (width * (1 - margin * 2)) / texture.repeat.x;
+  const tileHeight = (height * (1 - margin * 2)) / texture.repeat.y;
+  pattern.setTransform(
+    new DOMMatrix()
+      .translate(x + width * margin, y + height * margin)
+      .scale(tileWidth / image.width, tileHeight / image.height),
+  );
+  context.save();
+  context.globalCompositeOperation = mode;
+  context.fillStyle = pattern;
+  context.fillRect(x, y, width, height);
+  context.restore();
+};
+
 /** The 64 letters light made of code is written in. */
 const codeLetters = '0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ{}[]<>()/\\|=+-*#$%&@!?;:_~^"';
 
@@ -61,8 +99,13 @@ export const codeSheet = (mono: string) => {
   return canvas;
 };
 
-/** The ink every robot's eyes glow in, and the visor's glass behind them. */
-const eyeInk = '#9fd0ff';
+/** Each display's phosphor and the shape of its eyes at rest, in canvas pixels. */
+export interface Eyes {
+  readonly ink: string;
+  readonly width: number;
+  readonly height: number;
+  readonly corner: number;
+}
 
 const glass = '#050708';
 
@@ -153,39 +196,51 @@ export const drawFace = (
   face: Face,
   blink: number,
   look: { readonly x: number; readonly y: number },
+  eyes: Eyes,
   beat = 0,
 ) => {
   const { width, height } = context.canvas;
-  context.fillStyle = glass;
+  context.save();
+  const visor = context.createLinearGradient(0, 0, 0, height);
+  visor.addColorStop(0, '#223444');
+  visor.addColorStop(0.35, '#09111b');
+  visor.addColorStop(0.65, glass);
+  visor.addColorStop(1, '#101823');
+  context.fillStyle = visor;
   context.fillRect(0, 0, width, height);
-  context.strokeStyle = eyeInk;
-  context.fillStyle = eyeInk;
+
+  const cx = width / 2 + look.x * 22;
+  const cy = height / 2 - look.y * 15 - 3;
+  const open = Math.max(0.1, 1 - blink);
+  const phosphor = context.createLinearGradient(0, cy - 28, 0, cy + 23);
+  phosphor.addColorStop(0, '#ecffff');
+  phosphor.addColorStop(0.38, eyes.ink);
+  phosphor.addColorStop(1, eyes.ink);
+  context.strokeStyle = phosphor;
+  context.fillStyle = phosphor;
   context.lineCap = 'round';
   context.lineJoin = 'round';
-  context.lineWidth = 15;
-  context.shadowColor = eyeInk;
-  context.shadowBlur = 22;
+  context.lineWidth = 13;
+  context.shadowColor = eyes.ink;
+  context.shadowBlur = 14;
 
-  const [cx, cy] = [width / 2 + look.x * 16, height / 2 - look.y * 12];
-  const eyes = [cx - 50, cx + 50] as const;
-  const open = Math.max(0.1, 1 - blink);
-
-  eyes.forEach((x, side) => {
+  [cx - 51, cx + 51].forEach((x, side) => {
     const mirror = side === 0 ? 1 : -1;
     context.beginPath();
 
     switch (face) {
       case 'happy':
       case 'proud':
-        context.arc(x, cy + 12, 22, Math.PI * 1.12, Math.PI * 1.88);
+        context.moveTo(x - 21, cy + 6);
+        context.bezierCurveTo(x - 16, cy - 23 * open, x + 16, cy - 23 * open, x + 21, cy + 6);
         context.stroke();
         break;
       case 'focus':
-        context.roundRect(x - 24, cy - 9 * open, 48, 18 * open, 9);
+        context.roundRect(x - 23, cy - 8 * open, 46, 18 * open, 7);
         context.fill();
         break;
       case 'surprised':
-        context.arc(x, cy, 24 * Math.max(0.15, open), 0, Math.PI * 2);
+        context.ellipse(x, cy, 22, 26 * open, 0, 0, Math.PI * 2);
         context.stroke();
         break;
       case 'dizzy':
@@ -205,13 +260,22 @@ export const drawFace = (
         break;
       case 'curious':
         context.roundRect(
-          x - 16,
-          cy - (side === 0 ? 28 : 19) * open,
-          32,
-          (side === 0 ? 56 : 38) * open,
-          15,
+          x - 17,
+          cy - (side === 0 ? 28 : 17) * open,
+          34,
+          (side === 0 ? 56 : 34) * open,
+          16,
         );
         context.fill();
+
+        if (side === 0) {
+          context.beginPath();
+          context.lineWidth = 6;
+          context.moveTo(x - 13, cy - 37);
+          context.lineTo(x + 8, cy - 42);
+          context.stroke();
+        }
+
         break;
       case 'lowBattery':
         drawFlat(context, x, cy, -mirror, beat);
@@ -220,19 +284,50 @@ export const drawFace = (
         drawBolt(context, x, cy, -mirror, beat);
         break;
       case 'calm':
-        context.roundRect(x - 16, cy - 23 * open, 32, 46 * open, 15);
+        context.roundRect(
+          x - eyes.width / 2,
+          cy - (eyes.height * open) / 2,
+          eyes.width,
+          eyes.height * open,
+          eyes.corner,
+        );
         context.fill();
         break;
     }
   });
 
-  if (face === 'proud') {
-    context.beginPath();
-    context.arc(cx, cy + 36, 18, Math.PI * 0.15, Math.PI * 0.85);
+  context.shadowBlur = 6;
+  context.lineWidth = 7;
+  context.beginPath();
+
+  if (face === 'happy' || face === 'proud' || face === 'calm') {
+    const span = { proud: 21, happy: 14, calm: 9 }[face];
+    context.moveTo(cx - span, cy + 24);
+    context.quadraticCurveTo(cx, cy + 24 + span, cx + span, cy + 24);
+    context.stroke();
+  } else if (face === 'surprised' || face === 'curious') {
+    context.arc(cx, cy + 28, face === 'surprised' ? 8 : 4, 0, 2 * Math.PI);
+    context.stroke();
+  } else if (face === 'annoyed') {
+    context.moveTo(cx - 12, cy + 34);
+    context.quadraticCurveTo(cx, cy + 23, cx + 12, cy + 34);
     context.stroke();
   }
 
-  context.shadowBlur = 0;
+  if (face === 'happy') {
+    context.strokeStyle = '#ffa08c';
+    context.shadowColor = '#ff8569';
+    context.lineWidth = 5;
+
+    for (const x of [cx - 72, cx - 62, cx + 62, cx + 72]) {
+      context.beginPath();
+      context.moveTo(x - 2, cy + 29);
+      context.lineTo(x + 2, cy + 20);
+      context.stroke();
+    }
+  }
+
+  context.restore();
 };
 
 /** A mark as an image, in the given colour, drawn from its icon on the page. */
@@ -312,18 +407,40 @@ export const drawCounter = (context: CanvasRenderingContext2D, inks: Inks, merge
   context.fillText(merged.toLocaleString('en-US'), 24, height * 0.68);
 };
 
-/** A crate's side: its build's short hash, etched. */
+/** Thermal transfer label. Its registration bars encode the same short ID printed
+ * below them, so two parcels keep distinct markings even seen from a distance. */
 export const drawHash = (context: CanvasRenderingContext2D, inks: Inks, hash: string) => {
   const { width, height } = context.canvas;
-  context.fillStyle = '#d9d8d2';
-  context.fillRect(0, 0, width, height);
-  context.fillStyle = 'rgba(20,22,23,0.75)';
-  context.font = `500 ${height * 0.3}px ${inks.mono}`;
+  context.save();
+  context.scale(width / 224, height / 128);
+  context.fillStyle = '#f4f0d9';
+  context.fillRect(0, 0, 224, 128);
+  context.fillStyle = '#202932';
+  context.fillRect(0, 0, 224, 44);
+  context.fillStyle = '#edb147';
+  context.fillRect(0, 0, 61, 44);
+  context.font = `900 29px ${inks.mono}`;
   context.textAlign = 'center';
   context.textBaseline = 'middle';
-  context.fillText(hash, width / 2, height * 0.58);
-  context.fillRect(width * 0.12, height * 0.2, width * 0.76, height * 0.05);
-  context.textAlign = 'start';
+  context.fillStyle = '#14222b';
+  const commit = /^[a-f0-9]{7}$/i.test(hash);
+  context.fillText(commit ? 'PR' : 'ID', 30, 24);
+  context.fillStyle = '#ebe9da';
+
+  for (let i = 0; i < 7; i++) {
+    const digit = commit ? Number.parseInt(hash.charAt(i), 16) : hash.charCodeAt(i) || 0;
+
+    for (let bit = 0; bit < 4; bit++) {
+      context.fillRect(71 + 20 * i + 5 * bit, 8, digit & (1 << bit) ? 4 : 2, 27);
+    }
+  }
+
+  context.fillStyle = '#101b23';
+  context.font = `800 45px ${inks.mono}`;
+  context.fillText(hash, 112, 84, 206);
+  context.fillStyle = '#7c8c89';
+  context.fillRect(12, 115, 200, 3);
+  context.restore();
 };
 
 /** A machine's name plate: its words and a thin edge in one ink, on near-black, as a lit sign. */
@@ -551,20 +668,17 @@ export const drawHazardBand = (context: CanvasRenderingContext2D, ink: string) =
  * changes.
  */
 const paint = {
-  concrete: '#5b5a56',
-  walkway: '#3f4b48',
+  concrete: '#73797a',
+  walkway: '#374e4d',
   safety: '#f2c14e',
   stencil: 'rgb(226,224,214)',
-  wallTop: '#47505a',
-  wallFoot: '#56606a',
+  wallTop: '#566473',
+  wallFoot: '#667381',
   kick: '#1f2225',
 } as const;
 
-/**
- * How rough each part of the floor is, as the grey its roughness canvas is drawn in, 0 glossy to
- * 255 matte: the sealed concrete, the epoxy and the paint on it, and the saw-cut joints.
- */
-const roughness = { concrete: 115, paint: 70, joint: 235 } as const;
+/** Red is height, green is roughness. The epoxy sits proud of the sealer. */
+const finish = { concrete: '#ffbb00', paint: '#9d6300', crack: '#33e900' } as const;
 
 /**
  * Where the floor's paint goes, in the scene's units: the floor's size, the walkway in front of
@@ -578,25 +692,28 @@ export interface FloorPlan {
     readonly from: number;
     readonly to: number;
   };
+  readonly hauler: {
+    readonly park: { readonly x: number; readonly z: number };
+    readonly heading: number;
+    readonly halfWidth: number;
+    readonly halfLength: number;
+  };
   readonly burn: { readonly x: number; readonly z: number; readonly half: number };
 }
 
 /** A rectangle on a canvas, as its left, top, width and height, in pixels. */
 type Area = readonly [number, number, number, number];
 
-/**
- * Paints into a sheet the floor's size and wears it before laying it on the floor: flecks, chips
- * and scuffs along the floor's length are rubbed out of it, across `area`, so the concrete shows
- * through. Gives back the worn sheet, so the roughness canvas can follow its shape.
- */
+/** Wear a local patch once. Its surviving pigment also masks the raised, glossier epoxy. */
 const wornPaint = (
   context: CanvasRenderingContext2D,
+  gloss: CanvasRenderingContext2D,
   random: () => number,
-  area: Area,
+  [x, y, width, height]: Area,
   draw: (sheet: CanvasRenderingContext2D) => void,
 ) => {
-  const { canvas, context: sheet } = canvasOf(context.canvas.width, context.canvas.height);
-  const [x, y, width, height] = area;
+  const { canvas, context: sheet } = canvasOf(Math.ceil(width), Math.ceil(height));
+  sheet.translate(-x, -y);
   const wear = (width * height) / 4000;
   draw(sheet);
   sheet.globalCompositeOperation = 'destination-out';
@@ -634,20 +751,19 @@ const wornPaint = (
     sheet.stroke();
   }
 
-  sheet.globalCompositeOperation = 'source-over';
-  context.drawImage(canvas, 0, 0);
-
-  return canvas;
-};
-
-/** Lays a worn sheet's shape on the roughness canvas, in one grey, scaled to it. */
-const glossOf = (gloss: CanvasRenderingContext2D, sheet: HTMLCanvasElement, grey: number) => {
-  const { canvas, context } = canvasOf(sheet.width, sheet.height);
-  context.drawImage(sheet, 0, 0);
-  context.globalCompositeOperation = 'source-in';
-  context.fillStyle = `rgb(${grey},${grey},${grey})`;
-  context.fillRect(0, 0, canvas.width, canvas.height);
-  gloss.drawImage(canvas, 0, 0, gloss.canvas.width, gloss.canvas.height);
+  context.drawImage(canvas, x, y);
+  sheet.resetTransform();
+  sheet.globalCompositeOperation = 'source-in';
+  sheet.fillStyle = finish.paint;
+  sheet.fillRect(0, 0, canvas.width, canvas.height);
+  gloss.save();
+  gloss.scale(
+    gloss.canvas.width / context.canvas.width,
+    gloss.canvas.height / context.canvas.height,
+  );
+  gloss.globalAlpha = 0.87;
+  gloss.drawImage(canvas, x, y);
+  gloss.restore();
 };
 
 /**
@@ -663,11 +779,11 @@ const grime = {
   backward: 0.55,
   sides: 0.2,
   apart: { patches: 170, scuffs: 220, cracks: 200 },
-  rings: 14,
-  scuffs: 34,
-  scuffsEach: [4, 10],
+  rings: 9,
+  scuffs: 22,
+  scuffsEach: [3, 7],
   scratches: 420,
-  cracks: 34,
+  cracks: 20,
   steps: [8, 26],
   branches: 0.14,
 } as const;
@@ -731,7 +847,7 @@ const drawGrime = (
       atY * shrink,
       r * shrink,
     );
-    dull.addColorStop(0, `rgba(255,255,255,${alpha * 1.5})`);
+    dull.addColorStop(0, `rgba(124,242,0,${alpha * 1.5})`);
     dull.addColorStop(1, 'rgba(255,255,255,0)');
     gloss.fillStyle = dull;
     gloss.fillRect((atX - r) * shrink, (atY - r) * shrink, r * 2 * shrink, r * 2 * shrink);
@@ -775,7 +891,7 @@ const drawScuffs = (
     const [fromX, fromY] = [x + (random() - 0.5) * 70, y + (random() - 0.5) * 50];
     const [toX, toY] = [fromX + Math.cos(along) * length, fromY + Math.sin(along) * length];
     const bend = (random() - 0.5) * length * 0.4;
-    const [wide, alpha] = [3 + random() * 6, 0.06 + random() * 0.12];
+    const [wide, alpha] = [3 + random() * 6, 0.034 + random() * 0.068];
     const [throughX, throughY] = [
       (fromX + toX) / 2 - Math.sin(along) * bend,
       (fromY + toY) / 2 + Math.cos(along) * bend,
@@ -851,7 +967,7 @@ const drawCrack = (
   look.strokeStyle = `rgba(14,13,12,${0.4 + random() * 0.3})`;
   look.lineWidth = 0.9 + random() * 0.8;
   trace(look, 1, 0);
-  gloss.strokeStyle = `rgb(${roughness.joint},${roughness.joint},${roughness.joint})`;
+  gloss.strokeStyle = finish.crack;
   gloss.lineWidth = 1;
   trace(gloss, shrink, 0);
 };
@@ -862,16 +978,17 @@ const drawCrack = (
  * square by saw-cut joints; grimy toward the back wall and the sides, with dried spill rings,
  * scuffed with rubber marks and scratches, and crazed with hairline cracks, some running off the
  * joints; a green-grey epoxy walkway along the belt, edged in safety yellow with
- * hazard tape on its belt side and stencilled LINE 01 → main; worn hazard tape round the square
+ * hazard tape on its belt side, stencilled directions and a numbered hauler bay; worn hazard tape round the square
  * the money burns in; and a ruler painted along the front edge, marked ref0. All the paint is worn
- * where feet and wheels pass. `look` is drawn in colour, and `gloss`, any size, in how rough each
- * spot is, so the sealer and the paint catch the lamps and the joints don't.
+ * where feet and wheels pass. The second map pairs relief with roughness, so the sealer, worn
+ * paint and sunken joints all catch a passing lamp differently.
  */
 export const drawFloor = (
   look: CanvasRenderingContext2D,
   gloss: CanvasRenderingContext2D,
   inks: Inks,
-  { bench, walkway, burn }: FloorPlan,
+  { bench, walkway, burn, hauler }: FloorPlan,
+  concrete: Surface,
 ) => {
   const { width, height } = look.canvas;
   const unit = width / (bench.halfWidth * 2);
@@ -882,8 +999,16 @@ export const drawFloor = (
 
   look.fillStyle = paint.concrete;
   look.fillRect(0, 0, width, height);
-  gloss.fillStyle = `rgb(${roughness.concrete},${roughness.concrete},${roughness.concrete})`;
+  gloss.fillStyle = finish.concrete;
   gloss.fillRect(0, 0, gloss.canvas.width, gloss.canvas.height);
+
+  printGrain(look, concrete.map);
+  printGrain(gloss, concrete.bumpMap);
+
+  const slab = 2.4 * unit;
+  const [offsetX, offsetY] = [(width / 2) % slab, (height / 2) % slab];
+  const grid = { colour: look, finish: gloss, slab, offsetX, offsetY, random: seeded(94) };
+  pourSlabs(grid);
 
   for (let cloud = 0; cloud < 260; cloud++) {
     const [x, y, r] = [random() * width, random() * height, 40 + random() * 260];
@@ -905,8 +1030,8 @@ export const drawFloor = (
       r * shrink,
     );
     const grey = light ? 255 : 0;
-    shine.addColorStop(0, `rgba(${grey},${grey},${grey},${alpha * 2.5})`);
-    shine.addColorStop(1, `rgba(${grey},${grey},${grey},0)`);
+    shine.addColorStop(0, `rgba(128,${grey},0,${alpha * 2.5})`);
+    shine.addColorStop(1, `rgba(128,${grey},0,0)`);
     gloss.fillStyle = shine;
     gloss.fillRect((x - r) * shrink, (y - r) * shrink, r * 2 * shrink, r * 2 * shrink);
   }
@@ -923,17 +1048,6 @@ export const drawFloor = (
     look.stroke();
   }
 
-  for (let speck = 0; speck < 9000; speck++) {
-    const light = random() < 0.45;
-    look.fillStyle = light
-      ? `rgba(205,200,190,${0.12 + random() * 0.25})`
-      : `rgba(28,26,24,${0.18 + random() * 0.3})`;
-    const size = 1 + random() * 1.6;
-    look.fillRect(random() * width, random() * height, size, size);
-  }
-
-  const slab = 2.4 * unit;
-  const [offsetX, offsetY] = [(width / 2) % slab, (height / 2) % slab];
   const anywhere = (): readonly [number, number] => [random() * width, random() * height];
   const backward = (): readonly [number, number] => [random() * width, random() ** 2 * height];
   const edgeward = (): readonly [number, number] => {
@@ -983,26 +1097,6 @@ export const drawFloor = (
     drawCrack(look, gloss, shrink, random, start, heading, between(random, grime.steps), 2);
   }
 
-  const joint = `rgb(${roughness.joint},${roughness.joint},${roughness.joint})`;
-
-  for (let x = offsetX; x <= width; x += slab) {
-    look.fillStyle = 'rgba(16,15,14,0.7)';
-    look.fillRect(x - 1.5, 0, 3, height);
-    look.fillStyle = 'rgba(236,230,218,0.07)';
-    look.fillRect(x + 1.5, 0, 1, height);
-    gloss.fillStyle = joint;
-    gloss.fillRect((x - 2) * shrink, 0, 4 * shrink, gloss.canvas.height);
-  }
-
-  for (let y = offsetY; y <= height; y += slab) {
-    look.fillStyle = 'rgba(16,15,14,0.7)';
-    look.fillRect(0, y - 1.5, width, 3);
-    look.fillStyle = 'rgba(236,230,218,0.07)';
-    look.fillRect(0, y + 1.5, width, 1);
-    gloss.fillStyle = joint;
-    gloss.fillRect(0, (y - 2) * shrink, gloss.canvas.width, 4 * shrink);
-  }
-
   const [left, right, top, bottom] = [
     toX(walkway.from),
     toX(walkway.to),
@@ -1010,20 +1104,33 @@ export const drawFloor = (
     toY(walkway.front),
   ];
   const path: Area = [left, top - 4, right - left, bottom - top + 8];
-  const coat = wornPaint(look, random, path, (sheet) => {
+  wornPaint(look, gloss, random, path, (sheet) => {
     sheet.fillStyle = paint.walkway;
     sheet.fillRect(left, top, right - left, bottom - top);
     hazard(sheet, [left, top, right - left, 16], paint.safety, 1);
     sheet.fillStyle = paint.safety;
     sheet.fillRect(left, bottom - 12, right - left, 10);
-    sheet.font = `700 64px ${inks.mono}`;
+    sheet.globalAlpha = 0.84;
+    sheet.font = `700 54px ${inks.mono}`;
     sheet.textBaseline = 'alphabetic';
     sheet.fillStyle = paint.stencil;
-    sheet.fillText('LINE 01', left + 40, bottom - 26);
+    sheet.fillText('LINE 01', left + 38, bottom - 29);
     sheet.textAlign = 'right';
-    sheet.fillText('→ main', right - 40, bottom - 26);
+    sheet.fillText('main', right - 40, bottom - 29);
+    sheet.globalAlpha = 0.5;
+    sheet.lineWidth = 7;
+    sheet.strokeStyle = paint.stencil;
+
+    for (let x = left + 2.98 * unit; x < right - 1.42 * unit; x += 2.4 * unit) {
+      for (const dx of [0, 17]) {
+        sheet.beginPath();
+        sheet.moveTo(x + dx, top + 38);
+        sheet.lineTo(x + dx + 15, top + 53);
+        sheet.lineTo(x + dx, top + 68);
+        sheet.stroke();
+      }
+    }
   });
-  glossOf(gloss, coat, roughness.paint);
 
   const [middleX, middleY, half, tape] = [toX(burn.x), toY(burn.z), burn.half * unit, 14];
   const zone: Area = [
@@ -1032,7 +1139,7 @@ export const drawFloor = (
     (half + tape) * 2,
     (half + tape) * 2,
   ];
-  const taped = wornPaint(look, random, zone, (sheet) => {
+  wornPaint(look, gloss, random, zone, (sheet) => {
     hazard(sheet, [middleX - half, middleY - half - tape, half * 2, tape], paint.safety, 1);
     hazard(sheet, [middleX - half, middleY + half, half * 2, tape], paint.safety, 1);
     hazard(
@@ -1048,10 +1155,9 @@ export const drawFloor = (
       1,
     );
   });
-  glossOf(gloss, taped, roughness.paint);
 
   const step = width / 90;
-  const ruler = wornPaint(look, random, [0, height - 80, width, 80], (sheet) => {
+  wornPaint(look, gloss, random, [0, height - 80, width, 80], (sheet) => {
     sheet.fillStyle = 'rgba(226,224,214,0.45)';
 
     for (let x = step; x < width - step; x += step / 2) {
@@ -1065,7 +1171,66 @@ export const drawFloor = (
     sheet.textAlign = 'right';
     sheet.fillText('ref0', width - step * 1.4, height - 48);
   });
-  glossOf(gloss, ruler, roughness.paint);
+
+  // The hauler parks nose-out. The alignment bars and swept patches turn with the bay.
+  const bayX = toX(hauler.park.x);
+  const bayY = toY(hauler.park.z);
+  const bay = (c: CanvasRenderingContext2D) => {
+    c.translate(bayX, bayY);
+    c.rotate(-hauler.heading);
+    c.scale(unit, unit);
+  };
+
+  const room = 1.24 * unit;
+  wornPaint(look, gloss, random, [bayX - room, bayY - room, 2 * room, 2 * room], (sheet) => {
+    sheet.save();
+    bay(sheet);
+    sheet.globalAlpha = 0.74;
+    sheet.fillStyle = paint.stencil;
+    sheet.strokeStyle = paint.safety;
+    sheet.lineWidth = 0.046;
+    const across = hauler.halfWidth + 0.19;
+    const along = hauler.halfLength + 0.17;
+
+    for (const side of [-1, 1]) {
+      for (const end of [-1, 1]) {
+        sheet.beginPath();
+        sheet.moveTo(side * across, end * (along - 0.32));
+        sheet.lineTo(side * across, end * along);
+        sheet.lineTo(side * (across - 0.22), end * along);
+        sheet.stroke();
+      }
+
+      for (let mark = -2; mark <= 2; mark++)
+        sheet.fillRect(side * across, mark * 0.13 - 0.02, side * (mark === 0 ? 0.13 : 0.055), 0.04);
+    }
+
+    sheet.textAlign = 'center';
+    sheet.font = `700 0.28px ${inks.mono}`;
+    sheet.fillText('07', 0, along + 0.083);
+    sheet.restore();
+  });
+
+  for (const c of [look, gloss]) {
+    c.save();
+
+    if (c === gloss) c.scale(shrink, shrink);
+    bay(c);
+    c.lineCap = 'round';
+
+    for (const side of [-1, 1]) {
+      c.strokeStyle = c === look ? 'rgba(31,28,24,0.10)' : 'rgba(120,52,0,0.28)';
+      c.lineWidth = 0.14;
+      c.beginPath();
+      c.moveTo(side * 0.28, -0.38);
+      c.quadraticCurveTo(side * 0.28, 0.63, side * 0.28 + 0.17, 1.22);
+      c.stroke();
+    }
+
+    c.restore();
+  }
+
+  sealSlabs(grid);
 };
 
 /**
@@ -1076,6 +1241,7 @@ export const drawFloor = (
 export const drawWall = (
   context: CanvasRenderingContext2D,
   inks: Inks,
+  coating: CanvasTexture,
   {
     span,
     words,
@@ -1093,6 +1259,8 @@ export const drawWall = (
   ground.addColorStop(1, paint.wallFoot);
   context.fillStyle = ground;
   context.fillRect(0, 0, width, height);
+
+  printGrain(context, coating);
 
   for (let streak = 0; streak < 120; streak++) {
     const [x, y] = [random() * width, random() * height * 0.7];
@@ -1147,34 +1315,6 @@ export const drawWall = (
   });
   context.textAlign = 'start';
   context.textBaseline = 'alphabetic';
-};
-
-/** The charging pad's top: a ring and a bolt, etched. */
-export const drawPad = (context: CanvasRenderingContext2D, inks: Inks, glow: number) => {
-  const { width, height } = context.canvas;
-  context.clearRect(0, 0, width, height);
-  context.fillStyle = '#121415';
-  context.beginPath();
-  context.arc(width / 2, height / 2, width / 2 - 2, 0, Math.PI * 2);
-  context.fill();
-  context.strokeStyle = glow > 0 ? inks.primary : 'rgba(255,255,255,0.25)';
-  context.globalAlpha = 0.4 + glow * 0.6;
-  context.lineWidth = 6;
-  context.beginPath();
-  context.arc(width / 2, height / 2, width / 2 - 18, 0, Math.PI * 2);
-  context.stroke();
-  context.fillStyle = context.strokeStyle;
-  context.beginPath();
-  const [cx, cy, s] = [width / 2, height / 2, width / 9];
-  context.moveTo(cx + s * 0.2, cy - s * 1.6);
-  context.lineTo(cx - s * 0.9, cy + s * 0.2);
-  context.lineTo(cx - s * 0.05, cy + s * 0.2);
-  context.lineTo(cx - s * 0.3, cy + s * 1.6);
-  context.lineTo(cx + s * 0.9, cy - s * 0.25);
-  context.lineTo(cx + s * 0.05, cy - s * 0.25);
-  context.closePath();
-  context.fill();
-  context.globalAlpha = 1;
 };
 
 /** The ink a mark over a robot's head is drawn in: an alarm in attention, a tick in done, the rest in white. */

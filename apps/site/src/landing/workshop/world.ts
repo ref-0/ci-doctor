@@ -40,7 +40,7 @@ import { type BenchTool, crateSize, type ToolKind, toolKinds } from './models/th
 /**
  * Where a crate is: parked out of sight until a new build needs it, stacked in the hopper waiting
  * its turn, lifted by an arm, riding the belt, going round the retry loop, in the bin, loose on the
- * bench, or carried.
+ * bench, on its way down from the courier, or carried.
  */
 export type CratePlace =
   | 'waiting'
@@ -50,6 +50,7 @@ export type CratePlace =
   | 'looped'
   | 'bin'
   | 'loose'
+  | 'courier'
   | 'carried';
 
 /**
@@ -181,7 +182,7 @@ export type Bringing = 'build' | 'part';
  * a crate to the hopper (a `fresh` one, a new build, under the stack, else back on top of it),
  * picks up what it brings back from offstage, steps in from offstage on one `side` at the
  * opening, `behind` the robot ahead of it, fits an upgrade in its socket, works at a station, the
- * gate, a crate, an upgrade or a spot (making an upgrade, when it `makes` one), reacts, high-fives
+ * gate, a crate, an upgrade or a spot (making an upgrade, when it `makes` one), meets the courier, reacts, high-fives
  * a partner, flips a circuit's switch, charges on the pad for a while, plugged into the charger,
  * marks a turn in the story, switches its torch on or off, bows to the overlord in ci-doctor's
  * hologram, facing `to`, until the overlord zaps it, or, out of sight past one edge of the screen,
@@ -201,6 +202,7 @@ export type Bringing = 'build' | 'part';
 export type Step =
   | { readonly do: 'go'; readonly target: Target; readonly words: string; readonly run?: true }
   | { readonly do: 'take'; readonly thing: Thing }
+  | { readonly do: 'delivery'; facing: Spot; face: Face; words: string }
   | { readonly do: 'stow'; readonly tool: Tool }
   | { readonly do: 'feed'; readonly crate: Crate; readonly fresh: boolean }
   | { readonly do: 'bring'; readonly what: Bringing }
@@ -689,18 +691,18 @@ const bodyAt = (
  * and the magnifier and the oil can, standing, by the printer.
  */
 const rests: Readonly<Record<BenchTool, Rest>> = {
-  hammer: { on: 'assembly', across: -0.42, back: -0.22, turn: 0.5, high: 0.062, lies: true },
-  wrench: { on: 'welding', across: 0.46, back: -0.24, turn: -0.7, high: 0.028, lies: true },
+  hammer: { on: 'assembly', across: -0.42, back: -0.22, turn: 1.72, high: 0.062, lies: true },
+  wrench: { on: 'welding', across: 0.46, back: -0.24, turn: -1.62, high: 0.028, lies: true },
   screwdriver: {
     on: 'electronics',
     across: -0.5,
     back: -0.25,
-    turn: 1.1,
+    turn: 1.44,
     high: 0.047,
     lies: true,
   },
-  magnifier: { on: 'printing', across: 0.12, back: -0.26, turn: 2.4, high: 0.024, lies: true },
-  oilcan: { on: 'printing', across: 0.55, back: -0.2, turn: -0.5, high: 0.124, lies: false },
+  magnifier: { on: 'printing', across: 0.12, back: -0.26, turn: 2.56, high: 0.041, lies: true },
+  oilcan: { on: 'printing', across: 0.55, back: -0.2, turn: -0.5, high: 0.138, lies: false },
 };
 
 /** The fire extinguisher's home, on its post by the floor's right edge. */
@@ -1244,6 +1246,30 @@ const beltEnd = belt.to - crateSize / 2;
 /** Where a build in the hopper's stack sits, the given number up: the lowest at the belt's height, on the magazine's floor. */
 export const stackAt = (index: number) => rideHeight + index * (crateSize + 0.012);
 
+/** The build under the optics. A fresh crate has to come to rest before it can be checked. */
+export const atGate = (world: World) =>
+  world.crates.find(
+    (crate) =>
+      crate.place === 'belt' &&
+      (crate.check === 'new'
+        ? crate.body.position.x === belt.gate
+        : Math.abs(crate.body.position.x - belt.gate) < 0.05),
+  );
+
+/** A visitor can start the same timed check as the operator. Neither can restart a
+ * running check or change a verdict by repeatedly pressing the scanner. */
+export const startCheck = (world: World, crate: Crate) => {
+  if (
+    !world.lively ||
+    crate.place !== 'belt' ||
+    crate.body.position.x !== belt.gate ||
+    crate.check !== 'new'
+  )
+    return;
+  crate.check = 'checking';
+  crate.checking = 0;
+};
+
 /**
  * Moves the belt on, at the line's speed. Crates ride toward the bin, stopping behind the one
  * ahead, under the cache press while it stamps one, at the gate until its robot checks them, and
@@ -1257,7 +1283,16 @@ export const stackAt = (index: number) => rideHeight + index * (crateSize + 0.01
  * move on.
  */
 export const stepBelt = (world: World, seconds: number) => {
-  if (!world.lively) return;
+  if (!world.lively) {
+    // A manual merge still accepts drops for the full window, with no conveyor motion.
+    if (world.elevator.phase === 'open') {
+      stepBin(world, seconds);
+      stepElevator(world, seconds);
+      sinkTools(world, seconds);
+    }
+
+    return;
+  }
 
   const { line } = world;
   const riding = world.crates
@@ -1311,11 +1346,9 @@ export const stepBelt = (world: World, seconds: number) => {
 
     if (reaches(belt.gate) && crate.check === 'new') {
       position.x = belt.gate;
+      crate.body.velocity.x = 0;
 
-      if (world.gateBy === null) return;
-
-      crate.check = 'checking';
-      crate.checking = 0;
+      if (world.gateBy !== null) startCheck(world, crate);
 
       return;
     }
@@ -1663,6 +1696,16 @@ const ship = (world: World) => {
   });
 };
 
+/** Open the shaft after a manual merge, or bring the empty deck straight back. */
+const unload = (world: World) => {
+  const { elevator } = world;
+  elevator.depth = hoist.depth;
+  world.limbo.batch += 1;
+  ship(world);
+  elevator.phase = elevator.holds > 0 ? 'open' : 'rising';
+  elevator.for = 0;
+};
+
 /**
  * Runs the bin's elevator: once the unloader has stacked a full load and the arm is back, or the
  * visitor pressed the merge button, the beacon turns a while, the floor lowers the stack out of
@@ -1698,17 +1741,16 @@ const stepElevator = (world: World, seconds: number) => {
 
       if (elevator.depth < hoist.depth) return;
 
-      world.limbo.batch += 1;
-      ship(world);
-      elevator.phase = elevator.holds > 0 ? 'open' : 'rising';
-      elevator.for = 0;
+      unload(world);
 
       return;
     case 'open':
       if (elevator.for < elevator.holds) return;
 
       ship(world);
-      elevator.phase = 'rising';
+      elevator.phase = world.lively ? 'rising' : 'filling';
+
+      if (!world.lively) elevator.depth = 0;
       elevator.for = 0;
       elevator.holds = 0;
 
@@ -2276,6 +2318,8 @@ export const mergeNow = (world: World): boolean => {
   elevator.phase = 'alarm';
   elevator.for = 0;
   elevator.holds = hoist.open;
+
+  if (!world.lively) unload(world);
 
   return true;
 };

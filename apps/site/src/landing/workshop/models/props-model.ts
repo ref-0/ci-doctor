@@ -1,6 +1,8 @@
 import {
   AdditiveBlending,
   Color,
+  CylinderGeometry,
+  DoubleSide,
   MeshPhysicalMaterial,
   MeshStandardMaterial,
   type Object3D,
@@ -61,12 +63,15 @@ export const blow = (
 export const mugOf = (kit: PropKit): Prop => {
   const { materials } = kit;
   const glaze = new MeshPhysicalMaterial({
+    ...materials.surfaces.enamel,
     color: '#2f6bff',
+    side: DoubleSide,
     roughness: 0.3,
     clearcoat: 1,
     clearcoatRoughness: 0.1,
   });
-  const coffee = new MeshStandardMaterial({ color: '#2a1a12', roughness: 0.15 });
+  const coffee = new MeshStandardMaterial({ color: '#422010', roughness: 0.15 });
+  const crema = new MeshStandardMaterial({ color: '#d3934b', roughness: 0.7 });
   const steam = wispsOf(4, kit.anisotropy);
   glaze.color.set(materials.blue.color);
 
@@ -76,8 +81,16 @@ export const mugOf = (kit: PropKit): Prop => {
         [
           part(cylinder(0.082, 0.086, 0.01, 28), materials.graphite, [0, 0.005, 0]),
           part(ring(0.08, 0.003), materials.trim, [0, 0.0105, 0], [Math.PI / 2, 0, 0]),
-          part(cylinder(0.062, 0.056, 0.13, 24), glaze, [0, 0.075, 0]),
-          part(cylinder(0.054, 0.054, 0.005, 24), coffee, [0, 0.128, 0]),
+          part(new CylinderGeometry(0.062, 0.056, 0.13, 32, 1, true), glaze, [0, 0.075, 0]),
+          part(ring(0.059, 0.004), materials.shell, [0, 0.139, 0], [Math.PI / 2, 0, 0]),
+          part(cylinder(0.061, 0.061, 0.005, 32), coffee, [0, 0.126, 0]),
+          part(ring(0.056, 0.004), crema, [0, 0.127, 0], [Math.PI / 2, 0, 0]),
+          part(
+            ring(0.044, 0.0015, Math.PI * 1.3),
+            crema,
+            [0.006, 0.128, 0.003],
+            [-Math.PI / 2, 0, 0.45],
+          ),
           part(ring(0.035, 0.011, Math.PI * 1.2), glaze, [0.065, 0.078, 0], [0, 0, -Math.PI * 0.6]),
           steam.anchor,
         ],

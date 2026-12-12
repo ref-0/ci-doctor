@@ -1,6 +1,7 @@
-import { CanvasTexture, Mesh, MeshStandardMaterial, PlaneGeometry } from 'three';
+import { type BufferGeometry, CanvasTexture, Mesh, MeshStandardMaterial } from 'three';
 
 import { canvasOf, textureOf } from '../kit/drawings';
+import type { Surface } from '../kit/surfaces';
 import type { Spot } from '../kit/physics';
 import type { Mode, Motion } from './motion';
 
@@ -170,7 +171,8 @@ const drawScuff = (context: CanvasRenderingContext2D, stain: Marking, radius: nu
  * again only when something on it changes.
  */
 export const stainsModel = (
-  anisotropy: number,
+  concrete: Surface,
+  slab: BufferGeometry,
   bench: { readonly halfWidth: number; readonly halfDepth: number },
 ): Stains => {
   const [wide, deep] = [bench.halfWidth * 2, bench.halfDepth * 2];
@@ -180,10 +182,13 @@ export const stainsModel = (
   const worn = canvasOf(cellsX, cellsZ);
   const wornBy = new Float32Array(cellsX * cellsZ);
   const wornPixels = worn.context.createImageData(cellsX, cellsZ);
-  const map = textureOf(look.canvas, anisotropy);
+  const map = textureOf(look.canvas, concrete.map.anisotropy);
   const roughnessMap = new CanvasTexture(gloss.canvas);
   const material = new MeshStandardMaterial({
     map,
+    // Follow the relief of the same slab under the overlay, even in the shiny oil.
+    bumpMap: concrete.bumpMap,
+    bumpScale: concrete.bumpScale,
     roughnessMap,
     roughness: 1,
     metalness: 0,
@@ -193,7 +198,7 @@ export const stainsModel = (
     polygonOffsetFactor: -2,
     polygonOffsetUnits: -2,
   });
-  const mesh = new Mesh(new PlaneGeometry(wide, deep), material);
+  const mesh = new Mesh(slab, material);
   mesh.rotation.x = -Math.PI / 2;
   mesh.position.y = 0.004;
   mesh.receiveShadow = true;

@@ -79,6 +79,7 @@ export const ledSignOf = (
     part(box(width - 0.12, 0.006, 0.006), materials.trim, [0, -height / 2 + 0.012, 0.027]),
     part(new PlaneGeometry(faceWidth, faceHeight), panel, [0, faceY, 0.026]),
     tickerMesh,
+    part(box(width - 0.08, 0.004, 0.004), materials.steel, [0, stripY + strip / 2 + 0.005, 0.026]),
     ...[-1, 1].flatMap((across) =>
       [-1, 1].map((up) =>
         part(

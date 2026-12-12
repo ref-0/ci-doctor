@@ -15,10 +15,11 @@ import {
   Vector2,
   type WebGLRenderer,
 } from 'three';
+import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 
 import { stagedLayer, swapped } from '../kit/batches';
-import { canvasOf, drawHash, drawUpgrade, textureOf } from '../kit/drawings';
+import { canvasOf, drawHash, drawUpgrade, printGrain, textureOf } from '../kit/drawings';
 import type { Inks } from '../kit/inks';
 import {
   bake,
@@ -27,7 +28,6 @@ import {
   box,
   colorOf,
   cylinder,
-  grainOf,
   groupOf,
   lampOf,
   type Materials,
@@ -36,6 +36,7 @@ import {
   rounded,
   shows,
 } from '../kit/parts';
+import { finishOf } from '../kit/surfaces';
 import { extinguisherModel } from './hazards-model';
 
 /** The tools that rest on the benches, one of each. */
@@ -69,13 +70,13 @@ const tools: Readonly<Record<BenchTool, (materials: Materials) => Group>> = {
         ring(0.05, 0.017, Math.PI * 1.55),
         materials.shell,
         [0, 0.17, 0],
-        [0, 0, -Math.PI * 0.27],
+        [0, 0, Math.PI * 0.725],
       ),
       part(
         ring(0.034, 0.005, Math.PI * 1.45),
         materials.trim,
         [0, 0.17, 0.012],
-        [0, 0, -Math.PI * 0.25],
+        [0, 0, Math.PI * 0.775],
       ),
       part(ball(0.007), materials.ready, [0, -0.03, 0.018]),
     ]),
@@ -185,7 +186,8 @@ export interface CrateModel {
 const crateSheet = {
   label: [0, 0.5, 1, 1],
   aluminium: [0, 0, 0.5, 0.5],
-  bar: [0.56, 0.1, 0.76, 0.4],
+  bar: [0.53, 0.025, 0.754, 0.217],
+  latch: [0.53, 0.268, 0.754, 0.47],
   lamp: [0.8, 0.1, 1, 0.4],
   margin: 0.08,
 } as const;
@@ -232,71 +234,31 @@ const finished = (
 interface CrateKit {
   readonly geometry: BufferGeometry;
   readonly finish: CanvasTexture;
-  readonly bumps: CanvasTexture;
   readonly lit: CanvasTexture;
 }
 
 /** The crates' shared kit, by the materials it was drawn from. */
 const crateKits = new WeakMap<Materials, CrateKit>();
 
-/** How rough and how metal each of a crate's finishes is: its aluminium and its bar as the shared materials are, its label and its lamp strip as their own. */
+/** The flat patches on a crate's finish sheet. */
 const crateFinishes = {
-  label: { roughness: 0.4, metalness: 0.55 },
-  bar: { roughness: 0.55 * 0.7, metalness: 0.55 },
+  label: { roughness: 0.49, metalness: 0.06 },
+  latch: { roughness: 0.37, metalness: 0.38 },
   lamp: { roughness: 0.3, metalness: 0.2 },
 } as const;
 
 /** The pixels across the crates' shared sheets. */
 const kitSize = 1024;
 
-/**
- * Draws the crates' bump sheet: flat everywhere but the aluminium's patch, which holds the brushed
- * streaks of the shared aluminium, repeated across the patch's inside as often as that material
- * repeats them across a face.
- */
-const drawBumps = (context: CanvasRenderingContext2D, aluminium: MeshStandardMaterial) => {
-  context.fillStyle = '#9a9a9a';
-  context.fillRect(0, 0, kitSize, kitSize);
-  const streaks = grainOf(aluminium);
-  if (streaks === null) return;
+/** The same packed brushing as the workshop's aluminium, with flat patches for the label, bar and lamp. */
+const drawFinish = (context: CanvasRenderingContext2D, { aluminium, graphite }: Materials) => {
+  const [x, y, size] = pixelsOf(crateSheet.aluminium, kitSize);
+  context.putImageData(finishOf(aluminium, size, crateSheet.margin, aluminium.bumpScale), x, y);
+  const patches = { ...crateFinishes, bar: graphite };
 
-  const [x, y, width, height] = pixelsOf(crateSheet.aluminium, kitSize);
-  const [left, top, wide, tall] = pixelsOf(within(crateSheet.aluminium), kitSize);
-  const repeats = aluminium.bumpMap?.repeat.x ?? 1;
-  const pattern = context.createPattern(streaks, 'repeat');
-  if (pattern === null) return;
-
-  pattern.setTransform(
-    new DOMMatrix()
-      .translate(left, top)
-      .scale(wide / repeats / streaks.width, tall / repeats / streaks.height),
-  );
-  context.fillStyle = pattern;
-  context.fillRect(x, y, width, height);
-};
-
-/**
- * Draws the crates' finish sheet from their bump sheet: how rough each pixel is in green and how
- * metal in blue, as three.js reads them. The aluminium is as rough as its streaks make the shared
- * aluminium, and each other patch one even finish.
- */
-const drawFinish = (
-  context: CanvasRenderingContext2D,
-  bumps: CanvasRenderingContext2D,
-  aluminium: MeshStandardMaterial,
-) => {
-  const image = bumps.getImageData(0, 0, kitSize, kitSize);
-  const { data } = image;
-
-  for (let index = 0; index < data.length; index += 4) {
-    data[index + 1] = (data[index + 1] ?? 0) * aluminium.roughness;
-    data[index + 2] = aluminium.metalness * 255;
-  }
-
-  context.putImageData(image, 0, 0);
-  (['label', 'bar', 'lamp'] as const).forEach((name) => {
-    const { roughness, metalness } = crateFinishes[name];
-    context.fillStyle = `rgb(0,${Math.round(roughness * 255)},${Math.round(metalness * 255)})`;
+  (['label', 'bar', 'latch', 'lamp'] as const).forEach((name) => {
+    const { roughness, metalness } = patches[name];
+    context.fillStyle = `rgb(128,${Math.round(roughness * 255)},${Math.round(metalness * 255)})`;
     context.fillRect(...pixelsOf(crateSheet[name], kitSize));
   });
 };
@@ -306,56 +268,80 @@ const crateKitOf = (materials: Materials, anisotropy: number): CrateKit => {
   const found = crateKits.get(materials);
   if (found !== undefined) return found;
 
-  const s = crateSize;
-  const side = box(s * 0.84, s * 0.56, 0.004);
+  // Stay inside the cargo envelope. The lid has a clear front shelf for the
+  // cache stamp. Both end labels, clips and side handles share the same atlas.
+  const side = new PlaneGeometry(0.288, 0.167);
+  const metal = crateSheet.aluminium;
+  const dark = crateSheet.bar;
+  const clip = crateSheet.latch;
+  const led = crateSheet.lamp;
+  const piece = (
+    geometry: BufferGeometry,
+    patch: Patch,
+    x: number,
+    y: number,
+    z: number,
+    turn = 0,
+  ) =>
+    finished(
+      geometry,
+      patch,
+      (g) => g.rotateY(turn).translate(x, y, z),
+      patch !== metal && patch !== crateSheet.label,
+    );
   const geometry = mergeGeometries([
-    finished(rounded(s, s, s, 0.03), crateSheet.aluminium, () => undefined),
-    finished(side, crateSheet.label, (front) => front.translate(0, 0, s / 2 + 0.002)),
-    finished(side, crateSheet.label, (back) =>
-      back.rotateY(Math.PI).translate(0, 0, -s / 2 - 0.002),
-    ),
-    finished(
-      rounded(s * 0.7, 0.03, 0.06, 0.012),
-      crateSheet.lamp,
-      (strip) => strip.translate(0, s / 2 + 0.01, 0),
-      true,
-    ),
-    finished(
-      box(s + 0.004, 0.03, 0.03),
-      crateSheet.bar,
-      (bar) => bar.translate(0, -s / 2 + 0.05, s / 2 - 0.012),
-      true,
-    ),
+    piece(new RoundedBoxGeometry(0.382, 0.307, 0.384, 2, 0.024), metal, 0, -0.015, 0),
+    piece(new RoundedBoxGeometry(0.388, 0.051, 0.389, 1, 0.013), metal, 0, 0.172, 0),
+    piece(new RoundedBoxGeometry(0.387, 0.024, 0.388, 1, 0.011), dark, 0, 0.139, 0),
+    piece(new RoundedBoxGeometry(0.391, 0.044, 0.391, 1, 0.014), dark, 0, -0.175, 0),
+    piece(box(0.293, 0.014, 0.079), dark, 0, 0.193, -0.014),
+    piece(new RoundedBoxGeometry(0.265, 0.012, 0.052, 1, 0.006), led, 0, 0.198, -0.014),
+    ...[-1, 1].flatMap((sign) => [
+      piece(box(0.314, 0.193, 0.008), dark, 0, -0.011, sign * 0.193),
+      piece(side, crateSheet.label, 0, -0.011, sign * 0.1975, sign < 0 ? Math.PI : 0),
+      piece(box(0.188, 0.012, 0.009), led, 0, 0.14, sign * 0.194),
+      piece(box(0.009, 0.088, 0.22), dark, sign * 0.19, 0.022, 0),
+      piece(box(0.012, 0.026, 0.177), metal, sign * 0.194, 0.042, 0),
+      ...[-1, 0, 1].map((i) =>
+        piece(box(0.006, 0.011, 0.178), dark, sign * 0.192, -0.086 + i * 0.026, 0),
+      ),
+      ...[-1, 1].flatMap((end) => [
+        piece(
+          box(0.038, 0.329, 0.036),
+          dark,
+          sign * 0.173,
+          -0.003,
+          end * 0.171,
+          -sign * end * 0.39,
+        ),
+        piece(box(0.028, 0.064, 0.014), clip, sign * 0.14, 0.144, end * 0.193),
+        piece(box(0.014, 0.048, 0.04), clip, sign * 0.192, -0.16, end * 0.14),
+      ]),
+    ]),
   ]);
 
-  const [bumps, finish, lit] = [
-    canvasOf(kitSize, kitSize),
-    canvasOf(kitSize, kitSize),
-    canvasOf(256, 256),
-  ];
-  drawBumps(bumps.context, materials.aluminium);
-  drawFinish(finish.context, bumps.context, materials.aluminium);
+  const finish = canvasOf(kitSize, kitSize);
+  const lit = canvasOf(256, 256);
+  drawFinish(finish.context, materials);
   lit.context.fillStyle = '#000000';
   lit.context.fillRect(0, 0, 256, 256);
   lit.context.fillStyle = '#ffffff';
   lit.context.fillRect(...pixelsOf(crateSheet.lamp, 256));
 
-  const textures = [finish, bumps, lit].map(({ canvas }) => new CanvasTexture(canvas));
-  textures.forEach((texture) => {
-    texture.anisotropy = anisotropy;
-  });
-  const [finishes, bumped, lights] = textures;
-  if (finishes === undefined || bumped === undefined || lights === undefined)
-    throw new Error('A crate needs its sheets');
-
-  const kit = { geometry, finish: finishes, bumps: bumped, lit: lights };
+  const kit = {
+    geometry,
+    finish: new CanvasTexture(finish.canvas),
+    lit: new CanvasTexture(lit.canvas),
+  };
+  kit.finish.anisotropy = anisotropy;
+  kit.lit.anisotropy = anisotropy;
   crateKits.set(materials, kit);
 
   return kit;
 };
 
 /** The pixels across a crate's own patch of the yard's sheet, and across the label drawn onto it. */
-const sheetSize = { sheet: 256, label: [192, 128] } as const;
+const sheetSize = { sheet: 256, label: [224, 128] } as const;
 
 /**
  * What the yard's shader swaps in the standard one: each crate takes its colours from its own
@@ -400,7 +386,7 @@ export interface CrateYard {
 
 /**
  * Builds a yard for up to `count` crates, which all draw in one call and cast their shadows in
- * another: each crate's box, etched sides, lamp strip and bar are one geometry, which the graphics
+ * another: each crate's box, etched sides, lamp strip and reinforced corners are one geometry, which the graphics
  * card places once for each crate, and take their colours from a patch of one sheet, which holds
  * each crate's hash, and their finish from the sheets all crates share. A crate's own mesh stays
  * in the scene where the scene moves it, on `stagedLayer`, for the pointer and the outline; a new
@@ -426,9 +412,22 @@ export const crateYardOf = (
   const colours = [
     ['#d9d8d2', [0, 0.5, 1, 1]],
     [`#${materials.aluminium.color.getHexString()}`, [0, 0, 1, 0.5]],
-    [`#${materials.graphite.color.getHexString()}`, crateSheet.bar],
+    ['#203141', crateSheet.bar],
+    ['#e99634', crateSheet.latch],
     ['#16191a', crateSheet.lamp],
   ] as const;
+
+  const plate = canvasOf(size, size);
+  colours.forEach(([color, area]) => {
+    plate.context.fillStyle = color;
+    plate.context.fillRect(...pixelsOf(area, size));
+  });
+  printGrain(
+    plate.context,
+    materials.aluminium.map,
+    pixelsOf(crateSheet.aluminium, size),
+    crateSheet.margin,
+  );
 
   const material = new MeshStandardMaterial({
     map: texture,
@@ -438,7 +437,7 @@ export const crateYardOf = (
     metalness: 1,
     roughnessMap: kit.finish,
     metalnessMap: kit.finish,
-    bumpMap: kit.bumps,
+    bumpMap: kit.finish,
     bumpScale: materials.aluminium.bumpScale,
   });
   const swaps = yardSwaps(across);
@@ -500,10 +499,7 @@ export const crateYardOf = (
     stamped.visible = false;
 
     const redraw = (hash: string) => {
-      colours.forEach(([color, area]) => {
-        patch.context.fillStyle = color;
-        patch.context.fillRect(...pixelsOf(area, size));
-      });
+      patch.context.drawImage(plate.canvas, 0, 0);
       drawHash(label.context, inks, hash);
       patch.context.drawImage(label.canvas, ...pixelsOf(within(crateSheet.label), size));
       sheet.context.drawImage(patch.canvas, column * size, (across - 1 - row) * size);

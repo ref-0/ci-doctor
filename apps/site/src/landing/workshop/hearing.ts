@@ -1,4 +1,5 @@
 import type { Circuit } from './models/lamps-model';
+import { clapAt } from './models/motion';
 import type { Cue, Heard } from './kit/audio';
 import type { Say } from './kit/drawings';
 import { bin, kicker, pile, shelf, switchBox } from './layout';
@@ -16,6 +17,8 @@ const crateCue = (crate: Crate, was: string): Cue | null => {
   if (cached === 'false' && crate.cached) return 'stamp';
 
   if (place !== 'lifted' && crate.place === 'lifted') return 'lift';
+
+  if (place === 'courier' && crate.place === 'carried') return 'set';
 
   if (place === 'lifted' && crate.place === 'bin') return 'merge';
 
@@ -63,9 +66,12 @@ export const earOf = (world: World) => {
   let cheered = world.story.cheered;
   let lowering = world.elevator.phase === 'lowering';
   let burning = world.fire.level > 0;
+  let last = world.time;
 
   return (): ReadonlyArray<Heard> => {
     const heard: Array<Heard> = [];
+    const elapsed = world.time - last;
+    last = world.time;
 
     world.crates.forEach((crate) => {
       const now = crateState(crate);
@@ -97,6 +103,22 @@ export const earOf = (world: World) => {
     });
 
     world.robots.forEach((robot) => {
+      const step = robot.job[0];
+
+      if (
+        step?.do === 'highFive' &&
+        robot.id < step.partner.id &&
+        robot.motion === 'highFive' &&
+        step.partner.motion === 'highFive'
+      ) {
+        const time = Math.min(robot.motionFor, step.partner.motionFor);
+        if (time >= clapAt && time - elapsed < clapAt)
+          heard.push({
+            cue: 'clap',
+            x: (robot.body.position.x + step.partner.body.position.x) / 2,
+          });
+      }
+
       const [said, sayFor] = voices.get(robot) ?? [null, 0];
       voices.set(robot, [robot.say, robot.sayFor]);
       const fresh = robot.say !== said || robot.sayFor > sayFor + 0.2;

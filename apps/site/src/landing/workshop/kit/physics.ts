@@ -93,7 +93,7 @@ export interface Hit {
 }
 
 /** The world's pull, in units a second squared, strong for a miniature: things fall fast and land crisply. */
-const gravity = 22;
+export const gravity = 22;
 
 /** How quickly a body sliding on something slows, a share of its speed each second. */
 const friction = 3.2;

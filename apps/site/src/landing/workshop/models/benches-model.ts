@@ -16,7 +16,8 @@ import {
   Vector3,
 } from 'three';
 
-import { canvasOf, textureOf } from '../kit/drawings';
+import { canvasOf, printGrain, textureOf } from '../kit/drawings';
+import { tiled } from '../kit/surfaces';
 import type { Inks } from '../kit/inks';
 import {
   apart,
@@ -34,6 +35,14 @@ import {
   rounded,
   spring,
 } from '../kit/parts';
+import {
+  butcherBlock,
+  matSurface,
+  pegboard,
+  printBed,
+  scorchedPlate,
+  surfaceOf,
+} from './bench-art';
 import { blow, type Prop, wispsOf } from './props-model';
 
 /** The workbenches the robots build upgrades at, each fitted out for its own trade. */
@@ -81,8 +90,15 @@ export interface PokedBench extends Bench {
 type At = readonly [number, number, number];
 
 /** A painted or plain material of the bench's own. */
-const paintOf = (color: string, roughness = 0.5, metalness = 0.25) =>
-  new MeshStandardMaterial({ color, roughness, metalness });
+const paintWith =
+  ({ surfaces }: Materials) =>
+  (color: string, roughness = 0.5, metalness = 0.25) =>
+    new MeshStandardMaterial({
+      ...(metalness > 0.6 ? surfaces.brushed : surfaces.enamel),
+      color,
+      roughness,
+      metalness,
+    });
 
 /** A glowing material: dark until lit, then its colour at `strength`. */
 const glowOf = (color: string, strength: number, base = '#1a1410') =>
@@ -163,6 +179,7 @@ const nutOf = (materials: Materials, [x, y, z]: At, turn: number) =>
  */
 const frameOf = (kit: BenchKit, slab: Material) => {
   const { materials, halfWidth, halfDepth, top, lamp } = kit;
+  const paintOf = paintWith(materials);
   const [legX, legZ] = [halfWidth - 0.08, halfDepth - 0.08];
   const strip = paintOf('#d9d6ce', 0.55, 0.05);
   const sleeve = (top - 0.07) * 0.5;
@@ -248,17 +265,121 @@ const frameOf = (kit: BenchKit, slab: Material) => {
   ];
 };
 
-/** A bench top's canvas: drawn by `draw` on a canvas `width` by `height`, as a material. */
-const surfaceOf = (
-  anisotropy: number,
-  [width, height]: readonly [number, number],
-  draw: (context: CanvasRenderingContext2D, width: number, height: number) => void,
-  options: { readonly roughness: number; readonly metalness: number },
-) => {
-  const { canvas, context } = canvasOf(width, height);
-  draw(context, width, height);
+/** Numbering follows the row of hatch controls. The same colour is baked into the corner guards. */
+const department = {
+  welding: { name: 'WELDING', colour: '#ff9834' },
+  electronics: { name: 'ELECTRONICS', colour: '#55d4c1' },
+  assembly: { name: 'ASSEMBLY', colour: '#6daafd' },
+  printing: { name: '3D PRINT', colour: '#ff6749' },
+} as const;
 
-  return new MeshStandardMaterial({ map: textureOf(canvas, anisotropy), ...options });
+/** The enamel drawer front and the graduated rule on the leading edge share one printed sheet. */
+const benchTrim = (kind: BenchKind, kit: BenchKit) => {
+  const { materials: m, inks, anisotropy, top, halfDepth, halfWidth } = kit;
+  const { name, colour } = department[kind];
+  const serial = '0' + String(benchKinds.indexOf(kind) + 1);
+  const accent = paintWith(m)(colour, 0.47, 0.23);
+  const dark = '#15232c';
+  const { canvas, context: c } = canvasOf(896, 192);
+  c.fillStyle = dark;
+  c.fillRect(0, 0, 896, 192);
+  c.fillStyle = colour;
+  c.fillRect(0, 0, 198, 128);
+  c.fillRect(860, 0, 36, 128);
+  c.textAlign = 'center';
+  c.textBaseline = 'middle';
+  c.fillStyle = dark;
+  c.font = `900 109px ${inks.sans}`;
+  c.fillText(serial, 98, 74);
+  c.fillStyle = '#fff5de';
+  c.font = `800 79px ${inks.sans}`;
+  c.fillText(name, 528, 70, 586);
+  c.fillStyle = colour;
+  c.fillRect(0, 132, 896, 7);
+  c.font = `700 18px ${inks.mono}`;
+
+  for (let i = 0; i <= 100; i++) {
+    const x = 27 + i * 8.42;
+    const major = i % 10 === 0;
+    c.fillStyle = major ? colour : '#f1eee7';
+    c.fillRect(x, 140, major ? 3 : 1.5, major ? 24 : i % 5 === 0 ? 19 : 11);
+
+    if (major) c.fillText(String(i), x, 178);
+  }
+
+  printGrain(c, m.surfaces.enamel.map);
+  const markings = new MeshStandardMaterial({
+    ...m.surfaces.enamel,
+    map: textureOf(canvas, anisotropy),
+    roughness: 0.54,
+    metalness: 0.12,
+  });
+  const patch = (width: number, height: number, lo: number, hi: number) => {
+    const plane = new PlaneGeometry(width, height);
+    const uv = plane.getAttribute('uv');
+
+    for (let i = 0; i < uv.count; i++) uv.setY(i, lo + (hi - lo) * uv.getY(i));
+
+    return plane;
+  };
+
+  const front = halfDepth - 0.041;
+  const edge = top + (kind === 'printing' ? 0.015 : 0.001);
+  const width = halfWidth * 2;
+  const rule = part(
+    patch(width - 0.201, 0.046, 0, 0.315),
+    markings,
+    [0, edge, halfDepth - 0.038],
+    [-Math.PI / 2, 0, 0],
+  );
+  rule.castShadow = false;
+  const drawer = groupOf(
+    [
+      part(rounded(0.731, 0.15, 0.535, 0.014), m.graphite, [0, 0, -0.269]),
+      part(rounded(0.715, 0.14, 0.033, 0.009), m.rubber),
+      part(patch(0.668, 0.1, 0.341, 0.998), markings, [0, 0, 0.018]),
+      part(box(0.65, 0.012, 0.031), m.aluminium, [0, 0.061, 0.024]),
+      ...[-1, 1].map((s) =>
+        part(
+          cylinder(0.008, 0.008, 0.009, 6),
+          m.steel,
+          [s * 0.345, -0.04, 0.017],
+          [Math.PI / 2, 0, 0],
+        ),
+      ),
+    ],
+    [-0.288, 0.215, front],
+  );
+
+  return groupOf([
+    drawer,
+    rule,
+    part(box(width - 0.035, 0.016, 0.031), m.rubber, [0, top - 0.054, halfDepth - 0.026]),
+    part(box(width - 0.135, 0.012, 0.006), accent, [0, top - 0.039, halfDepth - 0.009]),
+    ...[-1, 1].flatMap((s) => [
+      part(rounded(0.089, 0.078, 0.116, 0.015), accent, [
+        s * (halfWidth - 0.048),
+        top - 0.034,
+        halfDepth - 0.054,
+      ]),
+      part(cylinder(0.015, 0.015, 0.009, 8), m.steel, [
+        s * (halfWidth - 0.046),
+        top + 0.006,
+        halfDepth - 0.05,
+      ]),
+      part(box(0.032, 0.023, halfDepth * 2 - 0.168), m.graphite, [
+        s * (halfWidth - 0.011),
+        top - 0.044,
+        0,
+      ]),
+      part(rounded(0.095, 0.065, 0.088, 0.012), accent, [
+        s * (halfWidth - 0.08),
+        0.105,
+        halfDepth - 0.08,
+      ]),
+      part(box(0.05, 0.011, 0.005), m.rubber, [s * (halfWidth - 0.08), 0.1, halfDepth - 0.034]),
+    ]),
+  ]);
 };
 
 /**
@@ -321,35 +442,6 @@ const sparksOf = (top: number) => {
   return { meshes: beads.map((bead) => bead.mesh), burst, step };
 };
 
-/** A heat-tinted steel plate, as welding leaves it: straw, bronze, violet and blue rings round dark soot. */
-const scorchedPlate = (context: CanvasRenderingContext2D, width: number, height: number) => {
-  context.fillStyle = '#484b4e';
-  context.fillRect(0, 0, width, height);
-
-  for (let line = 0; line < 160; line++) {
-    const shade = 90 + Math.floor(Math.random() * 60);
-    context.fillStyle = `rgba(${shade},${shade},${shade},0.25)`;
-    context.fillRect(Math.random() * width, Math.random() * height, 20 + Math.random() * 80, 1);
-  }
-
-  [
-    [0.38, 0.5, 0.42],
-    [0.7, 0.35, 0.26],
-    [0.2, 0.25, 0.18],
-  ].forEach(([x = 0, y = 0, size = 0]) => {
-    const [cx, cy, r] = [x * width, y * height, size * width];
-    const heat = context.createRadialGradient(cx, cy, 0, cx, cy, r);
-    heat.addColorStop(0, 'rgba(22,18,14,0.92)');
-    heat.addColorStop(0.22, 'rgba(70,45,22,0.8)');
-    heat.addColorStop(0.38, 'rgba(160,110,50,0.6)');
-    heat.addColorStop(0.55, 'rgba(110,70,140,0.5)');
-    heat.addColorStop(0.72, 'rgba(60,100,170,0.38)');
-    heat.addColorStop(1, 'rgba(60,100,170,0)');
-    context.fillStyle = heat;
-    context.fillRect(0, 0, width, height);
-  });
-};
-
 /**
  * The welding bench: a dark steel top with a heat-tinted plate on it and two plates clamped
  * together on that, their seam half welded and glowing while a robot welds it; amber welding
@@ -358,15 +450,17 @@ const scorchedPlate = (context: CanvasRenderingContext2D, width: number, height:
  * at the front corner and a box of rods on the shelf below. Poked, the seam throws sparks.
  */
 const welding = (kit: BenchKit): Bench => {
-  const { materials, anisotropy, halfWidth, halfDepth, top, lamp } = kit;
-  const steelTop = paintOf('#3d4043', 0.45, 0.85);
-  const plate = surfaceOf(anisotropy, [256, 160], scorchedPlate, {
+  const { materials, halfWidth, halfDepth, top, lamp } = kit;
+  const paintOf = paintWith(materials);
+  const steelTop = paintOf('#626970', 0.47, 0.8);
+  const plate = surfaceOf(materials.surfaces.brushed, [616, 400], scorchedPlate, {
     roughness: 0.5,
     metalness: 0.7,
   });
   const seam = glowOf('#ff8a3a', 0.3, '#2a1c14');
   const hot = glowOf('#fff1c8', 0, '#3a2a1a');
   const curtain = new MeshStandardMaterial({
+    ...materials.surfaces.enamel,
     color: '#e08a2c',
     emissive: '#ff7a1a',
     emissiveIntensity: 0.06,
@@ -413,6 +507,23 @@ const welding = (kit: BenchKit): Bench => {
     groupOf(
       [
         part(cylinder(0.055, 0.055, 0.42, 20), paint, [0, 0.21, 0]),
+        part(cylinder(0.061, 0.063, 0.036, 18), materials.rubber, [0, 0.018, 0]),
+        part(cylinder(0.056, 0.056, 0.068, 20), materials.shell, [0, 0.355, 0]),
+        part(box(0.052, 0.026, 0.005), paint, [0, 0.355, 0.056]),
+        part(box(0.008, 0.018, 0.007), materials.shell, [0, 0.355, 0.056]),
+        part(
+          cylinder(0.037, 0.038, 0.019, 20),
+          materials.copper,
+          [-0.035, 0.512, 0.026],
+          [Math.PI / 2, 0, 0],
+        ),
+        part(
+          cylinder(0.029, 0.029, 0.005, 20),
+          materials.shell,
+          [-0.035, 0.512, 0.037],
+          [Math.PI / 2, 0, 0],
+        ),
+        part(box(0.005, 0.022, 0.004), materials.rubber, [-0.03, 0.52, 0.041], [0, 0, -0.51]),
         part(
           new SphereGeometry(0.055, 20, 10, 0, Math.PI * 2, 0, Math.PI / 2),
           paint,
@@ -437,6 +548,21 @@ const welding = (kit: BenchKit): Bench => {
       part(rounded(0.3, 0.018, 0.2, 0.004), materials.steel, [-0.16, 0.009, 0]),
       part(rounded(0.3, 0.018, 0.2, 0.004), materials.steel, [0.16, 0.009, 0]),
       part(rounded(0.024, 0.02, 0.2, 0.008), seam, [0, 0.014, 0]),
+      ...Array.from({ length: 10 }, (_, i) =>
+        part(
+          cylinder(0.01, 0.011, 0.005, 10),
+          materials.copper,
+          [0, 0.024, -0.087 + i * 0.016],
+          [0.3, 0, 0],
+        ),
+      ),
+      ...[-1, 1].flatMap((s) => [
+        part(box(0.063, 0.022, 0.065), clampPaint, [s * 0.284, 0.028, -0.028]),
+        part(cylinder(0.012, 0.012, 0.058, 10), materials.steel, [s * 0.284, 0.056, -0.028]),
+        part(box(0.099, 0.019, 0.029), materials.graphite, [s * 0.262, 0.085, -0.028]),
+        part(cylinder(0.019, 0.018, 0.057, 12), materials.steel, [s * 0.223, 0.048, -0.028]),
+        part(box(0.013, 0.03, 0.056), clampPaint, [s * 0.287, 0.101, -0.012], [0.59, 0, 0]),
+      ]),
       hotBead,
       ...sparks.meshes,
     ],
@@ -460,10 +586,20 @@ const welding = (kit: BenchKit): Bench => {
   const helmet = groupOf(
     [
       part(rounded(0.16, 0.13, 0.13, 0.05), materials.graphite, [0, 0, 0]),
-      part(rounded(0.09, 0.04, 0.01, 0.006), paintOf('#1f4a2e', 0.15, 0.4), [0, 0.02, 0.066]),
+      part(rounded(0.139, 0.077, 0.02, 0.01), materials.rubber, [0, 0.011, 0.057]),
+      part(rounded(0.112, 0.048, 0.009, 0.004), paintOf('#28796d', 0.12, 0.47), [0, 0.011, 0.069]),
+      part(box(0.115, 0.012, 0.052), clampPaint, [0, 0.054, 0.054]),
+      ...[-1, 1].map((s) =>
+        part(
+          cylinder(0.021, 0.021, 0.017, 12),
+          materials.copper,
+          [s * 0.075, 0.012, 0.008],
+          [0, 0, Math.PI / 2],
+        ),
+      ),
     ],
-    [halfWidth - 0.32, top + 0.065, halfDepth - 0.14],
-    [0, -0.5, 0],
+    [-halfWidth + 0.268, top + 0.068, halfDepth - 0.197],
+    [0, 0.56, 0],
   );
 
   const torch = groupOf(
@@ -476,7 +612,7 @@ const welding = (kit: BenchKit): Bench => {
         [0, 0, Math.PI / 2 - 0.3],
       ),
     ],
-    [0.36, top + 0.014, 0.24],
+    [0.43, top + 0.014, 0.068],
     [0, 0.4, 0],
   );
 
@@ -493,8 +629,8 @@ const welding = (kit: BenchKit): Bench => {
       [
         [end - 0.04, top + 0.5, -0.2],
         [end + 0.02, top + 0.3, -0.05],
-        [0.5, top + 0.02, 0.15],
-        [0.42, top + 0.014, 0.22],
+        [0.56, top + 0.022, 0.036],
+        [0.482, top + 0.014, 0.043],
       ],
       0.008,
       paintOf('#8f231c', 0.8, 0),
@@ -503,8 +639,8 @@ const welding = (kit: BenchKit): Bench => {
       [
         [end - 0.04, top + 0.5, -0.06],
         [end - 0.02, top + 0.28, 0.06],
-        [0.52, top + 0.02, 0.2],
-        [0.42, top + 0.014, 0.25],
+        [0.558, top + 0.022, 0.108],
+        [0.482, top + 0.014, 0.056],
       ],
       0.008,
       paintOf('#2a6b33', 0.8, 0),
@@ -512,11 +648,11 @@ const welding = (kit: BenchKit): Bench => {
     torch,
     helmet,
     part(rounded(0.32, 0.08, 0.14, 0.01), paintOf('#c9a13a', 0.5, 0.2), [
-      0.12,
+      0.279,
       0.18,
-      halfDepth - 0.17,
+      halfDepth - 0.138,
     ]),
-    part(cylinder(0.08, 0.07, 0.14, 18), materials.steel, [-0.38, 0.21, halfDepth - 0.2]),
+    part(cylinder(0.08, 0.07, 0.14, 18), materials.steel, [0.542, 0.21, halfDepth - 0.15]),
   ];
 
   let flare = 0;
@@ -548,55 +684,46 @@ const welding = (kit: BenchKit): Bench => {
   };
 };
 
-/** An anti-static mat: teal rubber with a faint grid, a lighter border and a grounding stud. */
-const matSurface = (context: CanvasRenderingContext2D, width: number, height: number) => {
-  context.fillStyle = '#2c6a6e';
-  context.fillRect(0, 0, width, height);
-  context.strokeStyle = 'rgba(255,255,255,0.08)';
-  context.lineWidth = 1;
-
-  for (let x = 0; x < width; x += 16) context.strokeRect(x, -1, 0, height + 2);
-
-  for (let y = 0; y < height; y += 16) context.strokeRect(-1, y, width + 2, 0);
-
-  context.strokeStyle = 'rgba(255,255,255,0.22)';
-  context.lineWidth = 5;
-  context.strokeRect(4, 4, width - 8, height - 8);
-  context.fillStyle = '#c9cdd0';
-  context.beginPath();
-  context.arc(width - 18, 18, 6, 0, Math.PI * 2);
-  context.fill();
-};
-
 /** A circuit board: green, with gold traces, pads and white marks. */
 const boardSurface = (context: CanvasRenderingContext2D, width: number, height: number) => {
-  context.fillStyle = '#1d6b3c';
+  context.fillStyle = '#185d4b';
   context.fillRect(0, 0, width, height);
-  context.strokeStyle = 'rgba(214,190,96,0.9)';
-  context.lineWidth = 2;
+  context.strokeStyle = '#dfa958';
+  context.lineWidth = 2.5;
+  context.lineJoin = 'round';
 
-  for (let trace = 0; trace < 14; trace++) {
-    const [x, y] = [Math.random() * width, Math.random() * height];
-    const turn = Math.random() * width;
-    context.beginPath();
-    context.moveTo(x, y);
-    context.lineTo(turn, y);
-    context.lineTo(turn, Math.random() * height);
-    context.stroke();
+  // Fan each pin out at 45 degrees to a plated via at the edge of the board.
+  for (const side of [-1, 1]) {
+    for (let pin = 0; pin < 8; pin += 1) {
+      const x = width / 2 + side * 46;
+      const y = height / 2 + (pin - 3.5) * 13;
+      const exit = height / 2 + (pin - 3.5) * 21;
+      const turn = x + (42 - Math.abs(exit - y)) * side;
+      const pad = width / 2 + side * 108;
+      context.beginPath();
+      context.moveTo(x, y);
+      context.lineTo(turn, y);
+      context.lineTo(turn + side * Math.abs(exit - y), exit);
+      context.lineTo(pad, exit);
+      context.stroke();
+      context.fillStyle = '#f6d07f';
+      context.fillRect(x - 6, y - 3.5, 12, 7);
+      context.beginPath();
+      context.arc(pad, exit, 6, 0, Math.PI * 2);
+      context.fill();
+      context.fillStyle = '#152d2c';
+      context.beginPath();
+      context.arc(pad, exit, 2.5, 0, Math.PI * 2);
+      context.fill();
+    }
   }
 
-  context.fillStyle = '#e2c462';
-
-  for (let pad = 0; pad < 24; pad++) {
-    context.beginPath();
-    context.arc(Math.random() * width, Math.random() * height, 2.5, 0, Math.PI * 2);
-    context.fill();
-  }
-
-  context.fillStyle = 'rgba(255,255,255,0.7)';
-
-  for (let mark = 0; mark < 5; mark++)
-    context.fillRect(Math.random() * width, Math.random() * height, 10, 2);
+  context.strokeStyle = '#f5f4cd';
+  context.strokeRect(width / 2 - 37, height / 2 - 57, 74, 114);
+  context.fillStyle = '#f5f4cd';
+  context.fillRect(width / 2 - 34, 25, 8, 8);
+  context.font = 'bold 13px monospace';
+  context.fillText('U1', width / 2 - 18, 35);
 };
 
 /** An oscilloscope's screen behind its trace: a dark green grid of eight by six, its middle lines brighter. */
@@ -645,6 +772,52 @@ const traceOf = (points: number, width: number, material: Material) => {
   return { mesh, draw };
 };
 
+/** A counterbalanced magnifier. The task light is a ring beneath the glass. */
+const inspectionArm = ({ materials: m, top }: BenchKit, ivory: Material) => {
+  const pivots = [
+    [0, 0.052, 0],
+    [-0.086, 0.311, 0],
+    [0.132, 0.411, 0.153],
+  ] as const;
+  const lens = groupOf(
+    [
+      part(ring(0.104, 0.022), ivory),
+      part(ring(0.096, 0.008), m.trim, [0, 0, 0.017]),
+      part(cylinder(0.089, 0.089, 0.009, 32), m.clear, [0, 0, 0], [Math.PI / 2, 0, 0]),
+      part(box(0.075, 0.036, 0.042), ivory, [-0.119, 0, 0]),
+      part(box(0.052, 0.023, 0.052), m.graphite, [0.105, 0, 0]),
+    ],
+    [0.245, 0.405, 0.173],
+    [1.1, 0.04, 0.19],
+  );
+
+  return groupOf(
+    [
+      part(cylinder(0.073, 0.085, 0.029, 16), m.graphite, [0, 0.016, 0]),
+      ...pivots.map((at) =>
+        part(cylinder(0.032, 0.032, 0.083, 14), m.steel, at, [0, 0, Math.PI / 2]),
+      ),
+      ...[-1, 1].flatMap((s) => [
+        part(cylinder(0.011, 0.011, 0.276, 10), ivory, [s * 0.023 - 0.043, 0.18, 0], [0, 0, 0.32]),
+        part(
+          cable(
+            [
+              [-0.086, 0.31 + s * 0.017, 0],
+              [0.026, 0.364 + s * 0.017, 0.077],
+              [0.132, 0.411 + s * 0.017, 0.153],
+            ],
+            0.011,
+          ),
+          ivory,
+        ),
+      ]),
+      part(spring(0.014, 0.005, 0.182, 7), m.steel, [-0.043, 0.181, 0.014], [0, 0, 0.32]),
+      lens,
+    ],
+    [-0.202, top, -0.289],
+  );
+};
+
 /**
  * The electronics bench: a teal anti-static mat on a dark top, an oscilloscope at its left end
  * with a live green trace, its probes clipped to a board; circuit boards on the mat, the middle one
@@ -655,8 +828,15 @@ const traceOf = (points: number, width: number, material: Material) => {
  */
 const electronics = (kit: BenchKit): Bench => {
   const { materials, anisotropy, halfWidth, halfDepth, top, lamp } = kit;
-  const mat = surfaceOf(anisotropy, [256, 160], matSurface, { roughness: 0.85, metalness: 0 });
-  const board = surfaceOf(anisotropy, [128, 96], boardSurface, { roughness: 0.5, metalness: 0.2 });
+  const paintOf = paintWith(materials);
+  const mat = surfaceOf(materials.surfaces.rubber, [864, 456], matSurface, {
+    roughness: 0.85,
+    metalness: 0,
+  });
+  const board = surfaceOf(materials.surfaces.enamel, [256, 192], boardSurface, {
+    roughness: 0.5,
+    metalness: 0.2,
+  });
   const casing = paintOf('#d4d1c8', 0.55, 0.1);
   const grid = canvasOf(128, 96);
   scopeGrid(grid.context, 128, 96);
@@ -677,6 +857,16 @@ const electronics = (kit: BenchKit): Bench => {
   const scope = groupOf(
     [
       part(rounded(0.36, 0.24, 0.26, 0.02), casing, [0, 0.12, 0]),
+      ...[-1, 1].flatMap((side) => [
+        part(box(0.02, 0.026, 0.216), materials.rubber, [side * 0.143, 0.014, 0]),
+        ...[0, 1, 2, 3, 4].map((i) =>
+          part(box(0.006, 0.079, 0.012), materials.graphite, [
+            side * 0.18,
+            0.151,
+            -0.073 + i * 0.027,
+          ]),
+        ),
+      ]),
       part(rounded(0.34, 0.22, 0.012, 0.01), materials.graphite, [0, 0.12, 0.126]),
       part(rounded(0.22, 0.16, 0.006, 0.006), materials.rubber, [-0.04, 0.125, 0.131]),
       part(new PlaneGeometry(0.2, 0.15), screen, [-0.04, 0.125, 0.1345]),
@@ -709,6 +899,16 @@ const electronics = (kit: BenchKit): Bench => {
         part(rounded(0.18, 0.006, 0.12, 0.003), board, [0, 0.003, 0]),
         part(box(0.045, 0.008, 0.03), materials.rubber, [-0.03, 0.009, 0.01]),
         part(box(0.025, 0.008, 0.02), materials.rubber, [0.04, 0.009, -0.03]),
+        ...[-1, 1].flatMap((side) =>
+          Array.from({ length: 5 }, (_, i) =>
+            part(box(0.006, 0.005, 0.018), materials.aluminium, [
+              -0.049 + i * 0.0095,
+              0.008,
+              0.01 + side * 0.019,
+            ]),
+          ),
+        ),
+        part(box(0.054, 0.012, 0.008), materials.copper, [0.021, 0.012, 0.055]),
         part(cylinder(0.008, 0.008, 0.02, 10), paintOf('#2b4fd1', 0.4, 0.1), [0.05, 0.016, 0.03]),
         part(
           cylinder(0.006, 0.006, 0.014, 10),
@@ -734,7 +934,7 @@ const electronics = (kit: BenchKit): Bench => {
       part(cylinder(0.004, 0.007, 0.07, 10), materials.steel, [0, 0.025, 0]),
       part(cylinder(0.001, 0.004, 0.02, 8), tip, [0, -0.01, 0]),
     ],
-    [halfWidth - 0.3, top + 0.03, 0.06],
+    [halfWidth - 0.25, top + 0.03, 0.06],
     [0.7, 0, -0.35],
   );
 
@@ -763,16 +963,22 @@ const electronics = (kit: BenchKit): Bench => {
       ),
       part(cylinder(0.022, 0.022, 0.008, 18), materials.rubber, [0, 0.025, 0.025]),
     ],
-    [-halfWidth + 0.14, top, halfDepth - 0.12],
+    [halfWidth - 0.413, top + 0.002, halfDepth - 0.17],
     [0, 0.35, 0],
   );
 
   const parts = [
     ...frameOf(kit, materials.graphite),
+    inspectionArm(kit, casing),
     decalOf(mat, [halfWidth * 2 - 0.12, halfDepth * 2 - 0.12], [0, top + 0.002, 0]),
     scope,
     pcb([0.08, top + 0.003, 0.08], 0.2),
-    pcb([-0.2, top + 0.003, 0.22], -0.4),
+    part(cylinder(0.057, 0.057, 0.079, 18), materials.copper, [0.418, top + 0.052, -0.255]),
+    ...[0.01, 0.094].map((y) =>
+      part(cylinder(0.063, 0.063, 0.012, 18), casing, [0.418, top + y, -0.255]),
+    ),
+    part(cylinder(0.021, 0.021, 0.01, 14), materials.rubber, [0.418, top + 0.099, -0.255]),
+    pcb([-0.1, top + 0.003, 0.24], -0.4),
     pcb([0.26, top + 0.003, -0.18], 0.9),
     cableOf(
       [
@@ -824,14 +1030,14 @@ const electronics = (kit: BenchKit): Bench => {
     meter,
     smoke.anchor,
     part(rounded(0.2, 0.09, 0.14, 0.01), paintOf('#a9aaa6', 0.6, 0.05), [
-      -0.22,
+      0.248,
       0.19,
-      halfDepth - 0.18,
+      halfDepth - 0.15,
     ]),
     part(rounded(0.16, 0.07, 0.12, 0.01), paintOf('#c7b9a3', 0.7, 0), [
-      0.04,
+      0.48,
       0.18,
-      halfDepth - 0.18,
+      halfDepth - 0.15,
     ]),
     cableOf(
       [
@@ -888,32 +1094,46 @@ const electronics = (kit: BenchKit): Bench => {
   };
 };
 
-/** A butcher-block top: strips of wood along its length, each its own tone, with grain and glue lines. */
-const butcherBlock = (context: CanvasRenderingContext2D, width: number, height: number) => {
-  const tones = ['#c8955c', '#b98249', '#d6a56d', '#a9743f', '#c48c52', '#d19b60'];
-  const strips = 10;
-  const each = height / strips;
+/** Three graduated spanners and two handled files hang clear of the loose hammer and vise. */
+const toolRack = ({ materials: m, top }: BenchKit, paint: Material) => {
+  const board = surfaceOf(m.surfaces.enamel, [620, 248], pegboard, {
+    roughness: 0.74,
+    metalness: 0.24,
+  });
 
-  for (let strip = 0; strip < strips; strip++) {
-    context.fillStyle =
-      tones[(strip * 7 + Math.floor(Math.random() * 3)) % tones.length] ?? '#c8955c';
-    context.fillRect(0, strip * each, width, each);
-    context.strokeStyle = 'rgba(90,52,22,0.22)';
-    context.lineWidth = 1;
+  return groupOf(
+    [
+      part(rounded(0.791, 0.307, 0.045, 0.009), m.graphite),
+      part(new PlaneGeometry(0.76, 0.291), board, [0, 0, 0.024]),
+      part(box(0.781, 0.019, 0.063), paint, [0, 0.154, 0.004]),
+      part(box(0.732, 0.006, 0.012), m.trim, [0, 0.143, 0.03]),
+      ...[-1, 1].map((side) =>
+        part(box(0.035, 0.247, 0.054), m.steel, [side * 0.351, -0.068, -0.004]),
+      ),
+      ...[0, 1, 2].flatMap((i) => {
+        const x = -0.275 + i * 0.124;
+        const size = 0.185 - i * 0.026;
 
-    for (let grain = 0; grain < 6; grain++) {
-      const y = strip * each + Math.random() * each;
-      context.beginPath();
-      context.moveTo(0, y);
-
-      for (let x = 0; x <= width; x += 32) context.lineTo(x, y + Math.sin(x * 0.02 + grain) * 2);
-
-      context.stroke();
-    }
-
-    context.fillStyle = 'rgba(70,40,16,0.5)';
-    context.fillRect(0, strip * each, width, 1.5);
-  }
+        return [
+          part(cylinder(0.008, 0.008, 0.048, 8), m.copper, [x, 0.103, 0.037], [Math.PI / 2, 0, 0]),
+          part(ring(0.021, 0.007), m.aluminium, [x, 0.092, 0.048]),
+          part(box(0.021, size - 0.038, 0.014), m.aluminium, [x, 0.09 - size / 2, 0.048]),
+          part(
+            ring(0.027, 0.009, Math.PI * 1.48),
+            m.aluminium,
+            [x, 0.092 - size, 0.048],
+            [0, 0, -0.735],
+          ),
+        ];
+      }),
+      ...[0.14, 0.249].flatMap((x, i) => [
+        part(cylinder(0.009, 0.009, 0.131, 8), m.steel, [x, -0.041, 0.05]),
+        part(cylinder(0.024, 0.024, 0.104, 10), i === 0 ? m.leather : paint, [x, 0.064, 0.05]),
+        part(box(0.074, 0.019, 0.047), m.rubber, [x, 0.007, 0.041]),
+      ]),
+    ],
+    [-0.296, top + 0.192, -0.391],
+  );
 };
 
 /**
@@ -924,11 +1144,19 @@ const butcherBlock = (context: CanvasRenderingContext2D, width: number, height: 
  * press spins up and drills.
  */
 const assembly = (kit: BenchKit): Bench => {
-  const { materials, anisotropy, halfWidth, halfDepth, top, lamp } = kit;
-  const wood = surfaceOf(anisotropy, [512, 256], butcherBlock, { roughness: 0.62, metalness: 0 });
+  const { materials, halfWidth, halfDepth, top, lamp } = kit;
+  const paintOf = paintWith(materials);
+  const wood = surfaceOf(tiled(materials.surfaces.walnut, 2, 1), [768, 420], butcherBlock, {
+    roughness: 0.62,
+    metalness: 0,
+  });
   const castBlue = paintOf('#2f5d8c', 0.45, 0.35);
   const machineGreen = paintOf('#4f7a63', 0.42, 0.35);
-  const timber = paintOf('#d8b07a', 0.7, 0);
+  const timber = new MeshStandardMaterial({
+    ...materials.surfaces.walnut,
+    color: '#ffd6a1',
+    roughness: 0.82,
+  });
 
   const handle = apart(
     groupOf(
@@ -952,13 +1180,15 @@ const assembly = (kit: BenchKit): Bench => {
       part(rounded(0.14, 0.07, 0.05, 0.008), timber, [0, 0.14, 0.085]),
       handle,
     ],
-    [-halfWidth + 0.2, top, halfDepth - 0.24],
+    [-halfWidth + 0.2, top, -0.128],
   );
 
   const spindle = groupOf([
     part(cylinder(0.018, 0.018, 0.06, 14), materials.steel, [0, -0.03, 0]),
     part(cylinder(0.024, 0.016, 0.05, 14), materials.graphite, [0, -0.08, 0]),
-    part(cylinder(0.004, 0.004, 0.08, 8), materials.steel, [0, -0.14, 0]),
+    part(cylinder(0.005, 0.005, 0.08, 8), materials.steel, [0, -0.14, 0]),
+    part(spring(0.005, 0.003, 0.056, 4), materials.graphite, [0, -0.148, 0]),
+    part(cylinder(0.022, 0.022, 0.007, 14), materials.copper, [0, -0.095, 0]),
   ]);
   const quill = apart(groupOf([spindle], [0, 0.6, 0.04]));
   const feed = apart(
@@ -967,13 +1197,13 @@ const assembly = (kit: BenchKit): Bench => {
         groupOf(
           [
             part(cylinder(0.005, 0.005, 0.1, 8), materials.steel, [0, 0.05, 0]),
-            part(ball(0.012), materials.rubber, [0, 0.1, 0]),
+            part(ball(0.018), materials.leather, [0, 0.1, 0]),
           ],
           [0, 0, 0],
           [(spoke * Math.PI * 2) / 3, 0, 0],
         ),
       ),
-      [0.085, 0.64, -0.02],
+      [0.116, 0.64, -0.02],
     ),
   );
   const press = groupOf(
@@ -982,6 +1212,24 @@ const assembly = (kit: BenchKit): Bench => {
       part(cylinder(0.025, 0.025, 0.72, 16), materials.steel, [0, 0.39, -0.12]),
       part(cylinder(0.1, 0.1, 0.02, 24), machineGreen, [0, 0.28, 0.02]),
       part(rounded(0.05, 0.03, 0.12, 0.008), machineGreen, [0, 0.28, -0.07]),
+      part(cylinder(0.036, 0.036, 0.056, 14), materials.graphite, [0, 0.28, -0.12]),
+      part(rounded(0.129, 0.079, 0.105, 0.008), timber, [0, 0.329, 0.035]),
+      part(cylinder(0.008, 0.008, 0.003, 10), materials.rubber, [0, 0.369, 0.04]),
+      ...[-1, 1].map((s) => part(box(0.018, 0.018, 0.089), castBlue, [s * 0.071, 0.3, 0.037])),
+      part(cylinder(0.034, 0.039, 0.034, 12), materials.rubber, [0, 0.581, 0.04]),
+      part(rounded(0.093, 0.08, 0.012, 0.005), materials.graphite, [0, 0.66, 0.1]),
+      part(
+        cylinder(0.022, 0.024, 0.015, 14),
+        materials.fault,
+        [0, 0.665, 0.111],
+        [Math.PI / 2, 0, 0],
+      ),
+      ...[-1, 1].flatMap((side) => [
+        part(box(0.008, 0.019, 0.254), materials.copper, [side * 0.078, 0.732, -0.043]),
+        ...[0, 1, 2, 3].map((i) =>
+          part(box(0.006, 0.05, 0.011), materials.rubber, [side * 0.076, 0.655, -0.14 + i * 0.024]),
+        ),
+      ]),
       part(rounded(0.15, 0.15, 0.28, 0.03), machineGreen, [0, 0.66, -0.04]),
       part(
         cylinder(0.06, 0.06, 0.14, 20),
@@ -990,6 +1238,12 @@ const assembly = (kit: BenchKit): Bench => {
         [Math.PI / 2, 0, 0],
       ),
       part(rounded(0.16, 0.05, 0.32, 0.02), machineGreen, [0, 0.76, -0.06]),
+      part(
+        cylinder(0.025, 0.031, 0.049, 14),
+        materials.aluminium,
+        [0.097, 0.64, -0.02],
+        [0, 0, Math.PI / 2],
+      ),
       quill,
       feed,
       beaconOf(materials, lamp, [0, 0.785, 0.04]),
@@ -1011,7 +1265,7 @@ const assembly = (kit: BenchKit): Bench => {
         [0, 0, Math.PI / 2],
       ),
     ],
-    [-0.02, top, 0.2],
+    [0.239, top, 0.118],
     [0, -0.08, 0],
   );
 
@@ -1043,11 +1297,12 @@ const assembly = (kit: BenchKit): Bench => {
         part(box(0.02, 0.03, 0.006), materials.steel, [side * 0.1, 0.1, 0.072]),
       ),
     ],
-    [0.1, 0.14, halfDepth - 0.2],
+    [0.362, 0.14, halfDepth - 0.146],
   );
 
   const parts = [
     ...frameOf(kit, wood),
+    toolRack(kit, castBlue),
     vise,
     press,
     tray,
@@ -1115,6 +1370,80 @@ const vaseAt = (share: number) =>
   share * 0.006 +
   (share > 0.85 ? (share - 0.85) * 0.12 : 0);
 
+/** A continuous strand. Pay it out one cross-section at a time, with the nozzle and bed
+ * tracing the very same curve. The tube has one draw call even with the entire vase visible. */
+const vaseOf = (material: Material, bed: number) => {
+  const turns = 16;
+  const steps = turns * 36;
+  const sides = 6;
+  const pitch = 0.011;
+  const path = new CatmullRomCurve3(
+    Array.from({ length: steps + 1 }, (_, i) => {
+      const t = i / steps;
+      const angle = t * turns * Math.PI * 2;
+      const radius = vaseAt(t);
+
+      return new Vector3(
+        Math.cos(angle) * radius,
+        bed + 0.006 + t * turns * pitch,
+        Math.sin(angle) * radius,
+      );
+    }),
+  );
+  path.arcLengthDivisions = steps * 2;
+  const tube = new TubeGeometry(path, steps, pitch * 0.58, sides, false);
+  tube.setDrawRange(0, 0);
+  const tip = new Vector3();
+
+  return {
+    mesh: part(tube, material),
+    draw: (progress: number) => {
+      tube.setDrawRange(0, Math.floor(steps * progress) * sides * 6);
+
+      return path.getPointAt(progress, tip);
+    },
+  };
+};
+
+/** The Bowden tube is fixed at the spool. Two relative morphs let the loose end travel
+ * with the carriage in X and Y, keeping the hose round without remeshing it. */
+const feederOf = (material: Material) => {
+  const path = new CatmullRomCurve3([
+    new Vector3(0, 0.64, 0.006),
+    new Vector3(0, 0.586, 0.103),
+    new Vector3(0.13, 0.476, 0.071),
+    new Vector3(0.095, 0.321, 0.015),
+    new Vector3(0, 0.169, 0),
+  ]);
+  const hose = new TubeGeometry(path, 28, 0.007, 6);
+  const uv = hose.getAttribute('uv');
+  const bend = (x: number, y: number) => {
+    const delta = new BufferAttribute(new Float32Array(uv.count * 3), 3);
+
+    for (let i = 0; i < uv.count; i++) {
+      const u = uv.getX(i);
+      const share = u * u * (3 - 2 * u);
+      delta.setXYZ(i, x * share, y * share, 0);
+    }
+
+    return delta;
+  };
+
+  hose.morphTargetsRelative = true;
+  hose.morphAttributes.position = [bend(1, 0), bend(0, 1)];
+  const mesh = apart(part(hose, material));
+
+  return {
+    mesh,
+    follow: (x: number, y: number) => {
+      const bends = mesh.morphTargetInfluences;
+      if (bends === undefined) return;
+      bends[0] = x;
+      bends[1] = y - 0.169;
+    },
+  };
+};
+
 /**
  * The printing bench: an aluminium-plated top with a 3D printer at its left end, its head tracing
  * each layer of a bright orange vase that grows layer by layer while a robot works, its fan
@@ -1124,33 +1453,30 @@ const vaseAt = (share: number) =>
  */
 const printing = (kit: BenchKit): Bench => {
   const { materials, inks, anisotropy, halfWidth, halfDepth, top, lamp } = kit;
+  const paintOf = paintWith(materials);
   const filament = paintOf('#ff6a2b', 0.42, 0.05);
-  const sheet = paintOf('#a88b4c', 0.5, 0.35);
+  const sheet = surfaceOf(materials.surfaces.brushed, [336, 288], printBed, {
+    roughness: 0.54,
+    metalness: 0.42,
+  });
   const fan = glowOf('#5fb8ff', 1.4, '#0e1620');
   const nozzle = glowOf('#ff7a2a', 0.4, '#8a6a2a');
   const screenCanvas = canvasOf(128, 56);
   const screenMaterial = canvasMaterial(screenCanvas.canvas, anisotropy, 0.9);
   drawPrinterScreen(screenCanvas.context, inks.mono, 0);
-  const layers = 16;
-  const layerHeight = 0.011;
   const [bedTop, wide, deep, tall] = [0.09, 0.42, 0.38, 0.52];
-
-  const print = Array.from({ length: layers }, (_, layer) => {
-    const radius = vaseAt(layer / (layers - 1));
-    const mesh = part(cylinder(radius, radius, layerHeight * 0.92, 28), filament, [
-      0,
-      bedTop + layerHeight * (layer + 0.5),
-      0,
-    ]);
-    mesh.visible = false;
-
-    return mesh;
-  });
+  const print = vaseOf(filament, bedTop);
+  const feeder = feederOf(filament);
   const bed = apart(
-    groupOf([part(rounded(0.32, 0.012, 0.28, 0.006), sheet, [0, bedTop - 0.006, 0]), ...print]),
+    groupOf([part(rounded(0.32, 0.012, 0.28, 0.006), sheet, [0, bedTop - 0.006, 0]), print.mesh]),
   );
   const head = groupOf([
-    part(rounded(0.07, 0.07, 0.06, 0.012), materials.graphite, [0, 0.04, 0]),
+    part(rounded(0.082, 0.07, 0.06, 0.012), materials.graphite, [0, 0.04, 0]),
+    part(box(0.084, 0.011, 0.046), filament, [0, 0.071, 0]),
+    part(cylinder(0.012, 0.013, 0.015, 12), materials.copper, [0, 0.081, 0]),
+    ...[-1, 1].map((s) =>
+      part(box(0.006, 0.027, 0.006), materials.aluminium, [s * 0.03, 0.04, 0.031]),
+    ),
     part(cylinder(0.018, 0.018, 0.004, 18), fan, [0, 0.04, 0.031], [Math.PI / 2, 0, 0]),
     part(ring(0.02, 0.004), materials.graphite, [0, 0.04, 0.033]),
     part(cylinder(0.003, 0.01, 0.022, 12), nozzle, [0, -0.002, 0]),
@@ -1174,6 +1500,15 @@ const printing = (kit: BenchKit): Bench => {
           [0, 0, Math.PI / 2],
         ),
         part(cylinder(0.068, 0.068, 0.058, 28), filament, [0, 0, 0], [0, 0, Math.PI / 2]),
+        ...[-1, 1].flatMap((s) => [
+          part(
+            cylinder(0.029, 0.029, 0.012, 16),
+            materials.steel,
+            [s * 0.04, 0, 0],
+            [0, 0, Math.PI / 2],
+          ),
+          part(box(0.005, 0.033, 0.011), filament, [s * 0.038, 0.05, 0]),
+        ]),
       ],
       [0, tall + 0.11, -0.06],
     ),
@@ -1201,6 +1536,30 @@ const printing = (kit: BenchKit): Bench => {
         part(box(0.012, 0.1, 0.02), materials.graphite, [side * 0.045, tall + 0.11, -0.06]),
       ),
       spool,
+      feeder.mesh,
+      ...[-1, 1].flatMap((side) => [
+        part(cylinder(0.008, 0.008, tall, 10), materials.steel, [
+          side * 0.179,
+          tall / 2 + 0.06,
+          -0.043,
+        ]),
+        part(box(0.013, tall, 0.021), materials.graphite, [
+          side * 0.193,
+          tall / 2 + 0.06,
+          deep / 2,
+        ]),
+        part(rounded(0.065, 0.05, 0.067, 0.008), filament, [(side * wide) / 2, 0.069, deep / 2]),
+        part(box(0.054, 0.04, 0.052), filament, [(side * wide) / 2, 0.58, deep / 2]),
+      ]),
+      part(box(wide - 0.055, 0.01, 0.017), materials.trim, [0, tall + 0.04, deep / 2 - 0.005]),
+      ...Array.from({ length: 6 }, (_, i) =>
+        part(
+          box(0.009, 0.031, 0.006),
+          materials.rubber,
+          [-0.188 + i * 0.022, 0.031, deep / 2 + 0.02],
+          [0, 0, -0.25],
+        ),
+      ),
       part(rounded(0.06, 0.05, 0.05, 0.01), materials.graphite, [
         wide / 2 - 0.05,
         tall + 0.1,
@@ -1215,8 +1574,8 @@ const printing = (kit: BenchKit): Bench => {
   );
 
   const prints = [
-    part(rounded(0.06, 0.06, 0.06, 0.012), materials.blue, [halfWidth - 0.42, top + 0.03, 0.18]),
-    part(cylinder(0.025, 0.035, 0.09, 20), filament, [halfWidth - 0.3, top + 0.045, 0.22]),
+    part(rounded(0.06, 0.06, 0.06, 0.012), materials.blue, [halfWidth - 0.409, top + 0.044, 0.164]),
+    part(cylinder(0.025, 0.035, 0.09, 20), filament, [halfWidth - 0.38, top + 0.059, 0.273]),
     groupOf(
       [
         part(rounded(0.05, 0.05, 0.04, 0.01), paintOf('#3fae6a', 0.45, 0.05), [0, 0.025, 0]),
@@ -1224,7 +1583,7 @@ const printing = (kit: BenchKit): Bench => {
         part(ball(0.006), materials.rubber, [-0.01, 0.072, 0.018]),
         part(ball(0.006), materials.rubber, [0.01, 0.072, 0.018]),
       ],
-      [halfWidth - 0.2, top, 0.12],
+      [halfWidth - 0.194, top + 0.014, 0.01],
       [0, -0.4, 0],
     ),
   ];
@@ -1235,7 +1594,7 @@ const printing = (kit: BenchKit): Bench => {
       part(cylinder(0.068, 0.068, 0.05, 28), paintOf('#f2f0ea', 0.45, 0), [0, 0.033, 0]),
       part(cylinder(0.08, 0.08, 0.008, 28), materials.graphite, [0, 0.062, 0]),
     ],
-    [halfWidth - 0.2, top, -0.2],
+    [halfWidth - 0.2, top + 0.014, -0.2],
   );
 
   const scraper = groupOf(
@@ -1243,11 +1602,11 @@ const printing = (kit: BenchKit): Bench => {
       part(box(0.06, 0.003, 0.05), materials.steel, [0.05, 0.002, 0]),
       part(rounded(0.08, 0.018, 0.026, 0.008), materials.blue, [-0.02, 0.009, 0]),
     ],
-    [halfWidth - 0.44, top, -0.06],
+    [halfWidth - 0.44, top + 0.014, -0.06],
     [0, 0.6, 0],
   );
 
-  const shelfSpools = [-0.25, 0, 0.25].map((x, index) =>
+  const shelfSpools = [0.184, 0.353, 0.522].map((x, index) =>
     groupOf(
       [
         part(
@@ -1262,14 +1621,15 @@ const printing = (kit: BenchKit): Bench => {
           [0, 0, 0],
           [Math.PI / 2, 0, 0],
         ),
+        part(ring(0.062, 0.008), materials.graphite, [0, 0, 0.024]),
         part(
-          cylinder(0.07, 0.07, 0.008, 24),
-          materials.graphite,
-          [0, 0, 0.026],
+          cylinder(0.023, 0.023, 0.014, 12),
+          materials.steel,
+          [0, 0, 0.025],
           [Math.PI / 2, 0, 0],
         ),
       ],
-      [x, 0.21, halfDepth - 0.18],
+      [x, 0.21, halfDepth - 0.112],
     ),
   );
 
@@ -1297,7 +1657,7 @@ const printing = (kit: BenchKit): Bench => {
     ),
   ];
 
-  let [progress, done, angle, hop, percent] = [0.35, 0, 0, 0, -1];
+  let [progress, done, hop, percent] = [0.35, 0, 0, -1];
 
   return {
     parts,
@@ -1308,20 +1668,14 @@ const printing = (kit: BenchKit): Bench => {
         if (done > 2.5) [progress, done] = [0, 0];
       } else progress = Math.min(1, progress + seconds * working * 0.05);
 
-      const shown = Math.floor(progress * layers);
-      print.forEach((layer, index) => {
-        layer.visible = index < shown;
-      });
-
-      const share = Math.min(1, shown / (layers - 1));
-      const radius = vaseAt(share);
-      angle += seconds * (working > 0.2 && progress < 1 ? 9 : 0);
+      const tip = print.draw(progress);
       hop = Math.max(0, hop - seconds * 1.6);
       const home = hop > 0 ? Math.sin(hop * Math.PI) : 0;
-      head.position.x = (1 - home) * Math.cos(angle) * radius - home * (wide / 2 - 0.06);
-      bed.position.z = -(1 - home) * Math.sin(angle) * radius;
-      gantry.position.y = bedTop + shown * layerHeight + 0.004 + home * 0.08;
-      spool.rotation.x -= seconds * (working > 0.2 ? 0.8 : 0);
+      head.position.x = (1 - home) * tip.x - home * (wide / 2 - 0.06);
+      bed.position.z = -(1 - home) * tip.z;
+      gantry.position.y = tip.y + 0.019 + home * 0.08;
+      feeder.follow(head.position.x, gantry.position.y + 0.084);
+      spool.rotation.x -= seconds * working * (progress < 1 ? 0.8 : 0);
       fan.emissiveIntensity = 0.8 + working * 2.2;
       nozzle.emissiveIntensity = 0.3 + working * 1.6;
 
@@ -1407,7 +1761,7 @@ export const benchOf = (kind: BenchKind, kit: BenchKit): PokedBench => {
   let [pokedAt, poked, lit] = [-10, false, false];
 
   return {
-    parts: [...bench.parts, lights.mesh],
+    parts: [...bench.parts, benchTrim(kind, kit), lights.mesh],
     animate: (time, working, seconds) => {
       bench.animate(time, working, seconds);
 

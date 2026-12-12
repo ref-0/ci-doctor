@@ -5,7 +5,7 @@ import type { Say } from './drawings';
  * A sound the workshop makes, by what made it: an arm lifting a build or setting it down, the gate
  * starting a check and how it ends, the cache press's stamp, the kicker, a build landing in the
  * bin, the bin's elevator starting down, a switch thrown and the lights coming on or going off, a
- * robot's voice, a skill's book taken to read, the money catching fire and the fire put out, an upgrade seated or broken by
+ * robot's voice, two gloves clapping, a skill's book taken to read, the money catching fire and the fire put out, an upgrade seated or broken by
  * new code, and ci-doctor's cheer when the line is fixed.
  */
 export type Cue =
@@ -26,6 +26,7 @@ export type Cue =
   | 'lightsOn'
   | 'lightsOff'
   | 'voice'
+  | 'clap'
   | 'fit'
   | 'break'
   | 'cheer';
@@ -122,6 +123,11 @@ export interface Sounds {
  * squeaking; and a robot's feet skidding on spilled oil.
  */
 export type Extra =
+  | 'swoop'
+  | 'joint'
+  | 'brake'
+  | 'roll'
+  | 'doors'
   | 'thud'
   | 'strike'
   | 'button'
@@ -562,6 +568,11 @@ export const soundsOf = (radioAt: number): Sounds => {
       case 'voice':
         if (heard.say !== undefined) voice(x, heard.say, heard.robot ?? 0);
         break;
+      case 'clap':
+        thump(x, 0.075, 320);
+        hiss(x, { filter: 'bandpass', frequency: 1900, seconds: 0.055, level: 0.08 });
+        ring(x, 1150, 0.008);
+        break;
       case 'fit':
         hiss(x, { filter: 'highpass', frequency: 3800, seconds: 0.02, level: 0.06 });
         thump(x, 0.09, 200);
@@ -591,6 +602,50 @@ export const soundsOf = (radioAt: number): Sounds => {
     if (!playing) return;
 
     switch (sound) {
+      case 'swoop':
+        hiss(x, { filter: 'bandpass', frequency: 960, seconds: 0.47, level: 0.095, q: 0.63 });
+        blip(x, { from: 417, to: 96, seconds: 0.31, level: 0.029 });
+        break;
+      case 'joint':
+        thump(x, 0.078, 133);
+        blip(x, { from: 158, to: 64, seconds: 0.12, level: 0.062, after: 0.065 });
+        hiss(x, {
+          filter: 'bandpass',
+          frequency: 2160,
+          seconds: 0.119,
+          level: 0.047,
+          after: 0.064,
+        });
+        break;
+      case 'brake':
+        hiss(x, { filter: 'bandpass', frequency: 2281, seconds: 0.94, level: 0.082, q: 0.8 });
+        blip(x, { from: 1134, to: 846, seconds: 1.24, level: 0.016, wobble: 7 });
+        blip(x, { from: 543, to: 371, seconds: 0.81, level: 0.014, after: 0.23, wobble: 4 });
+        break;
+      case 'roll':
+        blip(x, {
+          type: 'triangle',
+          from: 67,
+          to: 116,
+          seconds: 1.88,
+          level: 0.098,
+          filter: 490,
+          wobble: 2,
+        });
+        hiss(x, { filter: 'lowpass', frequency: 543, seconds: 1.81, level: 0.193 });
+        break;
+      case 'doors':
+        for (const [from, after] of [
+          [784, 0],
+          [659, 0.168],
+        ] as const) {
+          blip(x, { from, after, seconds: 0.74, level: 0.04 * loud });
+          blip(x, { from: from * 2.018, after, seconds: 0.38, level: 0.009 * loud });
+        }
+
+        hiss(x, { filter: 'bandpass', frequency: 1431, seconds: 0.53, level: 0.089, after: 0.056 });
+        blip(x, { from: 157, to: 94, seconds: 0.15, level: 0.081, after: 0.42 * loud });
+        break;
       case 'thud':
         thump(x, 0.22 * loud, 90);
         break;

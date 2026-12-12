@@ -191,7 +191,7 @@ const fragmentShader = `
 
     vec2 star = vec2(skyX * 3.0, skyV * 9.0);
     float twinkle = 0.7 + 0.3 * sin(time * 1.7 + hash(floor(star)) * 40.0);
-    float lit = step(0.93, hash(floor(star))) * smoothstep(0.2, 0.05, length(fract(star) - 0.5));
+    float lit = step(0.93, hash(floor(star))) * (1.0 - smoothstep(0.05, 0.2, length(fract(star) - 0.5)));
     color += vec3(0.75, 0.8, 1.0) * lit * twinkle * (1.0 - day) * 0.8;
 
     float cloud = texture2D(clouds, vec2(skyX / ${far.span.toFixed(1)} + drift, skyV)).a;
@@ -200,12 +200,12 @@ const fragmentShader = `
 
     vec2 at = vec2(skyX, skyV * 3.5) - vec2(plane.x, plane.y * 3.5);
     float along = at.x * plane.z;
-    float body = smoothstep(0.1, 0.05, abs(at.y) + max(abs(along) - 0.26, 0.0));
+    float body = 1.0 - smoothstep(0.05, 0.1, abs(at.y) + max(abs(along) - 0.26, 0.0));
     float wide = 0.08 - along * 0.025;
-    float trail = smoothstep(wide, wide * 0.3, abs(at.y)) * step(along, -0.3) * exp(along * 0.3);
+    float trail = (1.0 - smoothstep(wide * 0.3, wide, abs(at.y))) * step(along, -0.3) * exp(along * 0.3);
     color = mix(color, vec3(1.0), trail * 0.75 * day * plane.w);
     color = mix(color, mix(vec3(0.02, 0.03, 0.05), vec3(0.22, 0.25, 0.3), day), body * plane.w);
-    float blink = step(0.7, fract(time * 1.1)) * smoothstep(0.09, 0.0, length(at));
+    float blink = step(0.7, fract(time * 1.1)) * (1.0 - smoothstep(0.0, 0.09, length(at)));
     color += vec3(1.0, 0.3, 0.25) * blink * plane.w * (1.0 - day) * 2.0;
 
     vec4 farther = texture2D(rooftops, vec2(fartherX / ${far.span.toFixed(1)} + 0.43, cityV * 1.4 - 0.02));
@@ -221,15 +221,19 @@ const fragmentShader = `
     float seed = hash(id);
     float period = 14.0 + seed * 40.0;
     float on = step(hash(id + floor(time / period + seed)), 0.38);
-    vec3 windows = mix(vec3(1.0, 0.72, 0.42) * on * (0.6 + 0.4 * seed), block * 0.7, day);
+    vec3 lamp = mix(vec3(1.0, 0.68, 0.34), vec3(0.49, 0.75, 1.0), step(0.74, hash(id + 17.0)));
+    vec3 windows = mix(lamp * on * (0.6 + 0.4 * seed), block * (0.63 + 0.22 * seed), day);
     float solid = smoothstep(0.4, 0.6, near.a);
     color = mix(color, mix(block, windows, pane), solid);
 
     float edge = min(min(place.x, 1.0 - place.x), min(place.y, 1.0 - place.y));
     color *= mix(0.8, 1.0, smoothstep(0.0, 0.08, edge));
-    float sweep = place.x * 0.55 + place.y * 0.45;
-    float sheen = smoothstep(0.42, 0.5, sweep) * smoothstep(0.62, 0.5, sweep);
-    color += vec3(sheen) * mix(0.02, 0.1, day);
+    // The twin reflections slide with the viewing angle. Glass catches more light at a slant.
+    float sweep = place.x * 0.55 + place.y * 0.45 + slope * 0.14;
+    float sheen = smoothstep(0.42, 0.5, sweep) * (1.0 - smoothstep(0.5, 0.62, sweep));
+    sheen += 0.4 * (1.0 - smoothstep(0.006, 0.023, abs(sweep - 0.64)));
+    float grazing = pow(1.0 - abs(normalize(look).z), 3.0);
+    color += vec3(0.69, 0.86, 1.0) * (sheen + grazing) * mix(0.023, 0.12, day);
 
     gl_FragColor = vec4(color * mix(0.55, 0.85, day), 1.0);
   }

@@ -31,7 +31,7 @@ export const stop = {
   arch: 2.05,
   tunnel: 3.2,
   ceiling: 2.5,
-  chute: { x: 1.5, z: -0.4, mouth: 2.5, holds: 6.5 },
+  chute: { x: 1.5, z: -0.4, mouth: 2.5, holds: 6.5, floor: 2.2, entry: bin.top - 0.198 },
 } as const;
 
 /**
@@ -52,6 +52,7 @@ export const rail = {
   stands: 5,
   shut: 1.6,
   halfCar: 2.4,
+  cab: { x: 1.893, z: 0.249 },
   doors: [-1.2, 1.2],
   first: 2.4,
   next: 53,
@@ -65,7 +66,7 @@ export const stride = {
   turns: 2.6,
   reach: 0.3,
   pull: 18,
-  chute: 9,
+  chute: 6.4,
   lies: 0.7,
   rises: 0.5,
 } as const;
@@ -111,6 +112,10 @@ export const sayingOf = (line: string) => line.length * speech.letter + speech.h
 
 /** What the scene hears from the stop, to sound and show: a landing, a train's rumble in, its doors, their slam on the rider, its leaving, a build boarding, a trip round the tunnel, the keeper's shove and its stamp, and the chute's pull. */
 export type Heard =
+  | 'release'
+  | 'swoop'
+  | 'joint'
+  | 'brake'
   | 'land'
   | 'rumble'
   | 'doors'
@@ -223,9 +228,9 @@ export interface Limbo {
 /** Where the keeper stands across the platform: inside the train's door, and out on the platform in front of it. */
 const steps = { aboard: stop.rails + 0.5, out: stop.edge + 0.75 } as const;
 
-/** The keeper as it rides: aboard, by the train's first door, having stepped off at none of its calls. */
+/** The keeper starts its shift at the controls, looking down the line. */
 const aboard = () => ({
-  heading: 0,
+  heading: Math.PI / 2,
   act: 'aboard' as const,
   for: 0,
   door: rail.doors[0] ?? 0,
@@ -338,6 +343,7 @@ export const descend = (limbo: Limbo, high: number) => {
   limbo.fallen = 0;
   limbo.slipped = 0;
   limbo.freight = freightOf(limbo);
+  limbo.heard.push('release');
 };
 
 /** Gives up on the stop, as the visitor's Escape does: the rider goes back up at once, unstamped. */
@@ -401,8 +407,8 @@ const turnBetween = (from: number, to: number) => {
   return turn - Math.PI * 2 * Math.round(turn / (Math.PI * 2));
 };
 
-/** Turns a rider toward a place, at most `rate` radians a second. */
-const turnToward = (rider: Rider, to: Spot, rate: number, seconds: number) => {
+/** Turns toward a place, at most `rate` radians a second. */
+const turnToward = (rider: Rider | Keeper, to: Spot, rate: number, seconds: number) => {
   const toward = Math.atan2(to.x - rider.position.x, to.z - rider.position.z);
   const turn = turnBetween(rider.heading, toward);
   rider.heading += Math.sign(turn) * Math.min(Math.abs(turn), rate * seconds);
@@ -413,7 +419,7 @@ const watchedBy = (limbo: Limbo): Spot => {
   const { keeper, train } = limbo;
   if (keeper.act !== 'aboard') return keeper.position;
 
-  const along = train.phase === 'away' ? -stop.halfLength : train.x;
+  const along = train.phase === 'away' ? -stop.halfLength : train.x + rail.cab.x;
 
   return { x: Math.max(-stop.halfLength, along), z: stop.rails };
 };
@@ -523,7 +529,11 @@ const stepRider = (limbo: Limbo, rider: Rider, seconds: number) => {
   switch (rider.act) {
     case 'falling': {
       velocity.y = Math.max(-stride.chute, velocity.y - stride.pull * seconds);
+      const before = Math.floor(limbo.fallen / stop.chute.floor);
       limbo.fallen -= velocity.y * seconds;
+
+      if (position.y > stop.ceiling && Math.floor(limbo.fallen / stop.chute.floor) !== before)
+        limbo.heard.push('swoop');
 
       if (!limbo.ready && position.y <= stop.chute.holds) {
         limbo.slipped -= velocity.y * seconds;
@@ -553,8 +563,10 @@ const stepRider = (limbo: Limbo, rider: Rider, seconds: number) => {
       return;
     case 'led': {
       const was = { ...position };
-      const there = walkTo(position, shove.mark, stride.pace * 0.6 * seconds);
-      turnToward(rider, there ? watchedBy(limbo) : shove.mark, stride.turns, seconds);
+      // Sidestep to the mark while watching the tunnel. Looking along the walk would turn
+      // the visitor into the near wall and then spin them back round as the train arrives.
+      walkTo(position, shove.mark, stride.pace * 0.6 * seconds);
+      turnToward(rider, watchedBy(limbo), stride.turns, seconds);
       velocity.x = (position.x - was.x) / seconds;
       velocity.z = (position.z - was.z) / seconds;
 
@@ -653,14 +665,31 @@ const board = (limbo: Limbo, seconds: number) => {
   sliding.forEach((each) => {
     each.for += seconds;
     const share = Math.min(1, each.for / 0.7);
-    const eased = share * share * (3 - 2 * share);
+    const along = Math.min(1, share / 0.54);
+    const across = Math.max(0, (share - 0.42) / 0.58);
+    const eased = along * along * (3 - 2 * along);
     const doors = doorsAt(train);
     const door = doors.reduce((near, x) =>
       Math.abs(x - each.from.x) < Math.abs(near - each.from.x) ? x : near,
     );
     each.at.x = each.from.x + (door - each.from.x) * eased;
     each.at.y = each.from.y + (crate * 0.75 - each.from.y) * eased;
-    each.at.z = each.from.z + (stop.rails + 0.2 - each.from.z) * eased;
+    each.at.z = each.from.z + (stop.rails + 0.2 - each.from.z) * across * across * (3 - 2 * across);
+
+    // The first six settle on the rack behind the middle window, the rest in the hold.
+    const slot = limbo.freight.indexOf(each);
+
+    if (slot < 6) {
+      const stowing = Math.max(0, Math.min(1, (each.for - 0.7) / 0.36));
+      const moved = stowing * stowing * (3 - 2 * stowing);
+      const bay = Math.floor(slot / 2);
+      const offset = bay === 2 ? 0 : (bay * 2 - 1) * 0.439;
+      each.at.x += (train.x + offset - each.at.x) * moved;
+      each.at.y += (0.396 + (slot % 2) * crate - each.at.y) * moved;
+      each.at.z += (stop.rails - 0.406 - each.at.z) * moved;
+
+      if (stowing < 1) return;
+    }
 
     if (share >= 1) each.state = 'aboard';
   });
@@ -796,11 +825,28 @@ const stepKeeper = (limbo: Limbo, seconds: number) => {
   };
 
   const doorway = { x: train.x + keeper.door, z: steps.aboard };
+  const controls = { x: train.x + rail.cab.x, z: stop.rails + rail.cab.z };
 
   switch (keeper.act) {
     case 'aboard': {
-      Object.assign(keeper.position, doorway);
       keeper.line = null;
+
+      if (train.phase !== 'boarding' && train.phase !== 'shut') {
+        Object.assign(keeper.position, controls);
+        keeper.heading = Math.PI / 2;
+
+        return;
+      }
+
+      // Once the keeper has reboarded, walk down the aisle during the door warning.
+      // Even the far door is less than one departure interval from the driving position.
+      if (!walkTo(keeper.position, controls, seconds * 2.15)) {
+        turnToward(keeper, controls, 10, seconds);
+
+        return;
+      }
+
+      keeper.heading = Math.PI / 2;
       const open = train.phase === 'boarding' && train.doors >= 1 && loaded(limbo);
       if (rider === null || !open || !keeperDue(limbo)) return;
 
@@ -810,13 +856,21 @@ const stepKeeper = (limbo: Limbo, seconds: number) => {
           ? door
           : near,
       );
-      Object.assign(keeper.position, { x: train.x + keeper.door, z: steps.aboard });
-      keeper.heading = 0;
 
       return turnTo('alighting');
     }
 
     case 'alighting': {
+      if (keeper.position.x !== doorway.x) {
+        const aisle = { x: doorway.x, z: controls.z };
+        turnToward(keeper, aisle, 11, seconds);
+        walkTo(keeper.position, aisle, keeperPace * seconds);
+
+        return;
+      }
+
+      turnToward(keeper, { x: doorway.x, z: steps.out }, 11, seconds);
+
       if (!walkTo(keeper.position, { x: doorway.x, z: steps.out }, keeperPace * seconds)) return;
 
       if (rider === null) return turnTo('boarding');
@@ -970,7 +1024,17 @@ export const stepLimbo = (limbo: Limbo, seconds: number) => {
     stepRider(limbo, rider, seconds);
   }
 
+  const { train } = limbo;
+  const x = train.x;
   stepTrain(limbo, seconds);
+
+  // Hearing each rail joint as it passes naturally slows the clatter into the platform.
+  if (rider !== null && x !== train.x && Math.abs(train.x) < stop.halfLength + rail.halfCar) {
+    if (Math.floor(x / 1.28) !== Math.floor(train.x / 1.28)) limbo.heard.push('joint');
+    const brakes = rail.rest - 1.44;
+    if (x < brakes && train.x >= brakes) limbo.heard.push('brake');
+  }
+
   stepKeeper(limbo, seconds);
 };
 

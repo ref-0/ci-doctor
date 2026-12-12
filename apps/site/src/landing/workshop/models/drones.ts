@@ -1,7 +1,16 @@
-import { Quaternion, Vector3 } from 'three';
+import { type Group, Quaternion, Vector3 } from 'three';
 
-import type { DroneKind, DroneModel } from './machines-model';
+import type { DroneKind } from './drone-paint';
 import { ledge, type Ledges, type Spot } from '../kit/physics';
+
+/** Only the hull and propellers follow flight. The optics and doors have their own drive. */
+interface DroneModel {
+  readonly group: Group;
+  readonly rotors: ReadonlyArray<Group>;
+}
+
+/** Height from the skids to the centre of the spherical shell. */
+export const droneHull = 0.18;
 
 /**
  * How a drone is getting on: flying its course; held in the visitor's hand; thrown, tumbling
@@ -388,11 +397,12 @@ const turnBy = new Quaternion();
 
 const axis = new Vector3();
 
-/** Spins a drone's rotors on by `seconds`, at full speed or, when `racing`, faster or slower, opposite pairs opposite ways. */
+/** Spins a drone's rotors on by `seconds`, at full speed or, when `racing`, faster or slower, one clockwise, one anticlockwise. */
 const spinRotors = (model: DroneModel, seconds: number, racing = 1) => {
   model.rotors.forEach((rotor, index) => {
+    // Five blades at six revolutions a second look stationary at 30 fps.
     rotor.rotation.y =
-      (rotor.rotation.y + seconds * (index % 2 === 0 ? 38 : -38) * racing) % (Math.PI * 2);
+      (rotor.rotation.y + seconds * (index % 2 === 0 ? 28 : -28) * racing) % (Math.PI * 2);
   });
 };
 
@@ -416,7 +426,7 @@ const tilt = (angle: number) => Math.max(-handling.lean, Math.min(handling.lean,
  * Flies a drone a frame toward its course, like a spring that settles without overshooting, its
  * speed-up held to what its rotors can push and its speed to its fastest, so one thrown far off
  * the screen flies steadily back; brings its nose round toward where it means to face,
- * or where it's going; leans it into its speed and its turns, as a quadcopter tilts to fly, with a
+ * or where it's going; leans it into its speed and its turns, as its fans tilt to steer, with a
  * little wobble as it hovers; and spins its rotors. Just righted after a tumble, it eases from its
  * tumbled turn into its flying one. Its rotors ease toward the speed its course wants, and slowed,
  * it sits still, its wobble gone.
@@ -474,7 +484,7 @@ export const fly = (
 /**
  * Carries a drone in the visitor's hand toward `to`: it follows a little behind the pointer,
  * leaning hard into where it's pulled, its rotors `racing` faster than they fly, and keeps the
- * speed it's pulled at, to be thrown with.
+ * speed it's pulled at, to be thrown with. Its face turns the short way to the visitor.
  */
 export const carry = (
   model: DroneModel,
@@ -482,19 +492,26 @@ export const carry = (
   to: Vector3,
   clock: number,
   seconds: number,
+  viewer: Vector3,
   racing = 1.6,
 ) => {
   pull.subVectors(to, flight.position).multiplyScalar(1 - Math.exp(-14 * seconds));
   flight.position.add(pull);
   flight.velocity.copy(pull).divideScalar(Math.max(seconds, 0.001));
   flight.steady = 0;
+  const dx = viewer.x - flight.position.x;
+  const dz = viewer.z - flight.position.z;
+  const toward = Math.atan2(dx, dz);
+  const up = tilt(Math.atan2(viewer.y - flight.position.y, Math.hypot(dx, dz)));
+  const off = toward - flight.heading;
+  flight.heading += Math.atan2(Math.sin(off), Math.cos(off)) * (1 - Math.exp(-7 * seconds));
 
   const [sin, cos] = [Math.sin(flight.heading), Math.cos(flight.heading)];
   const forward = flight.velocity.x * sin + flight.velocity.z * cos;
   const across = flight.velocity.x * cos - flight.velocity.z * sin;
   model.group.position.copy(flight.position);
   model.group.rotation.set(
-    Math.max(-0.9, Math.min(0.9, forward * 0.12)) + Math.sin(clock * 9) * 0.05,
+    Math.max(-0.9, Math.min(0.9, forward * 0.12 - up)) + Math.sin(clock * 9) * 0.05,
     flight.heading,
     Math.max(-0.9, Math.min(0.9, -across * 0.12)) + Math.cos(clock * 7) * 0.05,
   );
@@ -504,10 +521,9 @@ export const carry = (
 
 /**
  * How a loose drone moves through the air: the share of its speed the air takes each second, how
- * hard it falls, the height its hull rests at on the floor, and how much of its speed a bounce
- * keeps.
+ * hard it falls and how much of its speed a bounce keeps.
  */
-const air = { drag: 1.3, thrownFall: 3.2, wreckFall: 9.8, floor: 0.12, bounce: 0.35 } as const;
+const air = { drag: 1.3, thrownFall: 3.2, wreckFall: 9.8, bounce: 0.35 } as const;
 
 /**
  * The room a loose drone tumbles in: the ground's height across the page, the far reaches robots
@@ -542,9 +558,9 @@ export const tumbleIn =
     const falling = flight.perched < 0;
     const perch = falling
       ? null
-      : (ledges?.(position.x, position.z, was - air.floor, position.y - air.floor) ?? null);
+      : (ledges?.(position.x, position.z, was - droneHull, position.y - droneHull) ?? null);
     flight.perched = perchedAfter(flight.perched, perch !== null, seconds);
-    const floor = perch === null ? groundAt(position.x) + air.floor : perch.height + air.floor;
+    const floor = perch === null ? groundAt(position.x) + droneHull : perch.height + droneHull;
     if (perch !== null && flight.perched > ledge.rest) velocity.x = perch.off * ledge.tip;
 
     if (position.y < floor) {

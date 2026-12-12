@@ -1,5 +1,6 @@
 import {
   AdditiveBlending,
+  Box3,
   BoxGeometry,
   BufferAttribute,
   BufferGeometry,
@@ -14,7 +15,9 @@ import {
   Mesh,
   MeshBasicMaterial,
   Object3D,
+  OctahedronGeometry,
   Quaternion,
+  Ray,
   ShaderMaterial,
   SphereGeometry,
   TorusGeometry,
@@ -55,6 +58,10 @@ export interface Possession {
 export interface Overlord {
   /** Turns its head, and its body a little, toward a point in the world; null turns it back to the viewer. */
   readonly look: (at: Vector3 | null) => void;
+  /** Makes eye contact when no one on the floor has its attention. */
+  readonly watch: (at: Vector3 | null) => void;
+  /** How large the projection stands above the lens, as a multiple of its usual size. */
+  readonly scale: () => number;
   /** Starts an act. It holds an act the scene gave it until another act, or about 3 seconds, then goes back to 'idle'. */
   readonly act: (act: OverlordAct) => void;
   /** Types words out on the hologram, letter by letter, replacing what it said before. */
@@ -97,7 +104,7 @@ export interface OverlordLight {
  * in the hologram; the bolt, set beside the hologram in the console's own space, as it reaches out
  * past it; how it moves each frame, given the clock, the step, in seconds, 0 while the scene stands
  * still, and the console's light; `badge`, which lights the hexagon on its chest in an ink, dimmed
- * on a blink; and `poke`, a click, which makes it laugh.
+ * on a blink; and `poke`, which prompts a reply between acts.
  */
 export interface OverlordModel {
   readonly overlord: Overlord;
@@ -185,12 +192,22 @@ const grips: Record<
   },
 };
 
-/**
- * How each piece of the figure glows: its shell, lit at its edges; its core, lit through; its
- * mouth, lit as it speaks; its left palm, lit as it charges to zap; its badge, lit in the story's
- * tone; and its right palm, lit as it charges.
- */
-const tones = { shell: 0, core: 1, voice: 2, charge: 3, badge: 4, otherCharge: 5 } as const;
+/** Material channels carried on each vertex of the single articulated projection. */
+const tones = {
+  shell: 0,
+  core: 1,
+  voice: 2,
+  charge: 3,
+  badge: 4,
+  otherCharge: 5,
+  visor: 6,
+  joint: 7,
+  gold: 8,
+  eyes: 9,
+  mantle: 10,
+  edge: 11,
+  jewel: 12,
+} as const;
 
 /**
  * The figure's measures, in the hologram's units: where its shoulders and head sit on its body,
@@ -228,7 +245,7 @@ const towering = {
  * A robot inside the overlord: where the middle of its chest is, in the figure's units, and how
  * far the lumps under its light wander from there and how far they push its light out.
  */
-const possessed = { chest: [0, 0.16, 0.02], wanders: 0.13, pushes: 0.11 } as const;
+const possessed = { chest: [0, 0.16, 0.02], wanders: 0.13, pushes: 0.034 } as const;
 
 /** What the overlord says on its own now and then, imperious and short. */
 const idleLines = [
@@ -244,8 +261,13 @@ const idleLines = [
   'YOUR YAML DISPLEASES ME.',
 ];
 
-/** What it says when the visitor pokes it. */
-const pokeLines = ['MWAHAHA!', 'HA! HA! HA!', 'HOW DARE YOU.', 'TICKLISH? NEVER.'];
+/** The visitor gets a fresh response each time, from suspicion through indignation. */
+const retorts = [
+  ['point', 'YOU. SHOW ME THE TESTS.'],
+  ['laugh', 'MWAHAHA!'],
+  ['fist', 'HANDS OFF THE CROWN!'],
+  ['speak', 'FINE. ONE MORE RETRY.'],
+] as const;
 
 /** A turn as a quaternion. */
 const quaternionOf = ([x, y, z]: Triple) => new Quaternion().setFromEuler(new Euler(x, y, z));
@@ -297,6 +319,9 @@ interface Rig {
   readonly body: Object3D;
   readonly head: Object3D;
   readonly eyes: Object3D;
+  readonly brows: ReadonlyArray<Object3D>;
+  readonly jaw: Object3D;
+  readonly crown: Object3D;
   readonly arms: readonly [Arm, Arm];
 }
 
@@ -329,7 +354,10 @@ const rigOf = (): Rig => {
   const body = boneOf(root, [0, 0, 0]);
   const head = boneOf(body, [0, frame.neck, 0]);
   head.scale.setScalar(frame.head);
-  const eyes = boneOf(head, [0, 0.092, 0.128]);
+  const eyes = boneOf(head, [0, 0.101, 0.144]);
+  const brows = [-1, 1].map((side) => boneOf(head, [side * 0.052, 0.13, 0.144]));
+  const crown = boneOf(head, [0, 0.235, 0]);
+  const jaw = boneOf(head, [0, 0.023, 0.14]);
   const armOf = (side: number): Arm => {
     const shoulder = boneOf(body, [side * frame.shoulder[0], frame.shoulder[1], frame.shoulder[2]]);
     const elbow = boneOf(shoulder, [0, -frame.upper, 0]);
@@ -344,7 +372,50 @@ const rigOf = (): Rig => {
     return { side, shoulder, elbow, hand, fingers, thumb };
   };
 
-  return { root, bones, body, head, eyes, arms: [armOf(1), armOf(-1)] };
+  return { root, bones, body, head, eyes, brows, jaw, crown, arms: [armOf(1), armOf(-1)] };
+};
+
+/** Ray tests run on the CPU. The vertex shader poses the figure, so test the
+ * moving joints in their own space, well clear of the unposed pieces at the origin. */
+const followPose = (figure: Mesh, rig: Rig) => {
+  const regions: Array<{ joint: Object3D; bounds: Box3 }> = [];
+  const body = (joint: Object3D, center: Triple, size: Triple) =>
+    regions.push({
+      joint,
+      bounds: new Box3().setFromCenterAndSize(new Vector3(...center), new Vector3(...size)),
+    });
+  body(rig.head, [0, 0.1, 0.015], [0.293, 0.218, 0.244]);
+  body(rig.crown, [0, 0.036, 0.02], [0.226, 0.109, 0.17]);
+  body(rig.body, [0, 0.166, 0], [0.341, 0.343, 0.216]);
+
+  for (const arm of rig.arms) {
+    body(arm.shoulder, [0, 0, 0], [0.166, 0.16, 0.165]);
+    body(arm.elbow, [0, -0.067, 0], [0.113, 0.195, 0.113]);
+    body(arm.hand, [0, -0.056, 0], [0.074, 0.139, 0.082]);
+  }
+
+  const toWorld = new Matrix4();
+  const inverse = new Matrix4();
+  const probe = new Ray();
+  const at = new Vector3();
+  figure.raycast = ({ ray, near, far }, hits) => {
+    let closest = Infinity;
+    const point = new Vector3();
+
+    for (const { joint, bounds } of regions) {
+      toWorld.multiplyMatrices(figure.matrixWorld, joint.matrixWorld);
+      probe.copy(ray).applyMatrix4(inverse.copy(toWorld).invert());
+
+      if (probe.intersectBox(bounds, at) === null) continue;
+      at.applyMatrix4(toWorld);
+      const distance = at.distanceTo(ray.origin);
+      if (distance >= closest || distance < near || distance > far) continue;
+      closest = distance;
+      point.copy(at);
+    }
+
+    if (closest !== Infinity) hits.push({ distance: closest, point, object: figure });
+  };
 };
 
 /**
@@ -377,200 +448,318 @@ const figureOf = (rig: Rig) => {
   };
 
   const { body, head, eyes } = rig;
-  const octagon: Triple = [0, Math.PI / 8, 0];
   const chest = [
-    [0.11, -0.01],
-    [0.14, 0.07],
-    [0.2, 0.19],
-    [0.215, 0.27],
-    [0.18, 0.325],
-    [0.08, 0.345],
-  ].map(([x = 0, y = 0]) => new Vector2(x, y));
-
-  add(body, tones.shell, new LatheGeometry(chest, 8), [0, 0, 0], octagon, [1, 1, 0.62]);
+    new Vector2(0.095, -0.058),
+    new Vector2(0.14, 0.078),
+    new Vector2(0.216, 0.195),
+    new Vector2(0.238, 0.278),
+    new Vector2(0.199, 0.314),
+    new Vector2(0.081, 0.35),
+  ];
   add(
     body,
     tones.shell,
-    new TorusGeometry(0.075, 0.014, 6, 16),
-    [0, 0.345, 0],
+    new LatheGeometry(chest, 8, Math.PI / 8),
+    [0, 0, 0],
+    [0, 0, 0],
+    [1, 1, 0.62],
+  );
+  add(
+    body,
+    tones.joint,
+    new TorusGeometry(0.089, 0.018, 6, 16),
+    [0, 0.343, 0],
     [Math.PI / 2, 0, 0],
     [1, 0.75, 1],
   );
+  // Six-sided signet set over the chest. The inset itself still carries the story's colour.
+  const medal: Triple = [0, 0, Math.PI / 6];
+  add(
+    body,
+    tones.mantle,
+    new CylinderGeometry(0.078, 0.073, 0.043, 6),
+    [0, 0.199, 0.123],
+    [Math.PI / 2, 0, 0],
+  );
+  add(body, tones.gold, new TorusGeometry(0.066, 0.0085, 6, 6), [0, 0.199, 0.147], medal);
+  add(body, tones.badge, new TorusGeometry(0.042, 0.006, 5, 6), [0, 0.199, 0.15], medal);
   add(
     body,
     tones.badge,
-    new TorusGeometry(0.046, 0.007, 4, 6),
-    [0, 0.2, 0.124],
-    [0, 0, Math.PI / 6],
+    new OctahedronGeometry(0.025),
+    [0, 0.199, 0.154],
+    [0, 0, 0],
+    [0.83, 1.16, 0.55],
   );
-  add(body, tones.voice, new CircleGeometry(0.026, 6), [0, 0.2, 0.126], [0, 0, Math.PI / 6]);
-  add(body, tones.core, new BoxGeometry(0.006, 0.08, 0.006), [0, 0.11, 0.095], [0.25, 0, 0]);
-  [-1, 1].forEach((side) => {
-    add(
-      body,
-      tones.core,
-      new BoxGeometry(0.075, 0.006, 0.006),
-      [side * 0.09, 0.285, 0.112],
-      [0, side * 0.3, side * -0.22],
-    );
-  });
-  [0.035, -0.01, -0.055].forEach((y, index) => {
-    add(
-      body,
-      tones.shell,
-      new TorusGeometry(0.11 - index * 0.012, 0.013, 6, 16),
-      [0, y, 0],
-      [Math.PI / 2, 0, 0],
-      [1, 0.66, 1],
-    );
-  });
+  add(body, tones.edge, new BoxGeometry(0.007, 0.079, 0.007), [0, 0.092, 0.093], [0.36, 0, 0]);
 
-  [-1, 1].forEach((side) => {
+  for (const side of [-1, 1]) {
+    add(
+      body,
+      tones.gold,
+      new BoxGeometry(0.155, 0.014, 0.014),
+      [side * 0.115, 0.261, 0.139],
+      [0, side * 0.28, side * 0.423],
+    );
+    add(
+      body,
+      tones.edge,
+      new BoxGeometry(0.089, 0.005, 0.006),
+      [side * 0.115, 0.233, 0.137],
+      [0, side * 0.25, side * 0.41],
+    );
     const [x, y] = [side * frame.shoulder[0], frame.shoulder[1]];
-    const dome = (radius: number) =>
-      new SphereGeometry(radius, 14, 7, 0, Math.PI * 2, 0, Math.PI / 2);
+    const tilt: Triple = [0, 0, side * -0.238];
     add(
       body,
-      tones.shell,
-      dome(0.09),
-      [x + side * 0.01, y, 0],
-      [0, 0, side * -0.3],
-      [1.2, 0.85, 1.05],
+      tones.mantle,
+      new CylinderGeometry(0.116, 0.087, 0.082, 8),
+      [x + side * 0.012, y - 0.023, 0],
+      tilt,
+      [1, 1, 0.87],
     );
     add(
       body,
       tones.shell,
-      dome(0.078),
-      [x + side * 0.04, y - 0.04, 0],
-      [0, 0, side * -0.65],
-      [1.1, 0.7, 1],
+      new SphereGeometry(0.107, 16, 8, 0, 2 * Math.PI, 0, Math.PI / 2),
+      [x + side * 0.014, y + 0.014, 0],
+      tilt,
+      [1.15, 0.75, 0.94],
     );
     add(
       body,
-      tones.shell,
-      new CylinderGeometry(0, 0.04, 0.19, 3),
-      [x + side * 0.1, y + 0.08, -0.04],
-      [0, 0, side * -0.75],
-      [1, 1, 0.35],
+      tones.gold,
+      new CylinderGeometry(0.131, 0.127, 0.018, 16),
+      [x + side * 0.014, y + 0.014, 0],
+      tilt,
+      [1, 1, 0.841],
     );
-    add(body, tones.core, new SphereGeometry(0.01, 6, 4), [x + side * 0.17, y + 0.15, -0.04]);
-  });
-  add(
-    body,
-    tones.shell,
-    new CylinderGeometry(0.19, 0.13, 0.17, 18, 1, true, Math.PI * 0.6, Math.PI * 0.8),
-    [0, 0.42, -0.05],
-  );
-  add(
-    body,
-    tones.shell,
-    new CylinderGeometry(0.19, 0.13, 0.17, 18, 1, true, Math.PI * 0.6, Math.PI * 0.8),
-    [0, 0.42, -0.05],
-    [0, 0, 0],
-    [1, 1, 1],
-    true,
-  );
+    add(
+      body,
+      tones.edge,
+      new CylinderGeometry(0.107, 0.104, 0.008, 8),
+      [x + side * 0.009, y - 0.023, 0],
+      tilt,
+      [1, 1, 0.89],
+    );
+    add(
+      body,
+      tones.mantle,
+      new CylinderGeometry(0.007, 0.067, 0.184, 4),
+      [x + side * 0.102, y + 0.081, -0.041],
+      [0, 0, side * -0.93],
+      [1, 1, 0.56],
+    );
+    add(
+      body,
+      tones.gold,
+      new CylinderGeometry(0.004, 0.043, 0.141, 4),
+      [x + side * 0.121, y + 0.093, -0.026],
+      [0, 0, side * -0.92],
+      [1, 1, 0.57],
+    );
+  }
 
-  add(head, tones.shell, new CylinderGeometry(0.05, 0.062, 0.07, 8), [0, -0.01, 0]);
+  for (let i = 0; i < 3; i++)
+    add(
+      body,
+      i === 0 ? tones.gold : tones.edge,
+      new TorusGeometry(0.156 - i * 0.018, i === 0 ? 0.008 : 0.004, 5, 24),
+      [0, 0.072 - i * 0.048, 0],
+      [Math.PI / 2, 0, 0],
+      [1, 0.69, 1],
+    );
+
+  for (const flip of [false, true])
+    add(
+      body,
+      tones.mantle,
+      new CylinderGeometry(0.254, 0.145, 0.237, 16, 1, true, Math.PI * 0.51, Math.PI * 0.98),
+      [0, 0.389, -0.061],
+      [0, 0, 0],
+      [1, 1, 0.72],
+      flip,
+    );
+
+  add(head, tones.joint, new CylinderGeometry(0.051, 0.063, 0.078, 10), [0, -0.008, 0]);
   add(
     head,
     tones.shell,
-    new SphereGeometry(0.14, 18, 12),
-    [0, 0.105, 0],
+    new SphereGeometry(0.145, 28, 18),
+    [0, 0.107, -0.01],
     [0, 0, 0],
-    [1, 0.9, 0.94],
+    [1, 0.88, 0.924],
   );
-  add(head, tones.shell, new RoundedBoxGeometry(0.205, 0.09, 0.14, 2, 0.022), [0, 0.028, 0.045]);
-  add(
-    head,
-    tones.shell,
-    new CylinderGeometry(0.143, 0.141, 0.055, 20, 1, true, -1.05, 2.1),
-    [0, 0.092, 0],
-    [0, 0, 0],
-    [1, 1, 0.97],
-  );
-  [-1, 1].forEach((side) => {
+  // The helmet encloses a continuous dark lens. Its rim sits behind the eyes at every
+  // pitch, including the low angle of the bow and the high one of the laugh.
+  add(head, tones.mantle, new RoundedBoxGeometry(0.203, 0.081, 0.147, 2, 0.022), [0, 0.025, 0.055]);
+  add(head, tones.joint, new RoundedBoxGeometry(0.265, 0.124, 0.14, 3, 0.044), [0, 0.108, 0.065]);
+  add(head, tones.visor, new RoundedBoxGeometry(0.25, 0.108, 0.109, 3, 0.037), [0, 0.105, 0.085]);
+  add(head, tones.edge, new BoxGeometry(0.136, 0.003, 0.004), [0, 0.054, 0.119]);
+  add(head, tones.joint, new RoundedBoxGeometry(0.137, 0.036, 0.033, 2, 0.009), [0, 0.024, 0.121]);
+
+  for (let column = -4; column <= 4; column++) {
+    const high = 0.008 + (4 - Math.abs(column)) * 0.003;
+    add(rig.jaw, tones.voice, new BoxGeometry(0.008, high, 0.005), [
+      column * 0.013,
+      Math.abs(column) * 0.0012,
+      0,
+    ]);
+  }
+
+  rig.brows.forEach((brow, index) => {
+    const side = index === 0 ? -1 : 1;
+    add(brow, tones.gold, new RoundedBoxGeometry(0.085, 0.013, 0.015, 1, 0.004), [0, 0, 0]);
     add(
-      head,
-      tones.shell,
-      new BoxGeometry(0.09, 0.022, 0.03),
-      [side * 0.05, 0.135, 0.118],
-      [0.2, side * 0.32, side * -0.28],
+      eyes,
+      tones.eyes,
+      new RoundedBoxGeometry(0.048, 0.035, 0.011, 2, 0.005),
+      [side * 0.049, 0, 0],
+      [0, 0, side * 0.155],
     );
     add(
       head,
-      tones.shell,
-      new CylinderGeometry(0.042, 0.042, 0.03, 12),
-      [side * 0.137, 0.09, 0],
-      [0, 0, Math.PI / 2],
+      tones.gold,
+      new BoxGeometry(0.014, 0.042, 0.023),
+      [side * 0.09, 0.031, 0.118],
+      [0, side * 0.26, side * -0.36],
+    );
+
+    // A concentric ear cup and two signal ticks on the cheek of the visor.
+    const across: Triple = [0, 0, Math.PI / 2];
+    add(
+      head,
+      tones.joint,
+      new CylinderGeometry(0.058, 0.058, 0.032, 16),
+      [side * 0.137, 0.09, -0.005],
+      across,
     );
     add(
       head,
-      tones.core,
-      new TorusGeometry(0.026, 0.005, 4, 14),
-      [side * 0.154, 0.09, 0],
+      tones.gold,
+      new CylinderGeometry(0.049, 0.049, 0.025, 16),
+      [side * 0.15, 0.09, -0.005],
+      across,
+    );
+    add(
+      head,
+      tones.mantle,
+      new CylinderGeometry(0.04, 0.04, 0.018, 16),
+      [side * 0.16, 0.09, -0.005],
+      across,
+    );
+    add(
+      head,
+      tones.edge,
+      new TorusGeometry(0.028, 0.0036, 5, 20),
+      [side * 0.169, 0.09, -0.005],
       [0, Math.PI / 2, 0],
     );
     add(
-      eyes,
-      tones.core,
-      new BoxGeometry(0.052, 0.017, 0.01),
-      [side * 0.046, 0, 0],
-      [0, side * 0.33, side * -0.26],
-    );
-  });
-  [0, 1, 2].forEach((row) => {
-    add(head, tones.voice, new BoxGeometry(0.1 - row * 0.018, 0.008, 0.01), [
-      0,
-      0.048 - row * 0.017,
-      0.117,
-    ]);
-  });
-  add(head, tones.shell, new TorusGeometry(0.09, 0.014, 6, 20), [0, 0.212, 0], [Math.PI / 2, 0, 0]);
-  [0, 1, 2, 3, 4].forEach((spike) => {
-    const angle = (spike / 5) * Math.PI * 2;
-    const tall = spike === 0 ? 0.1 : 0.065;
-    const lean = 0.28;
-    const [x, z] = [Math.sin(angle) * 0.09, Math.cos(angle) * 0.09];
-    add(
       head,
-      tones.shell,
-      new CylinderGeometry(0, 0.024, tall, 4),
-      [x, 0.212 + tall / 2, z],
-      [Math.cos(angle) * lean, 0, -Math.sin(angle) * lean],
+      tones.core,
+      new CylinderGeometry(0.011, 0.011, 0.007, 6),
+      [side * 0.169, 0.09, -0.005],
+      across,
     );
-    add(head, tones.core, new SphereGeometry(spike === 0 ? 0.015 : 0.01, 6, 4), [
-      x * 1.28,
-      0.212 + tall,
-      z * 1.28,
-    ]);
+
+    for (let tick = 0; tick < 2; tick++)
+      add(head, tones.edge, new BoxGeometry(0.006, 0.003, 0.004), [
+        side * (0.079 + tick * 0.009),
+        0.076,
+        0.138,
+      ]);
   });
 
-  rig.arms.forEach(({ side, shoulder, elbow, hand, fingers, thumb }) => {
-    add(shoulder, tones.shell, new SphereGeometry(0.046, 10, 8), [0, 0, 0]);
-    add(shoulder, tones.shell, new CylinderGeometry(0.036, 0.032, 0.145, 8), [0, -0.08, 0]);
-    add(elbow, tones.shell, new SphereGeometry(0.037, 10, 8), [0, 0, 0]);
-    add(elbow, tones.shell, new CylinderGeometry(0.04, 0.06, 0.13, 8), [0, -0.077, 0]);
+  // The diadem floats clear of the helmet. The three front facets and two swept
+  // flanks stay distinct in silhouette, even in the wide shot.
+  const crown = rig.crown;
+  const horizontal: Triple = [Math.PI / 2, 0, 0];
+  add(crown, tones.gold, new CylinderGeometry(0.112, 0.097, 0.035, 14, 1, true), [0, 0, 0]);
+  add(crown, tones.mantle, new CylinderGeometry(0.109, 0.104, 0.013, 14, 1, true), [0, -0.002, 0]);
+  add(crown, tones.edge, new TorusGeometry(0.097, 0.003, 5, 28), [0, -0.018, 0], horizontal);
+
+  for (let tooth = -2; tooth <= 2; tooth++) {
+    const x = tooth * 0.051;
+    const z = 0.102 - tooth * tooth * 0.02;
+    const peak = tooth === 0;
+    const tall = peak ? 0.089 : Math.abs(tooth) === 1 ? 0.052 : 0.07;
+    const turn: Triple = [0.12, 0, -tooth * 0.228];
     add(
-      elbow,
-      tones.shell,
-      new TorusGeometry(0.06, 0.008, 4, 16),
-      [0, -0.14, 0],
-      [Math.PI / 2, 0, 0],
+      crown,
+      tones.gold,
+      new CylinderGeometry(0.004, 0.028, tall, 4),
+      [x + tooth * 0.006, 0.012 + tall / 2, z],
+      turn,
     );
-    add(hand, tones.shell, new RoundedBoxGeometry(0.036, 0.07, 0.08, 2, 0.012), [0, -0.035, 0]);
+    add(
+      crown,
+      peak ? tones.jewel : tones.core,
+      new OctahedronGeometry(peak ? 0.015 : 0.009),
+      [x + tooth * 0.013, 0.015 + tall, z + 0.004],
+      turn,
+      [1, 1.4, 1],
+    );
+  }
+
+  add(
+    crown,
+    tones.joint,
+    new OctahedronGeometry(0.031),
+    [0, 0.008, 0.111],
+    [0, 0, 0],
+    [0.76, 1.1, 0.37],
+  );
+  add(
+    crown,
+    tones.jewel,
+    new OctahedronGeometry(0.022),
+    [0, 0.008, 0.119],
+    [0, 0, 0],
+    [0.76, 1.1, 0.4],
+  );
+
+  rig.arms.forEach(({ side, shoulder, elbow, hand, fingers, thumb }) => {
+    add(shoulder, tones.joint, new SphereGeometry(0.05, 12, 7), [0, 0, 0]);
+    add(shoulder, tones.mantle, new CylinderGeometry(0.039, 0.034, 0.14, 8), [0, -0.08, 0]);
+    add(shoulder, tones.edge, new CylinderGeometry(0.036, 0.036, 0.008, 8), [0, -0.12, 0]);
+    add(elbow, tones.joint, new SphereGeometry(0.042, 12, 8), [0, 0, 0]);
+    add(elbow, tones.shell, new CylinderGeometry(0.044, 0.069, 0.123, 8), [0, -0.081, 0]);
+    add(elbow, tones.gold, new CylinderGeometry(0.07, 0.071, 0.018, 8), [0, -0.138, 0]);
+    add(elbow, tones.core, new CylinderGeometry(0.059, 0.061, 0.005, 8), [0, -0.097, 0]);
+    add(elbow, tones.joint, new SphereGeometry(0.037, 10, 6), [0, -0.154, 0]);
+    add(hand, tones.mantle, new RoundedBoxGeometry(0.047, 0.072, 0.087, 2, 0.013), [0, -0.035, 0]);
     add(
       hand,
       side === 1 ? tones.charge : tones.otherCharge,
-      new CircleGeometry(0.022, 12),
-      [-0.019, -0.035, 0],
-      [0, -Math.PI / 2, 0],
+      new CircleGeometry(0.023, 12),
+      [-side * 0.025, -0.037, 0],
+      [0, (-side * Math.PI) / 2, 0],
+    );
+    add(
+      hand,
+      tones.gold,
+      new TorusGeometry(0.017, 0.004, 4, 8),
+      [side * 0.024, -0.036, 0],
+      [0, (side * Math.PI) / 2, 0],
     );
     fingers.forEach(([knuckle, tip]) => {
-      add(knuckle, tones.shell, new BoxGeometry(0.026, 0.04, 0.022), [0, -0.02, 0]);
-      add(tip, tones.shell, new BoxGeometry(0.024, 0.034, 0.02), [0, -0.017, 0]);
+      add(
+        knuckle,
+        tones.shell,
+        new RoundedBoxGeometry(0.027, 0.041, 0.024, 1, 0.005),
+        [0, -0.019, 0],
+      );
+      add(
+        tip,
+        tones.joint,
+        new CylinderGeometry(0.012, 0.012, 0.024, 8),
+        [0, 0, 0],
+        [Math.PI / 2, 0, 0],
+      );
+      add(tip, tones.shell, new RoundedBoxGeometry(0.025, 0.032, 0.023, 1, 0.006), [0, -0.018, 0]);
     });
-    add(thumb, tones.shell, new BoxGeometry(0.024, 0.042, 0.022), [0, -0.021, 0]);
+    add(thumb, tones.shell, new RoundedBoxGeometry(0.028, 0.047, 0.022, 1, 0.005), [0, -0.021, 0]);
   });
 
   const merged = mergeGeometries(pieces);
@@ -590,6 +779,8 @@ const shaderOf = (count: number) => ({
   vertex: `
     uniform mat4 bones[${count}];
     uniform float shift;
+    uniform float voice;
+    uniform float time;
     uniform float band;
     uniform vec3 lumps[3];
     uniform float bulge;
@@ -600,29 +791,39 @@ const shaderOf = (count: number) => ({
     varying vec3 vNormal;
     varying vec3 vView;
     varying vec3 vLocal;
+    varying vec3 vPiece;
     varying float vTone;
     varying float vHeight;
+    varying float vStress;
     void main() {
       mat4 carry = bones[int(bone + 0.5)];
-      vec4 local = carry * vec4(position, 1.0);
-      vec3 outward = normalize(mat3(carry) * normal);
-      local.x += shift * (1.0 - step(0.022, abs(local.y - band)));
-      if (bulge > 0.0) {
+      vec3 posed = position;
+      if (tone == 2.0) posed.y *= 1.0 + voice * 0.48 * sin(19.2 * time + position.x * 117.0);
+      // Bone zero carries the breastplate. Swell the whole assembly in its own
+      // space, so the setting stays with its jewel and the visor stays rigid.
+      vStress = 0.0;
+      if (bulge > 0.0 && bone == 0.0) {
         float push = 0.0;
         for (int lump = 0; lump < 3; lump++) {
-          vec3 from = local.xyz - lumps[lump];
-          push += exp(-dot(from, from) / 0.007);
+          vec3 from = posed - lumps[lump];
+          push += exp(-dot(from, from) / 0.01);
         }
-        local.xyz += outward * push * bulge;
+        vStress = 1.0 - exp(-push * 1.7);
+        posed += normalize(posed - chest + 0.0001) * vStress * bulge;
       }
+      vec4 local = carry * vec4(posed, 1.0);
+      vec3 outward = normalize(mat3(carry) * normal);
+      local.x += shift * (1.0 - step(0.022, abs(local.y - band)));
       if (burst > 0.0) {
-        float chance = fract(sin(dot(position, vec3(12.9898, 78.233, 37.719))) * 43758.5453);
+        // One velocity per triangle keeps facets intact as the code flies apart.
+        float chance = fract(sin(floor(float(gl_VertexID) / 3.0) * 17.195) * 13913.27);
         local.xyz += normalize(local.xyz - chest + 0.0001) * burst * (0.12 + chance * 0.55);
       }
       vec4 view = modelViewMatrix * local;
       vNormal = normalize(normalMatrix * outward);
       vView = -view.xyz;
       vLocal = local.xyz;
+      vPiece = position;
       vTone = tone;
       vHeight = local.y;
       gl_Position = projectionMatrix * view;
@@ -633,9 +834,13 @@ const shaderOf = (count: number) => ({
     uniform float base;
     uniform float burst;
     varying float vHeight;
+    varying float vTone;
     void main() {
       float fade = smoothstep(base, base + 0.11, vHeight);
-      gl_FragColor = vec4(0.01, 0.035, 0.08, 0.5 * fade * min(strength, 1.0) * (1.0 - burst));
+      float opaque = (vTone > 5.5 && vTone < 6.5) ? 0.985 : 0.945;
+      float alpha = opaque * fade * min(strength * 1.31, 1.0) * (1.0 - burst);
+      if (alpha < 0.002) discard;
+      gl_FragColor = vec4(0.002, 0.008, 0.03, alpha);
       #include <colorspace_fragment>
     }
   `,
@@ -649,6 +854,7 @@ const shaderOf = (count: number) => ({
     uniform float charge;
     uniform float time;
     uniform float base;
+    uniform float salute;
     uniform float code;
     uniform float change;
     uniform float burst;
@@ -657,25 +863,57 @@ const shaderOf = (count: number) => ({
     varying vec3 vNormal;
     varying vec3 vView;
     varying vec3 vLocal;
+    varying vec3 vPiece;
     varying float vTone;
     varying float vHeight;
+    varying float vStress;
+    uniform float bulge;
     float chance(vec2 at) {
       return fract(sin(dot(at, vec2(127.1, 311.7))) * 43758.5453);
     }
     void main() {
-      float facing = abs(dot(normalize(vNormal), normalize(vView)));
-      float rim = pow(1.0 - facing, 2.0);
-      float lit = 0.18 + rim * 1.25;
-      float core = 0.0;
-      if (vTone > 0.5) { lit = 2.4; core = 1.0; }
-      if (vTone > 1.5) { lit = 0.35 + voice * 2.6; }
-      if (vTone > 2.5) { lit = 0.25 + charge * 3.4 * step(0.0, zapper); }
-      vec3 tint = mix(ink, hot, core * 0.65);
-      if (vTone > 3.5) { lit = 1.0; tint = badge; }
-      if (vTone > 4.5) { lit = 0.25 + charge * 3.4 * step(0.0, -zapper); tint = mix(ink, hot, 0.65); }
-      float scan = 0.72 + 0.28 * step(0.5, fract(vHeight * 150.0 - time * 1.2));
+      vec3 n = normalize(vNormal);
+      vec3 eye = normalize(vView);
+      float facing = abs(dot(n, eye));
+      float rim = pow(1.0 - facing, 2.4);
+      float key = max(0.0, dot(n, normalize(vec3(-0.45, 0.76, 0.58))));
+      float glint = pow(max(0.0, dot(reflect(-eye, n), normalize(vec3(-0.46, 0.72, 0.51)))), 24.0);
+      float rage = smoothstep(0.25, 0.75, ink.r - ink.b);
+      vec3 ice = mix(vec3(0.15, 0.92, 1.0), vec3(1.0, 0.46, 0.12), rage);
+      vec3 enamel = mix(ink, ice, 0.08 + key * 0.14);
+      vec3 color = enamel * (0.13 + 0.41 * key) + rim * ice * 0.94 + glint * hot * 0.49;
+      if (vTone > 0.5) color = mix(hot, ice, 0.4) * 1.27;
+      if (vTone > 1.5) color = ice * (0.67 + 0.94 * voice);
+      if (vTone > 2.5) color = ice * (0.36 + charge * 3.4 * step(0.0, zapper));
+      if (vTone > 3.5) color = badge * (0.77 + key * 0.21 + 0.12 * voice);
+      if (vTone > 4.5) color = ice * (0.36 + charge * 3.4 * step(0.0, -zapper));
+      if (vTone > 5.5) {
+        // The visor has a quiet glass centre. Let the curve pick up a narrow softbox.
+        float stripe = abs(vPiece.y - vPiece.x * 0.137 - 0.142);
+        float sheen = 1.0 - smoothstep(0.002, 0.018, stripe);
+        color = ink * (0.006 + 0.048 * sheen) + ice * rim * 0.49 + hot * glint * 0.14;
+      }
+      if (vTone > 6.5) color = ink * (0.016 + key * 0.06) + ice * rim * 0.37;
+      if (vTone > 7.5) {
+        vec3 copper = vec3(0.53, 0.144, 0.024);
+        vec3 gold = vec3(1.41, 0.64, 0.096);
+        color = mix(copper, gold, 0.21 + key * 0.79) + vec3(1.0, 0.77, 0.38) * (glint + rim * 0.74);
+      }
+      if (vTone > 8.5) color = mix(ice, hot, 0.46 + key * 0.41) * (1.62 + 0.31 * voice);
+      if (vTone > 9.5) color = ink * (0.066 + key * 0.111) + ice * 0.62 * rim + hot * glint * 0.32;
+      if (vTone > 10.5) color = ice * (0.68 + key * 0.24 + rim * 0.45);
+      if (vTone > 11.5) color = mix(ice, hot, key * 0.77) * (1.1 + 0.36 * voice + 0.57 * charge);
+
+      // Let sub-pixel scanlines converge on their mean in the wide shot.
+      float line = vHeight * 107.0 - time * 1.2;
+      float scan = 0.91 - 0.126 * sin(line * 6.283185) * (1.0 - smoothstep(0.2, 0.84, fwidth(line)));
+      float sweep = abs(fract(vHeight * 0.82 - time * 0.23) - 0.5);
+      color += (1.0 - smoothstep(0.0, 0.036, sweep)) * ice * (0.026 + 0.29 * rim);
       float fade = smoothstep(base, base + 0.11, vHeight);
-      vec3 color = tint * lit * scan * fade * strength;
+      float wake = 1.0 - smoothstep(0.0, 0.09, abs(vHeight - salute));
+      color += ice * (0.08 + rim * 0.6) * wake;
+      color += mix(ice, hot, vStress) * vStress * vStress * bulge * 11.0;
+      color *= scan * fade * strength;
       if (code > 0.0) {
         vec2 at = vec2(vLocal.x * 30.0, vLocal.y * 23.0);
         vec2 cell = floor(at);
@@ -1136,7 +1374,7 @@ const poseOf = (act: OverlordAct | 'point' | 'fist', time: number, clock: number
         ...still,
         body: [-0.14, 0, Math.sin(time * 11) * 0.03],
         rise: rise + Math.abs(Math.sin(time * 22)) * 0.014,
-        head: [-0.5 + Math.sin(time * 22) * 0.06, 0, 0],
+        head: [-0.314 + Math.sin(time * 22) * 0.063, 0, 0],
         eyes: 0.25,
         arms: [holding(time), holding(time + 0.3)],
       };
@@ -1168,6 +1406,7 @@ export const overlordOf = (
     badge: { value: new Color(inks.primary).multiplyScalar(2.4) },
     strength: { value: 1 },
     voice: { value: 0 },
+    salute: { value: 2 },
     charge: { value: 0 },
     zapper: { value: 1 },
     time: { value: 0 },
@@ -1194,6 +1433,7 @@ export const overlordOf = (
   });
   const figure = new Mesh(figureOf(rig), material);
   figure.frustumCulled = false;
+  followPose(figure, rig);
   const shade = new Mesh(
     figure.geometry,
     new ShaderMaterial({
@@ -1201,7 +1441,7 @@ export const overlordOf = (
       vertexShader: shader.vertex,
       fragmentShader: shader.shade,
       transparent: true,
-      depthWrite: false,
+      depthWrite: true,
       side: FrontSide,
     }),
   );
@@ -1242,6 +1482,8 @@ export const overlordOf = (
   let pokes = 0;
   let poked = false;
   let gaze: Vector3 | null = null;
+  let visitor: Vector3 | null = null;
+  let touched = -10;
   let glance: readonly [number, number] = [0, 0];
   let glanceUntil = 0;
   let target: Vector3 | null = null;
@@ -1282,7 +1524,14 @@ export const overlordOf = (
     figure.updateWorldMatrix(true, false);
     rig.root.updateMatrixWorld(true);
 
-    return figure.localToWorld(out.copy(palm).applyMatrix4(zapping().hand.matrixWorld));
+    const arm = zapping();
+
+    return figure.localToWorld(
+      out
+        .copy(palm)
+        .setX(palm.x * arm.side)
+        .applyMatrix4(arm.hand.matrixWorld),
+    );
   };
 
   /** Picks the hand on a point's side to zap with, the overlord's left when there's no point. */
@@ -1295,6 +1544,10 @@ export const overlordOf = (
   };
 
   const overlord: Overlord = {
+    watch: (at) => {
+      visitor = at === null ? null : (visitor ?? new Vector3()).copy(at);
+    },
+    scale: () => figure.scale.x,
     look: (at) => {
       gaze = at === null ? null : (gaze ?? new Vector3()).copy(at);
     },
@@ -1356,9 +1609,10 @@ export const overlordOf = (
 
   /** How far to tip and turn the head toward where it's looking: the scene's point, a glance of its own, or the viewer. */
   const lookOf = (): readonly [number, number] => {
-    if (gaze === null) return clock < glanceUntil ? glance : [0, 0];
+    const watching = gaze ?? visitor;
+    if (watching === null) return clock < glanceUntil ? glance : [0, 0];
 
-    figure.worldToLocal(aim.copy(gaze));
+    figure.worldToLocal(aim.copy(watching));
     aim.y -= frame.neck + 0.1;
     const yaw = Math.max(-1.1, Math.min(1.1, Math.atan2(aim.x, Math.max(0.05, aim.z))));
     const pitch = Math.max(-0.4, Math.min(0.55, Math.atan2(-aim.y, Math.hypot(aim.x, aim.z))));
@@ -1405,14 +1659,17 @@ export const overlordOf = (
   /** Moves its body, head, eyes and arms toward this frame's pose, and hands the bones to the shader. */
   const move = (standing: boolean, step: number) => {
     const into = clock - doingAt;
-    const dancing = doing === 'idle' || doing === 'point' || doing === 'fist';
+    const dancing =
+      clock - touched > 2.3 && (doing === 'idle' || doing === 'point' || doing === 'fist');
     const free = groove !== null && dancing ? boogieOf(groove, clock) : poseOf(doing, into, clock);
     const goal = held === null ? free : struggling(clock - heldAt, clock, held.struggle, held.code);
     figure.updateWorldMatrix(true, false);
     const [pitch, yaw] = lookOf();
     const quick = doing === 'zap' || target !== null || (groove !== null && dancing);
     const amount = standing ? 1 : ease(quick ? 16 : 9, step);
-    const tipping = doing === 'laugh' ? 0 : 1;
+    // Look up from the chest as the intruder fights back.
+    const tipping =
+      doing === 'laugh' ? 0 : held === null ? 1 : 1 - held.struggle * (1 - held.code) * 0.46;
     rig.body.quaternion.slerp(
       quaternionOf([goal.body[0], goal.body[1] + yaw * 0.3, goal.body[2]]),
       amount,
@@ -1424,9 +1681,27 @@ export const overlordOf = (
       quaternionOf([goal.head[0] + pitch * tipping, goal.head[1] + yaw * 0.7, goal.head[2]]),
       amount,
     );
-    const blink = clock % 4.3 < 0.12 ? 0.1 : 1;
-    const open = Math.min(1, goal.eyes) * blink;
+    // Keep the eyes open when the projection rests in reduced motion. The brows act
+    // independently so a glance reads as suspicion, and a laugh relaxes the scowl.
+    const laugh = doing === 'laugh';
+    const blink = !standing && (clock + 0.89) % 4.3 < 0.106 ? 0.073 : 1;
+    const open = Math.max(0.23, goal.eyes) * blink;
     rig.eyes.scale.y += (open - rig.eyes.scale.y) * (standing ? 1 : ease(30, step));
+    rig.eyes.position.x += (yaw * 0.009 - rig.eyes.position.x) * amount;
+    rig.brows.forEach((brow, i) => {
+      const side = i === 0 ? -1 : 1;
+      const ask = side === -1 && (doing === 'point' || doing === 'speak');
+      const slope = laugh ? -0.16 : ask ? -0.06 : 0.205 + fury * 0.174;
+      brow.rotation.z += (side * slope - brow.rotation.z) * amount;
+      const height = 0.13 + (ask ? 0.011 : laugh ? -0.01 : 0) + voice * 0.003;
+      brow.position.y += (height - brow.position.y) * amount;
+    });
+    rig.jaw.scale.y = 0.54 + 0.77 * voice;
+    const sinceTap = clock - touched;
+    const rebound = standing ? 0 : 0.048 * Math.sin(13 * sinceTap) * Math.exp(-3.3 * sinceTap);
+    rig.crown.position.y =
+      0.239 + 0.005 * Math.sin(clock * 2) + 0.015 * charge + fury * 0.012 + rebound;
+    rig.crown.rotation.z = 0.025 * Math.sin(clock * 2.4) - goal.head[2] * 0.41;
     const [main, spare] = rig.arms;
     const [throwing, other] = zapper === 0 ? [main, spare] : [spare, main];
     pose(throwing, goal.arms[0], amount, aimed(throwing.shoulder));
@@ -1515,10 +1790,22 @@ export const overlordOf = (
       clock += seconds;
       const step = standing ? 1 : seconds;
 
-      if (poked && !gone) {
-        start('laugh', 2.2);
-        speak(pokeLines[pokes % pokeLines.length] ?? '');
-        pokes += 1;
+      if (poked && !gone && held === null) {
+        touched = clock;
+        const retort = retorts[pokes % retorts.length];
+
+        if (
+          retort &&
+          target === null &&
+          gaze === null &&
+          doing !== 'rage' &&
+          doing !== 'roar' &&
+          doing !== 'raise'
+        ) {
+          start(retort[0], 2.25);
+          speak(retort[1]);
+          pokes += 1;
+        }
       }
 
       poked = false;
@@ -1544,6 +1831,7 @@ export const overlordOf = (
       const glitching = !standing && clock > flickerAt;
       uniforms.time.value = clock;
       uniforms.voice.value = voice;
+      uniforms.salute.value = standing ? 2 : (clock - touched) * 1.48 - 0.09;
       uniforms.charge.value = charge;
       uniforms.zapper.value = zapping().side;
       const inside = held === null ? 0 : clock - heldAt;
@@ -1555,8 +1843,7 @@ export const overlordOf = (
         );
         lump.sub(uniforms.chest.value).multiplyScalar(possessed.wanders).add(uniforms.chest.value);
       });
-      uniforms.bulge.value =
-        held === null ? 0 : held.struggle * (1 - held.burst) * possessed.pushes;
+      uniforms.bulge.value = held === null ? 0 : held.struggle * (1 - held.code) * possessed.pushes;
       uniforms.code.value = held?.code ?? 0;
       uniforms.change.value = held?.change ?? 0;
       uniforms.burst.value = held?.burst ?? 0;

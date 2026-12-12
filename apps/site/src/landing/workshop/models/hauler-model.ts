@@ -22,12 +22,14 @@ import {
 import * as three from 'three';
 import { mergeGeometries, toCreasedNormals } from 'three/addons/utils/BufferGeometryUtils.js';
 
-import { canvasOf, drawHazardBand, textureOf } from '../kit/drawings';
+import { canvasOf, drawHazardBand, printGrain, textureOf } from '../kit/drawings';
 import type { Inks } from '../kit/inks';
 import {
   apart,
   bake,
   beamLightOf,
+  box,
+  cable,
   cylinder,
   glowOf,
   groupOf,
@@ -175,6 +177,9 @@ export interface HaulerModel {
   readonly group: Group;
   /** The hauler itself, which the visitor clicks to honk. */
   readonly body: Group;
+  /** The deck pivot beneath the driver's feet and the centres of the moving handgrips. */
+  readonly deck: Group;
+  readonly handles: readonly [Group, Group];
   /** The heavy box, which the visitor clicks to try to shift. */
   readonly crate: Group;
   /**
@@ -276,7 +281,7 @@ const hullOf = () => {
   geometry.rotateY(-Math.PI / 2);
   geometry.translate(rounding.wide / 2, 0, 0);
   narrow(geometry);
-  geometry.deleteAttribute('uv');
+  // Keep the profile and bevel UVs so that the enamel wears up the sides and over the nose.
   const smooth = toCreasedNormals(geometry, 0.7);
   geometry.dispose();
 
@@ -303,45 +308,383 @@ const spanned = (
   return geometry;
 };
 
-/** Where the flank's picture lies on its texture, up from the foot, and the hazard strip below it. */
-const flankSpan = { panel: [1 / 3, 1], strip: [0, 1 / 3] } as const;
+/** A single sheet for both sills, the safety tape, the dash and the fleet numbers. */
+const liveryOf = (m: Materials, inks: Inks, anisotropy: number) => {
+  const { canvas, context: c } = canvasOf(768, 384);
+  const { canvas: lights, context: glow } = canvasOf(768, 384);
+  const ivory = '#fff4dc';
+  const orange = '#ffad32';
+  const ink = '#13232a';
+  c.fillStyle = ink;
+  c.fillRect(0, 0, 768, 384);
+  glow.fillStyle = '#000';
+  glow.fillRect(0, 0, 768, 384);
+  glow.fillStyle = '#fff';
+  c.textAlign = 'center';
+  c.textBaseline = 'middle';
+  c.font = `900 61px ${inks.sans}`;
+  c.fillStyle = ivory;
+  c.fillText('HAULER', 329, 44);
+  c.fillStyle = orange;
+  c.fillRect(497, 12, 102, 61);
+  c.fillStyle = ink;
+  c.fillText('07', 548, 45);
 
-/**
- * The hauler's name on its flanks: a dark inset panel with HAULER in stencil white, hazard
- * chevrons at either end, and a light strip along its foot, drawn on a second canvas to glow;
- * below it on the same texture, a strip of hazard stripes for the hauler's front lip.
- */
-const flankOf = (inks: Inks, anisotropy: number) => {
-  const { canvas, context } = canvasOf(512, 96);
-  context.fillStyle = '#1b1e21';
-  context.fillRect(0, 0, 512, 64);
-  const strip = canvasOf(512, 32);
-  drawHazardBand(strip.context, '#f2c14e');
-  context.drawImage(strip.canvas, 0, 64);
-  [0, 432].forEach((x) => {
-    const stripe = canvasOf(80, 46);
-    drawHazardBand(stripe.context, '#f2c14e');
-    context.drawImage(stripe.canvas, x, 4);
-  });
-  context.fillStyle = '#e9e4d8';
-  context.font = `700 30px ${inks.mono}`;
-  context.textAlign = 'center';
-  context.textBaseline = 'middle';
-  context.fillText('HAULER', 256, 27);
-  const lit = canvasOf(512, 96);
-  lit.context.fillStyle = '#000000';
-  lit.context.fillRect(0, 0, 512, 96);
-  lit.context.fillStyle = '#ffffff';
-  lit.context.fillRect(0, 56, 512, 5);
+  for (const x of [25, 649]) {
+    c.fillStyle = ivory;
+    c.fillRect(x, 23, 91, 6);
+    c.fillStyle = orange;
+    c.fillRect(x, 36, 91, 16);
+    c.fillStyle = '#f35924';
+    c.fillRect(x, 59, 91, 6);
+  }
 
-  return new MeshStandardMaterial({
+  glow.fillRect(24, 82, 720, 5);
+  const stripe = canvasOf(768, 64);
+  drawHazardBand(stripe.context, orange);
+  c.drawImage(stripe.canvas, 0, 96);
+
+  // The instrument cluster faces the driver. The LEDs are lit separately from the lettering.
+  c.fillStyle = '#0b141b';
+  c.fillRect(0, 160, 512, 224);
+  c.lineWidth = 10;
+  c.lineCap = 'round';
+
+  for (let i = 0; i < 25; i++) {
+    c.beginPath();
+    c.arc(128, 288, 86, (0.75 + i / 16) * Math.PI, (0.78 + i / 16) * Math.PI);
+    c.strokeStyle = i < 18 ? '#71e7e0' : orange;
+    c.stroke();
+  }
+
+  c.fillStyle = ivory;
+  c.font = `700 51px ${inks.mono}`;
+  c.fillText('07', 128, 298);
+  c.font = `700 26px ${inks.mono}`;
+  c.fillText('LIFT   SYS', 364, 216);
+
+  for (let row = 0; row < 3; row++) {
+    for (let i = 0; i < 9; i++) {
+      const x = 257 + i * 25,
+        y = 244 + row * 34;
+      c.fillStyle = i < 8 - row ? (row === 1 ? orange : '#99ffcc') : '#35434f';
+      c.fillRect(x, y, 18, 24);
+
+      if (i < 8 - row) glow.fillRect(x, y, 18, 24);
+    }
+  }
+
+  c.fillStyle = ivory;
+  c.fillRect(512, 160, 256, 224);
+  c.fillStyle = ink;
+  c.font = `900 142px ${inks.sans}`;
+  c.fillText('07', 640, 262, 206);
+  c.fillStyle = '#e05d21';
+  c.fillRect(538, 339, 204, 15);
+  printGrain(c, m.surfaces.enamel.map);
+
+  const paint = new MeshStandardMaterial({
+    ...m.surfaces.enamel,
     map: textureOf(canvas, anisotropy),
-    emissiveMap: textureOf(lit.canvas, anisotropy),
+    emissiveMap: textureOf(lights, anisotropy),
     emissive: new Color(inks.primary),
-    emissiveIntensity: 1,
-    metalness: 0.4,
+    metalness: 0.26,
     roughness: 0.45,
   });
+  const side = spanned(new PlaneGeometry(0.585, 0.074), [0, 1], [0.751, 1]);
+  const tape = spanned(new PlaneGeometry(0.307, 0.034), [0, 0.75], [0.59, 0.745]);
+  const screen = spanned(new PlaneGeometry(0.191, 0.084), [0, 0.664], [0, 0.578]);
+  const number = spanned(new PlaneGeometry(0.108, 0.093), [0.67, 1], [0, 0.578]);
+
+  return { paint, side, tape, screen, number };
+};
+
+const rightAngle = Math.PI / 2;
+
+/** A lever pivots at the console. Its grip is the origin the driver's fingers wrap around. */
+const leverOf = (m: Materials, side: number) => {
+  const handle = bake(
+    groupOf(
+      [
+        part(cylinder(0.019, 0.019, 0.104, 12), m.rubber),
+        part(cylinder(0.023, 0.023, 0.014, 12), m.aluminium, [0, 0.054, 0]),
+        part(cylinder(0.016, 0.016, 0.01, 12), side < 0 ? m.ready : m.fault, [0, 0.066, 0]),
+        part(cylinder(0.013, 0.016, 0.12, 12), m.steel, [0, -0.106, 0]),
+        part(cylinder(0.02, 0.037, 0.047, 12), m.rubber, [0, -0.148, 0]),
+      ],
+      [0, 0.166, 0],
+    ),
+  );
+  const stick = apart(groupOf([handle], [side * 0.184, 0.379, -0.071]));
+
+  return { stick, handle };
+};
+
+/** Slim guards around a ribbed traction mat, with the two handles clear of the rider's feet. */
+const drivingDeck = (
+  m: Materials,
+  amber: Material,
+  livery: ReturnType<typeof liveryOf>,
+  beacon: Material,
+  deck: number,
+) => {
+  const controls = groupOf(
+    [
+      part(rounded(0.34, 0.126, 0.074, 0.024), m.graphite),
+      part(rounded(0.215, 0.104, 0.016, 0.008), m.rubber, [0, 0, -0.036]),
+      part(livery.screen, livery.paint, [0, 0, -0.046], [0, Math.PI, 0]),
+      ...[-1, 1].map((s) =>
+        part(rounded(0.076, 0.082, 0.104, 0.019), m.graphite, [s * 0.174, 0.001, -0.006]),
+      ),
+    ],
+    [0, 0.363, -0.061],
+    [0.64, 0, 0],
+  );
+
+  return groupOf([
+    controls,
+    part(rounded(0.504, 0.012, 0.435, 0.006), m.rubber, [0, deck, -0.343]),
+    ...Array.from({ length: 12 }, (_, i) =>
+      part(box(0.436, 0.005, 0.012), m.graphite, [0, deck + 0.006, -0.526 + i * 0.033]),
+    ),
+    part(rounded(0.55, 0.105, 0.036, 0.015), m.rubber, [0, 0.187, -0.59]),
+    part(livery.tape, livery.paint, [0, 0.186, -0.61], [0, Math.PI, 0]),
+    ...[-1, 1].flatMap((s) => [
+      part(rounded(0.054, 0.059, 0.463, 0.016), m.graphite, [s * 0.282, deck + 0.014, -0.336]),
+      part(box(0.011, 0.006, 0.405), amber, [s * 0.278, deck + 0.044, -0.338]),
+      part(
+        cable(
+          [
+            [s * 0.285, deck + 0.023, -0.438],
+            [s * 0.285, deck + 0.097, -0.434],
+            [s * 0.285, deck + 0.122, -0.391],
+            [s * 0.285, deck + 0.122, -0.184],
+            [s * 0.285, deck + 0.093, -0.14],
+            [s * 0.285, deck + 0.025, -0.136],
+          ],
+          0.013,
+        ),
+        m.steel,
+      ),
+      part(rounded(0.076, 0.115, 0.101, 0.02), amber, [s * 0.276, deck + 0.042, -0.517]),
+      part(rounded(0.085, 0.022, 0.109, 0.01), m.graphite, [s * 0.276, deck + 0.099, -0.517]),
+      part(rounded(0.061, 0.025, 0.059, 0.012), beacon, [s * 0.276, deck + 0.121, -0.517]),
+      part(rounded(0.079, 0.042, 0.012, 0.006), beacon, [s * 0.211, 0.19, -0.61]),
+    ]),
+  ]);
+};
+
+/** The visor has its own local axes so the eyes can blink and glance without sinking into the slope. */
+const cockpitOf = (m: Materials, eyes: Material, core: Material) => {
+  const look = apart(
+    bake(
+      groupOf(
+        [-1, 1].flatMap((s) => [
+          part(rounded(0.052, 0.078, 0.014, 0.007), eyes, [s * 0.086, 0, 0]),
+          part(rounded(0.014, 0.026, 0.006, 0.003), m.glass, [s * 0.086, -0.003, 0.007]),
+          part(new CircleGeometry(0.007, 10), m.shell, [s * 0.086 - 0.008, 0.015, 0.011]),
+        ]),
+        [0, 0, 0.024],
+      ),
+    ),
+  );
+  const face = groupOf(
+    [
+      part(rounded(0.481, 0.192, 0.043, 0.02), m.graphite, [0, 0, -0.011]),
+      part(rounded(0.439, 0.163, 0.042, 0.02), m.rubber, [0, 0, -0.005]),
+      part(rounded(0.424, 0.146, 0.036, 0.018), m.glass, [0, 0, 0.003]),
+      part(box(0.223, 0.004, 0.008), core, [0, 0.088, 0.013]),
+      ...[-1, 1].flatMap((s) => [
+        part(
+          cylinder(0.008, 0.008, 0.009, 8),
+          m.aluminium,
+          [s * 0.226, 0.003, 0.011],
+          [rightAngle, 0, 0],
+        ),
+        ...[0, 1, 2].map((i) =>
+          part(
+            box(0.009, 0.022, 0.005),
+            m.copper,
+            [s * (0.147 + 0.015 * i), -0.021, 0.022],
+            [0, 0, -s * 0.26],
+          ),
+        ),
+      ]),
+      look,
+    ],
+    [0, nose.y + 0.007, nose.z + 0.005],
+    [nose.turn, 0, 0],
+  );
+
+  return { face, look };
+};
+
+/** A bumper with recessed headlights, and numbered cheeks sloping in towards the turret. */
+const coachworkOf = (
+  m: Materials,
+  amber: Material,
+  livery: ReturnType<typeof liveryOf>,
+  lamps: Material,
+) =>
+  groupOf([
+    part(rounded(0.529, 0.106, 0.071, 0.03), m.graphite, [0, 0.185, 0.575]),
+    part(rounded(0.464, 0.041, 0.071, 0.012), m.rubber, [0, 0.132, 0.554]),
+    part(livery.tape, livery.paint, [0, 0.164, 0.612]),
+    ...Array.from({ length: 3 }, (_, i) =>
+      part(box(0.29, 0.007, 0.006), m.rubber, [0, 0.193 + 0.013 * i, 0.612]),
+    ),
+    ...[-1, 1].flatMap((s) => [
+      part(
+        cylinder(0.057, 0.052, 0.058, 20),
+        m.rubber,
+        [s * 0.213, 0.201, 0.594],
+        [rightAngle, 0, 0],
+      ),
+      part(
+        cylinder(0.045, 0.05, 0.015, 20),
+        m.aluminium,
+        [s * 0.213, 0.201, 0.625],
+        [rightAngle, 0, 0],
+      ),
+      part(cylinder(0.036, 0.036, 0.013, 20), lamps, [s * 0.213, 0.201, 0.635], [rightAngle, 0, 0]),
+      part(box(0.051, 0.005, 0.003), m.steel, [s * 0.213, 0.201, 0.642]),
+      part(rounded(0.032, 0.094, 0.668, 0.015), m.graphite, [s * flankAt, 0.194, -0.112]),
+      part(
+        livery.side,
+        livery.paint,
+        [s * (flankAt + 0.017), 0.194, -0.112],
+        [0, s * rightAngle, 0],
+      ),
+      groupOf(
+        [
+          groupOf(
+            [
+              part(rounded(0.318, 0.157, 0.047, 0.022), m.graphite),
+              part(rounded(0.299, 0.143, 0.04, 0.018), amber, [0, 0, 0.009]),
+              part(livery.number, livery.paint, [s * 0.065, 0.002, 0.031]),
+              ...[0, 1, 2, 3].map((i) =>
+                part(
+                  box(0.013, 0.077, 0.011),
+                  m.rubber,
+                  [-s * (0.021 + i * 0.026), 0, 0.029],
+                  [0, 0, -s * 0.31],
+                ),
+              ),
+              ...[-1, 1].map((end) =>
+                part(
+                  cylinder(0.008, 0.008, 0.01, 8),
+                  m.steel,
+                  [end * 0.131, -0.05, 0.027],
+                  [rightAngle, 0, 0],
+                ),
+              ),
+            ],
+            [0, 0, 0],
+            [-0.378, 0, 0],
+          ),
+        ],
+        [s * 0.288, 0.324, 0.164],
+        [0, s * rightAngle, 0],
+      ),
+    ]),
+  ]);
+
+/** The jib swings about the knuckle while the chrome stage extends through its nose. */
+const craneOf = (m: Materials, amber: Material, core: Material, lens: Material) => {
+  const base = groupOf([
+    part(cylinder(0.11, 0.119, 0.033, 24), m.graphite, [0, 0.452, boom.pivot.z]),
+    part(cylinder(0.088, 0.094, 0.041, 24), amber, [0, 0.486, boom.pivot.z]),
+    part(cylinder(0.058, 0.071, 0.032, 20), m.rubber, [0, 0.506, boom.pivot.z]),
+    part(cylinder(0.043, 0.045, boom.mast, 16), m.graphite, [
+      0,
+      boom.pivot.y + boom.mast / 2,
+      boom.pivot.z,
+    ]),
+    part(cylinder(0.048, 0.048, 0.155, 16), amber, [0, 0.643, boom.pivot.z]),
+    ...[0.543, 0.71, 0.74].map((y) =>
+      part(cylinder(0.052, 0.052, 0.015, 16), m.steel, [0, y, boom.pivot.z]),
+    ),
+    part(cylinder(0.05, 0.05, 0.008, 16), core, [0, 0.726, boom.pivot.z]),
+    ...[-1, 1].map((s) =>
+      part(
+        cable(
+          [
+            [s * 0.055, 0.49, 0.118],
+            [s * 0.07, 0.565, 0.095],
+            [s * 0.068, 0.66, 0.105],
+            [s * 0.036, 0.703, 0.15],
+          ],
+          0.009,
+        ),
+        s < 0 ? m.copper : m.rubber,
+      ),
+    ),
+  ]);
+  const head = apart(
+    bake(
+      groupOf([
+        part(rounded(0.125, 0.116, 0.123, 0.035), m.graphite),
+        part(rounded(0.087, 0.083, boom.jib, 0.018), amber, [0, 0, boom.jib / 2]),
+        part(rounded(0.1, 0.096, 0.037, 0.015), m.rubber, [0, 0, boom.jib - 0.013]),
+        part(ring(0.034, 0.005), core, [0, 0, boom.jib + 0.006]),
+        ...[-1, 1].flatMap((s) => [
+          part(cylinder(0.044, 0.044, 0.016, 16), amber, [s * 0.063, 0, 0], [0, 0, rightAngle]),
+          part(cylinder(0.024, 0.024, 0.019, 6), m.steel, [s * 0.068, 0, 0], [0, 0, rightAngle]),
+          ...[0, 1, 2, 3].map((i) =>
+            part(
+              box(0.004, 0.047, 0.015),
+              m.graphite,
+              [s * 0.044, 0, 0.143 + i * 0.028],
+              [0.41, 0, 0],
+            ),
+          ),
+        ]),
+        part(
+          cable(
+            [
+              [0, 0.035, -0.042],
+              [0, 0.084, 0.004],
+              [0, 0.062, 0.116],
+              [0, 0.042, 0.222],
+            ],
+            0.009,
+          ),
+          m.rubber,
+        ),
+      ]),
+    ),
+  );
+
+  // Three hinged shoes unfold as the beam reaches for the load. Their pads point straight
+  // down when stowed and open wide enough to leave the light cone clear when engaged.
+  const shoes = Array.from({ length: 3 }, () =>
+    apart(
+      bake(
+        groupOf(
+          [
+            part(cylinder(0.013, 0.013, 0.058, 10), m.steel, [0, 0, 0], [0, 0, rightAngle]),
+            part(rounded(0.046, 0.068, 0.021, 0.008), amber, [0, -0.032, 0]),
+            part(box(0.048, 0.016, 0.027), m.rubber, [0, -0.061, 0]),
+          ],
+          [0, -0.039, 0.095],
+        ),
+      ),
+    ),
+  );
+  const emitter = apart(
+    bake(
+      groupOf([
+        part(cylinder(0.038, 0.028, 0.072, 16), m.graphite, [0, 0.016, 0]),
+        part(cylinder(0.063, 0.096, 0.033, 24), amber, [0, -0.024, 0]),
+        part(cylinder(0.094, 0.084, 0.032, 24), m.graphite, [0, -0.052, 0]),
+        part(ring(0.078, 0.008), lens, [0, -0.068, 0], [rightAngle, 0, 0]),
+        part(cylinder(0.058, 0.069, 0.012, 24), lens, [0, -0.069, 0]),
+        ...shoes.map((shoe, i) => groupOf([shoe], [0, 0, 0], [0, (i * Math.PI * 2) / 3, 0])),
+      ]),
+    ),
+  );
+
+  return { base, head, emitter, shoes };
 };
 
 /**
@@ -397,7 +740,7 @@ const drawCrateTop = (context: CanvasRenderingContext2D) => {
 };
 
 /** The heavy box's paint, its sides over the upper half of one texture and its top the lower. */
-const crateSkinOf = (inks: Inks, anisotropy: number) => {
+const crateSkinOf = (materials: Materials, inks: Inks, anisotropy: number) => {
   const { canvas, context } = canvasOf(256, 512);
   drawCrateSide(context, inks);
   context.save();
@@ -406,7 +749,10 @@ const crateSkinOf = (inks: Inks, anisotropy: number) => {
   drawCrateTop(context);
   context.restore();
 
+  printGrain(context, materials.surfaces.enamel.map);
+
   return new MeshStandardMaterial({
+    ...materials.surfaces.enamel,
     map: textureOf(canvas, anisotropy),
     metalness: 0.35,
     roughness: 0.55,
@@ -419,7 +765,7 @@ const crateSkinOf = (inks: Inks, anisotropy: number) => {
  * each of its materials.
  */
 const crateOf = (materials: Materials, inks: Inks, anisotropy: number, half: number) => {
-  const skin = crateSkinOf(inks, anisotropy);
+  const skin = crateSkinOf(materials, inks, anisotropy);
   const faces = [0, 1, 2, 3].map((turn) =>
     part(
       spanned(new PlaneGeometry(half * 2 - 0.03, half * 2 - 0.03), [0, 1], [0.5, 1]),
@@ -679,7 +1025,7 @@ export const haulerModelOf = (
   const lens = core.clone();
   const eyes = core.clone();
   const [beacon, lamps] = [lampOf(), lampOf()];
-  const flank = flankOf(inks, anisotropy);
+  const livery = liveryOf(materials, inks, anisotropy);
   const glowing = new Set<Material>([core, lens, eyes, beacon, lamps]);
   const glowless = <Kind extends Object3D>(root: Kind) => {
     root.traverse((child) => {
@@ -692,122 +1038,46 @@ export const haulerModelOf = (
   };
 
   const { deck, ride } = size;
-
-  const look = groupOf(
-    [-1, 1].map((sx) => part(rounded(0.075, 0.042, 0.01, 0.012), eyes, [sx * 0.09, -0.008, 0])),
-    [0, nose.y + 0.006, nose.z + 0.005],
-    [nose.turn, 0, 0],
-  );
-  apart(bake(glowless(look)));
+  const amber = new MeshStandardMaterial({
+    ...materials.surfaces.enamel,
+    color: '#ff921f',
+    roughness: 0.38,
+    metalness: 0.22,
+  });
+  const [left, right] = [leverOf(materials, -1), leverOf(materials, 1)];
+  const { face, look } = cockpitOf(materials, eyes, core);
+  const { base, head, emitter, shoes } = craneOf(materials, amber, core, lens);
   const rod = spanOf(0.026, materials.chrome);
   const stage = spanOf(0.02, materials.chrome);
-  const head = apart(
-    bake(
-      glowless(
-        groupOf([
-          part(rounded(0.1, 0.09, 0.1, 0.03), materials.graphite),
-          part(
-            cylinder(0.034, 0.034, boom.jib, 16),
-            materials.graphite,
-            [0, 0, boom.jib / 2],
-            [Math.PI / 2, 0, 0],
-          ),
-          part(ring(0.036, 0.007), core, [0, 0, boom.jib]),
-        ]),
-      ),
-    ),
-  );
-  const emitter = apart(
-    bake(
-      glowless(
-        groupOf([
-          part(cylinder(0.08, 0.1, 0.03, 28), materials.graphite, [0, -0.035, 0]),
-          part(cylinder(0.022, 0.03, 0.04, 14), materials.graphite, [0, 0, 0]),
-          part(ring(0.095, 0.011), lens, [0, -0.085, 0], [Math.PI / 2, 0, 0]),
-          part(new CircleGeometry(0.075, 28), lens, [0, -0.052, 0], [Math.PI / 2, 0, 0]),
-        ]),
-      ),
-    ),
-  );
   const columns = columnsOf(inks.primary);
-
   const corners = [-1, 1].flatMap((sx) => [-1, 1].map((sz): Corner => ({ sx, sz })));
   const hull = groupOf([
     part(hullOf(), materials.shell),
     part(rounded(0.46, 0.04, 0.9, 0.015), materials.graphite, [0, 0.12, 0]),
     ...corners.flatMap(({ sx, sz }) => [
-      part(cylinder(pods.radius * 0.72, pods.radius, 0.08, 28), materials.graphite, [
-        sx * pods.across,
-        pods.face + 0.04,
-        sz * pods.along,
-      ]),
-      part(
-        ring(pods.radius, 0.009),
-        core,
-        [sx * pods.across, pods.face + 0.012, sz * pods.along],
-        [Math.PI / 2, 0, 0],
+      groupOf(
+        [
+          part(cylinder(pods.radius, 0.087, 0.077, 20), materials.graphite, [0, 0.041, 0]),
+          part(cylinder(0.091, 0.091, 0.017, 20), materials.copper, [0, 0.035, 0]),
+          part(cylinder(0.09, 0.085, 0.015, 20), amber, [0, 0.061, 0]),
+          part(ring(pods.radius, 0.008), core, [0, 0.005, 0], [rightAngle, 0, 0]),
+          part(
+            new CircleGeometry(pods.radius * 0.78, 20),
+            core,
+            [0, -0.001, 0],
+            [rightAngle, 0, 0],
+          ),
+        ],
+        [sx * pods.across, pods.face, sz * pods.along],
       ),
-      part(
-        new CircleGeometry(pods.radius * 0.78, 24),
-        core,
-        [sx * pods.across, pods.face - 0.001, sz * pods.along],
-        [Math.PI / 2, 0, 0],
-      ),
-      part(cylinder(0.02, 0.022, 0.03, 12), materials.graphite, [sx * 0.14, 0.095, sz * 0.28]),
+      part(cylinder(0.02, 0.022, 0.03, 12), materials.rubber, [sx * 0.14, 0.095, sz * 0.28]),
     ]),
-    ...[-1, 1].map((sx) =>
-      part(
-        spanned(new PlaneGeometry(0.8, 0.064), [0, 1], [...flankSpan.panel]),
-        flank,
-        [sx * (flankAt + 0.002), 0.19, -0.09],
-        [0, (sx * Math.PI) / 2, 0],
-      ),
-    ),
-    part(
-      rounded(0.44, 0.13, 0.012, 0.006),
-      materials.glass,
-      [0, nose.y, nose.z],
-      [nose.turn, 0, 0],
-    ),
-    part(rounded(0.4, 0.008, 0.01, 0.003), core, [0, 0.389, 0.407], [nose.turn, 0, 0]),
-    look,
-    part(
-      spanned(new PlaneGeometry(0.38, 0.032), [0, 0.74], [...flankSpan.strip]),
-      flank,
-      [0, 0.175, 0.604],
-    ),
-    ...[-1, 1].map((sx) =>
-      part(cylinder(0.026, 0.026, 0.012, 16), lamps, [sx * 0.2, 0.178, 0.6], [Math.PI / 2, 0, 0]),
-    ),
-    part(rounded(0.42, 0.022, 0.008, 0.004), beacon, [0, 0.195, -0.603]),
-    part(rounded(0.46, 0.008, 0.42, 0.004), materials.graphite, [0, deck + 0.002, -0.34]),
-    ...[-1, 1].flatMap((sx) => [
-      part(rounded(0.022, 0.12, 0.16, 0.008), materials.graphite, [sx * 0.29, deck + 0.05, -0.5]),
-      part(rounded(0.024, 0.018, 0.06, 0.006), beacon, [sx * 0.29, deck + 0.115, -0.55]),
-    ]),
-    part(rounded(0.28, 0.1, 0.06, 0.02), materials.graphite, [0, 0.36, -0.06], [0.6, 0, 0]),
-    part(new PlaneGeometry(0.2, 0.06), core, [0, 0.378, -0.087], [Math.PI + 0.6, 0, 0]),
-    ...[-1, 1].map((sx) =>
-      part(
-        cylinder(0.014, 0.014, 0.08, 10),
-        materials.graphite,
-        [sx * 0.11, 0.405, -0.1],
-        [Math.PI / 2, 0, 0],
-      ),
-    ),
-    part(cylinder(0.085, 0.095, 0.06, 28), materials.graphite, [0, 0.46, boom.pivot.z]),
-    part(ring(0.092, 0.008), core, [0, 0.442, boom.pivot.z], [Math.PI / 2, 0, 0]),
-    part(cylinder(0.04, 0.04, boom.mast, 18), materials.graphite, [
-      0,
-      boom.pivot.y + boom.mast / 2,
-      boom.pivot.z,
-    ]),
-    part(
-      ring(0.042, 0.007),
-      core,
-      [0, boom.pivot.y + boom.mast, boom.pivot.z],
-      [Math.PI / 2, 0, 0],
-    ),
+    coachworkOf(materials, amber, livery, lamps),
+    face,
+    drivingDeck(materials, amber, livery, beacon, deck),
+    left.stick,
+    right.stick,
+    base,
     rod,
     head,
     stage,
@@ -1011,6 +1281,8 @@ export const haulerModelOf = (
   return {
     group: shown,
     body,
+    deck: tilt,
+    handles: [left.handle, right.handle],
     crate,
     show: (hauler, heavy, frame) => {
       const { seconds, clock, time, day } = frame;
@@ -1018,6 +1290,13 @@ export const haulerModelOf = (
       body.updateMatrixWorld();
       const reach = reachFor(hauler, heavy);
       extend(clock);
+      const turn = Math.tanh(hovering.turning * 0.75);
+      const thrust = hovering.speed * 0.14 + reach * 0.14;
+      left.stick.rotation.x = thrust - turn * 0.22;
+      right.stick.rotation.x = thrust + turn * 0.22;
+      shoes.forEach((shoe) => {
+        shoe.rotation.x = -0.14 - reach * 0.97;
+      });
       const lifted = hauler.phase === 'lifting' ? across(hauler.lift, lifting.beam) : 1;
       const strength = heavy.state === 'held' ? lifted : 0;
       body.updateMatrixWorld();
@@ -1029,16 +1308,18 @@ export const haulerModelOf = (
         0.14 + hovering.rise * 0.42 + moving * 0.28 + hovering.load * 0.3 + strength * 0.1;
       const pulse = 0.5 + 0.5 * Math.sin(clock * (2.4 + power * 7));
       core.emissiveIntensity = 0.45 + power * 1.9 * (0.82 + 0.18 * pulse);
-      flank.emissiveIntensity = 0.3 + power * 1.1;
+      livery.paint.emissiveIntensity = 0.3 + power * 1.1;
       showUnder(hauler, power * (0.9 + 0.1 * pulse), seconds, clock);
       lens.emissiveIntensity = 0.5 + strength * (1.6 + pulse * 0.7) + reach * 0.3;
 
       hovering.blinkAt -= seconds;
 
       if (hovering.blinkAt < -0.12) hovering.blinkAt = 2 + Math.random() * 3;
-      look.scale.y = hovering.blinkAt < 0 ? 0.15 : 1;
-      eyes.emissiveIntensity = 1 + hovering.rise * 0.5;
       const honked = time - hauler.honkedAt < 0.5;
+      look.scale.y = hovering.blinkAt < 0 ? 0.15 : honked ? 1.28 : 1 - reach * 0.22;
+      look.position.x = 0.027 * turn;
+      look.position.y = reach * 0.016;
+      eyes.emissiveIntensity = honked ? 2.4 : 1.25 + hovering.rise * 0.5;
       const driving = hauler.speed > 0.05 || hauler.phase === 'lifting';
       const flashing = honked || (driving && Math.sin(clock * 10) > 0);
       light(beacon, inks.attention, flashing ? 1 : 0.06);

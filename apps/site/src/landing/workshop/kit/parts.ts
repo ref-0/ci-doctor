@@ -11,13 +11,13 @@ import {
   InstancedMesh,
   LinearFilter,
   Material,
+  type Matrix4,
   Mesh,
   MeshBasicMaterial,
   MeshPhysicalMaterial,
   MeshStandardMaterial,
   type Object3D,
   PlaneGeometry,
-  RepeatWrapping,
   ShaderChunk,
   ShaderMaterial,
   SkinnedMesh,
@@ -32,6 +32,8 @@ import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.j
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 
 import type { Inks } from './inks';
+import { printGrain } from './drawings';
+import { finishOf, type Surfaces, tiled } from './surfaces';
 
 /**
  * The workshop's materials: machined aluminium, dark anodised metal, steel, rubber, the terminal
@@ -41,6 +43,8 @@ import type { Inks } from './inks';
  * warning amber and a fault red, and the glossy pearl-white shell the tools are moulded in.
  */
 export interface Materials {
+  readonly surfaces: Surfaces;
+  readonly leather: MeshStandardMaterial;
   readonly aluminium: MeshStandardMaterial;
   readonly graphite: MeshStandardMaterial;
   readonly steel: MeshStandardMaterial;
@@ -57,93 +61,6 @@ export interface Materials {
   readonly fault: MeshStandardMaterial;
   readonly shell: MeshPhysicalMaterial;
 }
-
-/** A grey canvas as a data texture, tiled: for roughness and bumps, not colour. */
-const dataOf = (
-  draw: (context: CanvasRenderingContext2D, size: number) => void,
-  repeat: number,
-) => {
-  const size = 256;
-  const canvas = document.createElement('canvas');
-  canvas.width = size;
-  canvas.height = size;
-  const context = canvas.getContext('2d');
-  if (context !== null) draw(context, size);
-  const texture = new CanvasTexture(canvas);
-  texture.wrapS = RepeatWrapping;
-  texture.wrapT = RepeatWrapping;
-  texture.repeat.set(repeat, repeat);
-
-  return texture;
-};
-
-/** Brushed metal: fine streaks across, each a little lighter or darker, as a lathe or a belt leaves them. */
-const brushed = (repeat: number) =>
-  dataOf((context, size) => {
-    context.fillStyle = '#9a9a9a';
-    context.fillRect(0, 0, size, size);
-
-    for (let line = 0; line < 900; line++) {
-      const shade = 110 + Math.floor(Math.random() * 90);
-      context.fillStyle = `rgba(${shade},${shade},${shade},0.35)`;
-      context.fillRect(
-        Math.random() * size - 40,
-        Math.random() * size,
-        40 + Math.random() * 160,
-        1,
-      );
-    }
-  }, repeat);
-
-/** Anodised grain: a fine even speckle, so dark metal catches the light a little unevenly. */
-const grain = (repeat: number) =>
-  dataOf((context, size) => {
-    const image = context.createImageData(size, size);
-
-    for (let index = 0; index < size * size; index++) {
-      const shade = 150 + Math.floor(Math.random() * 60);
-      image.data.set([shade, shade, shade, 255], index * 4);
-    }
-
-    context.putImageData(image, 0, 0);
-  }, repeat);
-
-/** Carbon fibre: a two-by-two twill of dark tows, each lit along its length, as the weave shows under lacquer. */
-const weave = () => {
-  const size = 128;
-  const canvas = document.createElement('canvas');
-  canvas.width = size;
-  canvas.height = size;
-  const context = canvas.getContext('2d');
-  const tow = size / 8;
-
-  if (context !== null) {
-    context.fillStyle = '#0d0f11';
-    context.fillRect(0, 0, size, size);
-
-    for (let row = 0; row < 8; row++)
-      for (let column = 0; column < 8; column++) {
-        const across = Math.floor((column + row) / 2) % 2 === 0;
-        const [x, y] = [column * tow, row * tow];
-        const sheen = across
-          ? context.createLinearGradient(x, y, x, y + tow)
-          : context.createLinearGradient(x, y, x + tow, y);
-        sheen.addColorStop(0, '#15181b');
-        sheen.addColorStop(0.5, '#3a3f45');
-        sheen.addColorStop(1, '#15181b');
-        context.fillStyle = sheen;
-        context.fillRect(x + 0.5, y + 0.5, tow - 1, tow - 1);
-      }
-  }
-
-  const texture = new CanvasTexture(canvas);
-  texture.colorSpace = SRGBColorSpace;
-  texture.wrapS = RepeatWrapping;
-  texture.wrapT = RepeatWrapping;
-  texture.repeat.set(3, 3);
-
-  return texture;
-};
 
 /** A lit trim in a colour: dark when the light catches it, bright from within, so it reads as an edge-lit strip. */
 const trimOf = (color: string, strength: number) =>
@@ -164,23 +81,8 @@ interface Swatch {
 /** Each shared finish's swatch on its palette, for a bake to paint its parts from. */
 const swatches = new WeakMap<Material, Swatch>();
 
-/**
- * The palette's sheets: how many patches lie along each side, the pixels across the sheet that
- * holds how rough, how metal and how bumpy each is, the pixels across the two that hold each
- * one's colour and glow, and how far inside its patch a part takes its finish from, as a share
- * of the patch, so it never picks up the patch next door.
- */
-const paletteSheet = { across: 4, finish: 2048, tint: 64, margin: 0.08 } as const;
-
-/** The grey a bump sheet is where nothing is bumpy, which is also the brushed streaks' own ground. */
-const level = 154;
-
-/** The canvas a texture was drawn on, or null when it wasn't drawn on one. */
-const drawnOn = (texture: Texture | null) => {
-  const image: unknown = texture?.image;
-
-  return image instanceof HTMLCanvasElement ? image : null;
-};
+/** Four patches per row. The relief and colour hold grain, while glow is flat within each patch. */
+const paletteSheet = { across: 4, finish: 1536, tint: 1024, glow: 64, margin: 0.08 } as const;
 
 /** A canvas `size` square with its drawing context. */
 const sheetOf = (size: number) => {
@@ -194,57 +96,20 @@ const sheetOf = (size: number) => {
 };
 
 /**
- * One patch of the palette's finish sheet, for one finish: its height in red, for bumps, how
- * rough it is in green and how metal in blue, as three.js reads each. A finish with a drawn
- * roughness has that drawing repeated across the inside of the patch as often as the finish
- * repeats it across a face.
- */
-const finishOf = (finish: MeshStandardMaterial, size: number) => {
-  const { context } = sheetOf(size);
-  context.fillStyle = `rgb(${level},${level},${level})`;
-  context.fillRect(0, 0, size, size);
-  const drawn = drawnOn(finish.roughnessMap);
-  const pattern = drawn === null ? null : context.createPattern(drawn, 'repeat');
-
-  if (drawn !== null && pattern !== null) {
-    const inset = size * paletteSheet.margin;
-    const tile = (size - inset * 2) / (finish.roughnessMap?.repeat.x ?? 1);
-    pattern.setTransform(
-      new DOMMatrix().translate(inset, inset).scale(tile / drawn.width, tile / drawn.height),
-    );
-    context.fillStyle = pattern;
-    context.fillRect(0, 0, size, size);
-  }
-
-  const image = context.getImageData(0, 0, size, size);
-  const { data } = image;
-  const bumpy = finish.bumpMap !== null;
-
-  for (let index = 0; index < data.length; index += 4) {
-    const grey = data[index] ?? level;
-    data[index] = bumpy ? grey : level;
-    data[index + 1] = (drawn === null ? 255 : grey) * finish.roughness;
-    data[index + 2] = finish.metalness * 255;
-  }
-
-  return image;
-};
-
-/**
  * Puts finishes on one palette: a single material whose sheets hold each finish in a patch of its
  * own, so a bake can paint parts in different finishes from it and merge them into one mesh, one
  * draw where there was one for each finish. Each must be a solid, still finish: nothing may
  * change it once it's on the palette, as the palette wouldn't follow.
  */
 const paletteOf = (finishes: ReadonlyArray<MeshStandardMaterial>) => {
-  const { across, finish: size, tint } = paletteSheet;
-  const [sheet, tints, glows] = [sheetOf(size), sheetOf(tint), sheetOf(tint)];
+  const { across, finish: size, tint, glow, margin } = paletteSheet;
+  const [sheet, tints, glows] = [sheetOf(size), sheetOf(tint), sheetOf(glow)];
   const brightest = Math.max(
     1,
     ...finishes.map((each) => (each.emissive.getHex() === 0 ? 0 : each.emissiveIntensity)),
   );
   glows.context.fillStyle = '#000000';
-  glows.context.fillRect(0, 0, tint, tint);
+  glows.context.fillRect(0, 0, glow, glow);
 
   const textures = [sheet, tints, glows].map(({ canvas }) => new CanvasTexture(canvas));
   const [finished, tinted, glowing] = textures;
@@ -252,11 +117,11 @@ const paletteOf = (finishes: ReadonlyArray<MeshStandardMaterial>) => {
     throw new Error('A palette needs its sheets');
 
   finished.anisotropy = 8;
-  [tinted, glowing].forEach((texture) => {
-    texture.colorSpace = SRGBColorSpace;
-    texture.generateMipmaps = false;
-    texture.minFilter = LinearFilter;
-  });
+  tinted.colorSpace = SRGBColorSpace;
+  tinted.anisotropy = 8;
+  glowing.colorSpace = SRGBColorSpace;
+  glowing.generateMipmaps = false;
+  glowing.minFilter = LinearFilter;
   const palette = new MeshStandardMaterial({
     map: tinted,
     emissiveMap: glowing,
@@ -273,18 +138,20 @@ const paletteOf = (finishes: ReadonlyArray<MeshStandardMaterial>) => {
   finishes.forEach((each, index) => {
     const [column, row] = [index % across, Math.floor(index / across)];
     sheet.context.putImageData(
-      finishOf(each, size / across),
+      finishOf(each, size / across, margin, palette.bumpScale),
       (column * size) / across,
       (row * size) / across,
     );
     const cell = tint / across;
     tints.context.fillStyle = `#${each.color.getHexString()}`;
     tints.context.fillRect(column * cell, row * cell, cell, cell);
+    printGrain(tints.context, each.map, [column * cell, row * cell, cell, cell], margin);
+    const lamp = glow / across;
     glows.context.fillStyle = `#${each.emissive
       .clone()
       .multiplyScalar(each.emissiveIntensity / brightest)
       .getHexString()}`;
-    glows.context.fillRect(column * cell, row * cell, cell, cell);
+    glows.context.fillRect(column * lamp, row * lamp, lamp, lamp);
     swatches.set(each, {
       palette,
       patch: [column / across, 1 - (row + 1) / across, (column + 1) / across, 1 - row / across],
@@ -321,32 +188,41 @@ const paint = (geometry: BufferGeometry, { patch }: Swatch) => {
 };
 
 /** The materials, in the given inks: only the blue follows the theme; metal is metal in either. */
-export const materialsOf = (inks: Inks): Materials => {
-  const [streaks, speckle] = [brushed(2), grain(3)];
-
+export const materialsOf = (inks: Inks, surfaces: Surfaces): Materials => {
+  const { brushed, enamel, rubber, leather } = surfaces;
   const made: Materials = {
+    surfaces,
+    leather: new MeshStandardMaterial({
+      ...leather,
+      color: '#976043',
+      roughness: 0.85,
+    }),
     aluminium: new MeshStandardMaterial({
-      color: '#b4b3ae',
-      metalness: 0.85,
-      roughness: 0.52,
-      roughnessMap: streaks,
-      bumpMap: streaks,
-      bumpScale: 0.6,
+      ...brushed,
+      color: '#d1d3d2',
+      metalness: 0.78,
+      roughness: 0.45,
     }),
     graphite: new MeshStandardMaterial({
-      color: '#25282a',
-      metalness: 0.55,
-      roughness: 0.55,
-      roughnessMap: speckle,
+      ...enamel,
+      color: '#414850',
+      metalness: 0.42,
+      roughness: 0.58,
     }),
     steel: new MeshStandardMaterial({
-      color: '#9a9ea1',
-      metalness: 0.92,
-      roughness: 0.3,
-      roughnessMap: streaks,
+      ...brushed,
+      color: '#aebbc6',
+      metalness: 0.87,
+      roughness: 0.32,
+      bumpScale: 0.17,
     }),
-    rubber: new MeshStandardMaterial({ color: '#141617', metalness: 0, roughness: 0.92 }),
-    glass: new MeshStandardMaterial({ color: '#07090a', metalness: 0.3, roughness: 0.12 }),
+    rubber: new MeshStandardMaterial({
+      ...rubber,
+      color: '#2b2c30',
+      metalness: 0,
+      roughness: 0.98,
+    }),
+    glass: new MeshStandardMaterial({ color: '#07121d', metalness: 0.12, roughness: 0.15 }),
     clear: new MeshPhysicalMaterial({
       color: '#e6f0f7',
       metalness: 0,
@@ -367,25 +243,27 @@ export const materialsOf = (inks: Inks): Materials => {
     }),
     trim: trimOf(inks.primary, 1.7),
     carbon: new MeshPhysicalMaterial({
-      color: '#ffffff',
-      map: weave(),
+      ...tiled(surfaces.carbon, 2, 2),
+      color: '#4e5965',
       metalness: 0.3,
-      roughness: 0.42,
+      roughness: 0.48,
       clearcoat: 1,
       clearcoatRoughness: 0.08,
     }),
     chrome: new MeshStandardMaterial({ color: '#dfe3e6', metalness: 1, roughness: 0.08 }),
     copper: new MeshStandardMaterial({
-      color: '#c27a4a',
-      metalness: 0.95,
-      roughness: 0.28,
-      roughnessMap: streaks,
+      ...brushed,
+      color: '#f29d69',
+      metalness: 0.83,
+      roughness: 0.39,
+      bumpScale: 0.2,
     }),
     ready: trimOf(inks.done, 2.2),
     amber: trimOf(inks.attention, 2.2),
     fault: trimOf(inks.conflict, 2.4),
     shell: new MeshPhysicalMaterial({
-      color: '#eef1f2',
+      ...enamel,
+      color: '#faf8f3',
       metalness: 0,
       roughness: 0.3,
       clearcoat: 1,
@@ -405,6 +283,7 @@ export const materialsOf = (inks: Inks): Materials => {
     made.ready,
     made.amber,
     made.fault,
+    made.leather,
   ]);
 
   return made;
@@ -615,19 +494,24 @@ export const part = (
   return mesh;
 };
 
+/** Only shared, unmodified primitives get a coarser silhouette in the two shadow maps. */
+const silhouettes = new WeakMap<BufferGeometry, BufferGeometry>();
+
 /**
  * A store of geometries by their sizes, so every part of one size shares one geometry: the parts
  * never change their geometry, so sharing it costs nothing and saves memory and uploads.
  */
-const sharedOf = <Kind>() => {
+const sharedOf = <Kind extends BufferGeometry>() => {
   const built = new Map<string, Kind>();
 
-  return (sizes: ReadonlyArray<number>, make: () => Kind) => {
+  return (sizes: ReadonlyArray<number>, make: () => Kind, shadow?: () => BufferGeometry) => {
     const key = sizes.map((size) => size.toFixed(4)).join(',');
     const found = built.get(key);
     if (found !== undefined) return found;
 
     const made = make();
+    if (shadow !== undefined) silhouettes.set(made, hullOf(shadow()));
+
     built.set(key, made);
 
     return made;
@@ -652,29 +536,30 @@ const ringShared = sharedOf<TorusGeometry>();
 /** The springs built so far, by size. */
 const springShared = sharedOf<TubeGeometry>();
 
-/**
- * How many segments round each edge of a rounded box, by how far it reaches across: fewer on small
- * boxes, whose rounding shows only as a soft edge.
- */
-const roundingOf = (across: number) => {
-  if (across < 0.04) return 1;
+/** A narrow fillet needs few segments even on a long rail. Keep the fine curves for large shells. */
+const roundingOf = (across: number, radius: number) => {
+  if (across < 0.04 || radius < 0.006) return 1;
 
-  return across < 0.1 ? 2 : 3;
+  return across < 0.1 || radius < 0.018 ? 2 : 3;
 };
 
 /** A box with softened edges, as machined parts have, rounded more finely the bigger it is. */
-export const rounded = (width: number, height: number, depth: number, radius = 0.025) =>
-  roundedShared(
+export const rounded = (width: number, height: number, depth: number, radius = 0.025) => {
+  const edge = Math.min(radius, width / 2, height / 2, depth / 2);
+  const segments = roundingOf(Math.max(width, height, depth), edge);
+  // The soft penumbra covers a narrow fillet. The camera still gets its full bevel.
+  const shadow = edge <= 0.016 ? 0 : edge < 0.07 ? 1 : 2;
+
+  return roundedShared(
     [width, height, depth, radius],
-    () =>
-      new RoundedBoxGeometry(
-        width,
-        height,
-        depth,
-        roundingOf(Math.max(width, height, depth)),
-        Math.min(radius, width / 2, height / 2, depth / 2),
-      ),
+    () => new RoundedBoxGeometry(width, height, depth, segments, edge),
+    shadow === 0
+      ? () => box(width, height, depth)
+      : shadow < segments
+        ? () => new RoundedBoxGeometry(width, height, depth, shadow, edge)
+        : undefined,
   );
+};
 
 /** A plain box, for parts too small to show their edges. */
 export const box = (width: number, height: number, depth: number) =>
@@ -689,13 +574,24 @@ export const cylinder = (top: number, bottom: number, height: number, sides = 24
 
 /** A ball, smooth enough for its size: coarser under 3 cm across, where its facets don't show. */
 export const ball = (radius: number) =>
-  ballShared([radius], () =>
-    radius < 0.015 ? new SphereGeometry(radius, 10, 8) : new SphereGeometry(radius, 20, 14),
+  ballShared(
+    [radius],
+    () =>
+      radius < 0.015
+        ? new SphereGeometry(radius, 10, 8)
+        : radius < 0.033
+          ? new SphereGeometry(radius, 14, 10)
+          : new SphereGeometry(radius, 20, 14),
+    () => (radius < 0.13 ? new SphereGeometry(radius, 8, 6) : new SphereGeometry(radius, 16, 10)),
   );
 
 /** A ring, as a torus: its radius and its tube's, and how much of the circle it goes round. */
 export const ring = (radius: number, tube: number, arc = Math.PI * 2) =>
-  ringShared([radius, tube, arc], () => new TorusGeometry(radius, tube, 10, 32, arc));
+  ringShared(
+    [radius, tube, arc],
+    () => new TorusGeometry(radius, tube, tube < 0.006 ? 6 : 10, radius < 0.04 ? 20 : 32, arc),
+    () => new TorusGeometry(radius, tube, tube < 0.035 ? 4 : 6, radius < 0.14 ? 12 : 24, arc),
+  );
 
 /**
  * A coil spring standing up, its middle on the origin: `radius` to the wire's middle, the wire
@@ -926,9 +822,6 @@ export const apart = <Kind extends Object3D>(object: Kind) => {
   return object;
 };
 
-/** The canvas a material's bumps are drawn on, or null when it has none drawn so. */
-export const grainOf = (material: MeshStandardMaterial) => drawnOn(material.bumpMap);
-
 /** `object` as a mesh, typed by what any mesh holds, or null when it isn't one. */
 export const meshIn = (object: Object3D): Mesh<BufferGeometry, Material | Array<Material>> | null =>
   object instanceof Mesh ? object : null;
@@ -979,6 +872,7 @@ const turnOver = (geometry: BufferGeometry) => {
 /** A part waiting to merge: its geometry placed in its root's space, whether it casts a shadow, and whether it is small enough to cast none. */
 interface Piece {
   readonly mesh: Mesh;
+  readonly matrix: Matrix4;
   readonly material: Material;
   readonly geometry: BufferGeometry;
   readonly small: boolean;
@@ -1031,6 +925,20 @@ const hullOf = (geometry: BufferGeometry) => {
   const hull = new BufferGeometry();
   hull.setAttribute('position', geometry.getAttribute('position').clone());
   hull.setIndex(geometry.index?.clone() ?? null);
+
+  return hull;
+};
+
+/** An alternate silhouette starts in local space. Give it the same transform and winding as the visible part. */
+const shadowOf = ({ mesh, geometry, matrix }: Piece) => {
+  const simple = silhouettes.get(mesh.geometry);
+  if (simple === undefined) return hullOf(geometry);
+
+  const reversed = matrix.determinant() < 0;
+  const hull = reversed && simple.index !== null ? simple.toNonIndexed() : simple.clone();
+  hull.applyMatrix4(matrix);
+
+  if (reversed) turnOver(hull);
 
   return hull;
 };
@@ -1123,7 +1031,7 @@ export const bake = <Kind extends Object3D>(root: Kind, keep: ReadonlyArray<Obje
       const flags = [mesh.receiveShadow, mesh.renderOrder, mesh.layers.mask, mesh.frustumCulled];
       const cast = small ? 'either' : String(mesh.castShadow);
       const key = `${material.uuid}|${flags.join()}|${looks}|${cast}`;
-      buckets.set(key, [...(buckets.get(key) ?? []), { mesh, material, geometry, small }]);
+      buckets.set(key, [...(buckets.get(key) ?? []), { mesh, matrix, material, geometry, small }]);
     });
   };
 
@@ -1148,7 +1056,9 @@ export const bake = <Kind extends Object3D>(root: Kind, keep: ReadonlyArray<Obje
     const material = shadeMaterialOf(first.material);
     const found = casters.get(material) ?? { material, meshes: [], hulls: [] };
     found.meshes.push(mesh);
-    found.hulls.push(...pieces.map(({ geometry }) => hullOf(geometry)));
+
+    // Small fittings share their neighbour's colour draw but do not need a shadow.
+    for (const piece of pieces) if (!piece.small) found.hulls.push(shadowOf(piece));
     casters.set(material, found);
   };
 

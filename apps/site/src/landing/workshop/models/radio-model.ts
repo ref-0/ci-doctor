@@ -1,5 +1,7 @@
 import {
+  BackSide,
   BoxGeometry,
+  CylinderGeometry,
   Color,
   type Group,
   Mesh,
@@ -7,6 +9,8 @@ import {
   MeshStandardMaterial,
 } from 'three';
 
+import { canvasOf, textureOf } from '../kit/drawings';
+import { tiled } from '../kit/surfaces';
 import type { Spot } from '../kit/physics';
 import {
   apart,
@@ -15,6 +19,7 @@ import {
   box,
   cable,
   cylinder,
+  crisp,
   everyFrame,
   groupOf,
   lampOf,
@@ -47,8 +52,39 @@ export interface RadioModel {
 /** The level meter's segments, left to right, and how long a poke's sweep runs, in seconds. */
 const meter = { segments: 10, sweep: 0.9 } as const;
 
+/** The backlit scale sits under glass. Its ink masks the amber light when the radio plays. */
+const tunerOf = () => {
+  const { canvas, context } = canvasOf(320, 144);
+  const paper = context.createLinearGradient(0, 0, 0, 144);
+  paper.addColorStop(0, '#7a6754');
+  paper.addColorStop(0.4, '#ffe8b3');
+  paper.addColorStop(1, '#e0b577');
+  context.fillStyle = paper;
+  context.fillRect(0, 0, 320, 144);
+  context.fillStyle = '#261d1a';
+  context.textAlign = 'center';
+  context.font = 'bold 25px "IBM Plex Mono", monospace';
+
+  for (let i = 0; i <= 20; i += 1) {
+    const x = 26 + i * 13.4;
+    const major = i % 5 === 0;
+    context.fillRect(x - 1.5, 20, 3, major ? 48 : 25);
+
+    if (major) context.fillText(String(88 + i), x, 104);
+  }
+
+  context.fillRect(15, 117, 290, 4);
+  context.fillStyle = '#b12e16';
+  context.fillRect(198, 0, 7, 144);
+  const dial = lampOf();
+  dial.map = textureOf(canvas, 4);
+  dial.emissiveMap = dial.map;
+
+  return crisp(dial);
+};
+
 /**
- * Builds the radio where it stands, at `radio`: a gunmetal boombox with machined aluminium cheeks on sprung
+ * Builds the radio where it stands, at `radio`: a gunmetal boombox with walnut cheeks on sprung
  * rubber feet, a dark face with a speaker each side in its aluminium ring, a dial's window between
  * them over a ten-segment level meter in the site's blue, with its lamp and two knobs, an
  * edge-lit line along its face, vents on top, a steel carry handle and its aerial raised at a
@@ -60,7 +96,8 @@ export const radioModel = (
   radio: Spot & { readonly turn: number },
 ): RadioModel => {
   const shell = new MeshPhysicalMaterial({
-    color: '#2c3136',
+    ...materials.surfaces.enamel,
+    color: '#293a4d',
     metalness: 0.55,
     roughness: 0.32,
     clearcoat: 0.8,
@@ -76,7 +113,18 @@ export const radioModel = (
         emissiveIntensity: 0.1,
       }),
   );
-  const [dial, lamp] = [lampOf(), lampOf()];
+  const [dial, lamp] = [tunerOf(), lampOf()];
+  const paper = new MeshStandardMaterial({
+    ...tiled(materials.surfaces.linen, 4, 1),
+    color: '#646675',
+    side: BackSide,
+    roughness: 0.85,
+  });
+  const wood = new MeshStandardMaterial({
+    ...materials.surfaces.walnut,
+    color: '#efab68',
+    roughness: 0.61,
+  });
   const face = size.depth / 2;
   const middle = size.height / 2 + 0.03;
   const bars = segments.map((lit, index) =>
@@ -88,17 +136,21 @@ export const radioModel = (
   );
   const cones = [-1, 1].map((side) =>
     apart(
-      groupOf(
-        [
-          part(
-            cylinder(size.speaker * 0.92, size.speaker * 0.5, 0.03, 28),
-            materials.rubber,
-            [0, 0, 0],
-            [Math.PI / 2, 0, 0],
-          ),
-          part(ball(size.speaker * 0.26), materials.graphite, [0, 0, 0.012]),
-        ],
-        [side * size.apart, middle, face + 0.002],
+      bake(
+        groupOf(
+          [
+            part(
+              new CylinderGeometry(0.069, 0.024, 0.014, 36, 1, true),
+              paper,
+              [0, 0, 0.008],
+              [Math.PI / 2, 0, 0],
+            ),
+            part(ring(0.028, 0.002), materials.copper, [0, 0, 0.003]),
+            part(ring(0.055, 0.002), materials.graphite, [0, 0, 0.012]),
+            part(ball(0.024), materials.graphite, [0, 0, 0.004]),
+          ],
+          [side * size.apart, middle, face + 0.007],
+        ),
       ),
     ),
   );
@@ -118,7 +170,7 @@ export const radioModel = (
       ),
       part(rounded(size.width, size.height, size.depth, 0.045), shell, [0, middle, 0]),
       ...[-1, 1].map((side) =>
-        part(rounded(0.02, size.height + 0.01, size.depth + 0.01, 0.008), materials.aluminium, [
+        part(rounded(0.02, size.height + 0.01, size.depth + 0.01, 0.008), wood, [
           side * (size.width / 2 - 0.004),
           middle,
           0,
@@ -147,7 +199,23 @@ export const radioModel = (
           face + 0.01,
         ]),
       ),
+      ...[-1, 1].flatMap((side) => [
+        part(ring(0.07, 0.008), materials.rubber, [side * size.apart, middle, face + 0.019]),
+        part(ring(0.084, 0.002), materials.chrome, [side * size.apart, middle, face + 0.021]),
+        part(ring(0.089, 0.003), materials.copper, [side * size.apart, middle, face + 0.018]),
+        part(rounded(0.025, 0.015, 0.052, 0.004), materials.aluminium, [
+          side * 0.15,
+          size.height + 0.032,
+          0,
+        ]),
+        part(box(0.003, 0.012, 0.002), materials.rubber, [
+          side * 0.032,
+          middle - 0.057,
+          face + 0.022,
+        ]),
+      ]),
       ...cones,
+      part(rounded(0.11, 0.06, 0.011, 0.005), materials.copper, [0, middle + 0.045, face + 0.006]),
       part(rounded(0.1, 0.05, 0.012, 0.01), dial, [0, middle + 0.045, face + 0.008]),
       part(ball(0.012), lamp, [0, middle - 0.02, face + 0.01]),
       ...[-1, 1].map((side) =>
@@ -167,19 +235,29 @@ export const radioModel = (
         [0, size.height + 0.115, 0],
         [0, 0, Math.PI / 2],
       ),
+      part(rounded(0.186, 0.031, 0.038, 0.015), materials.leather, [0, size.height + 0.115, 0]),
+      ...[-1, 1].map((side) =>
+        part(
+          cylinder(0.017, 0.017, 0.009, 12),
+          materials.copper,
+          [side * 0.094, size.height + 0.115, 0],
+          [0, 0, Math.PI / 2],
+        ),
+      ),
       part(
-        cylinder(0.005, 0.007, 0.42, 6),
+        cylinder(0.005, 0.007, 0.42, 10),
         materials.steel,
         [size.width / 2 - 0.08, size.height + 0.2, -0.03],
-        [0.25, 0, -0.45],
+        [-0.25, 0, -0.45],
       ),
-      part(ball(0.012), materials.steel, [size.width / 2 + 0.01, size.height + 0.39, -0.08]),
+      part(ball(0.012), materials.steel, [size.width / 2 + 0.011, size.height + 0.383, -0.077]),
+      part(ball(0.015), materials.graphite, [size.width / 2 - 0.165, size.height + 0.04, 0.014]),
       part(
         cable(
           [
             [size.width / 2 - 0.1, size.height + 0.02, -0.05],
             [size.width / 2 - 0.04, size.height + 0.04, -0.07],
-            [size.width / 2 - 0.08, size.height + 0.07, -0.03],
+            [size.width / 2 - 0.165, size.height + 0.04, 0.012],
           ],
           0.005,
         ),
