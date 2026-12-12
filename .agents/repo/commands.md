@@ -13,7 +13,7 @@ Before every push, from the root. The pre-push hook runs these, as the root `pac
 1. Format and lint: the site's, `pnpm run check:site`, whose first step is `vp check apps/site`. None of the rest of the repo's. The pre-commit hook runs `vp fmt` on the staged files, not `vp check --fix`: 1,279 lint errors outside `apps/site/` that `--fix` can't fix (measured 28 Nov) would refuse commits.
 2. Types: `pnpm run check:types`, the scorer's `tsc`, and the site's in `pnpm run check:site`: its `tsc`, then `wrangler types --check` on its Worker's env types. Nothing else has a type check.
 3. Type coverage: none.
-4. Docs budget: `pnpm run check`, which is `node scripts/check.ts`; its step 7 checks it.
+4. Docs budget: `pnpm run check`, which is `node scripts/check.ts`; its step 7 checks it. `pnpm run test:docs-budget` holds that copyable script to `@ref0/workspace`'s own `docs-budget`: the same budgets, and the same files failing or warning (`scripts/docs-budget-parity.test.ts`). It needs the root's install, so `check` doesn't run it; the pre-push hook does.
 5. The changed tests: `pnpm run check`; its step 10 runs every test file under `skills/`, `scorer/test/` and `scripts/`. When the push touches `scorer/`, also `pnpm run test:scorer`, the scorer's build and tests. When it touches `apps/site/`, `pnpm run test:site`, the site's Vitest files, and `pnpm run build:site`, whose `scenesStayLazy` fails a build that loads the 3D workshop with the home page. One site test: `pnpm exec vp test run apps/site/src/<file>`.
 6. Lint and size tests: none. When the push touches `.github/workflows/`, run `node --test scripts/budgets/` by hand, as `ci-budgets.test.ts` asks.
 

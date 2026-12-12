@@ -70,7 +70,16 @@ describe('a measured runner', () => {
 
   it('is listed with its provider’s, x64 Linux first', () => {
     expect(blacksmith.map(({ system }) => system)).toEqual(['linux', 'linuxArm', 'macos']);
-    expect(measuredOf('jog')).toEqual([]);
+
+    // Each provider by what the copy holds of it, so one measured since, or no longer, still holds.
+    for (const { id } of runners) {
+      const own = measured.filter(({ provider }) => provider === id);
+
+      expect(measuredOf(id)).toHaveLength(own.length);
+      expect(measuredOf(id).every(({ provider }) => provider === id)).toBe(true);
+    }
+
+    expect(measuredOf('a-provider-never-measured')).toEqual([]);
   });
 
   it('is set against GitHub’s nearest runner of the same system, more than 1 being better either way', () => {

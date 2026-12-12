@@ -26,7 +26,7 @@ Cloudflare's Workers Builds deploys Worker `ci-doctor-site`, `apps/site/`, from 
 | Build command     | `pnpm --filter @ref0/ci-doctor-site build`                               |
 | Deploy command    | `pnpm --filter @ref0/ci-doctor-site exec wrangler deploy`                |
 | Build watch paths | `apps/site/*`, `scorer/src/*`, `package.json`, `pnpm-lock.yaml`, `pnpm-workspace.yaml` and `tsconfig.base.json` |
-| Build variables   | `NODE_VERSION` `24.22.3`, and `PNPM_VERSION` `12.21.0`, which moves with the root `package.json`'s `packageManager` |
+| Build variables   | `NODE_VERSION` `24.22.3`, and `PNPM_VERSION` `12.23.0`, which moves with the root `package.json`'s `packageManager` |
 
 The deploy keeps the Worker's name, domain, D1, R2 and `GUIDE` binding, all from `apps/site/wrangler.jsonc`. Workers Builds doesn't migrate D1: before a change that reads a new file in `apps/site/migrations/` merges, apply it with `wrangler d1 migrations apply ci-doctor-site --remote`, from `apps/site/`.
 

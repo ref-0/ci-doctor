@@ -1,8 +1,23 @@
-import { describe, expect, it } from 'vite-plus/test';
+import { describe, expect, it, vi } from 'vite-plus/test';
 
 import { FEATURE_MEANINGS } from './catalogue';
 import { type RepoOn, runners } from './runners';
 import { runnersFilePath, runnersJson, runnersMarkdown, scoredOf } from './runners-file';
+
+/**
+ * runnersbench's copy without Jog's medians, so Jog stands for a provider it hasn't measured
+ * whatever the newest copy holds. Every other provider's medians are the real copy's.
+ */
+vi.mock('./bench/runnersbench', async (original) => {
+  const { snapshot } = await original<typeof import('./bench/runnersbench')>();
+
+  return {
+    snapshot: {
+      ...snapshot,
+      runners: snapshot.runners.filter(({ provider }) => provider !== 'jog'),
+    },
+  };
+});
 
 const on = (repo: string, queueP90Sec: number | null): RepoOn => ({
   repo,
@@ -96,10 +111,12 @@ describe('the catalogue for an agent', () => {
 
   it('has a Markdown table of the queues in the scored repos, without a provider with too few', () => {
     const markdown = runnersMarkdown(scored);
-
     expect(markdown).toContain('## Seen in scored repos');
-    expect(markdown).toMatch(/\| Checklane \| 10 \| 6 s \| 9 s \|/);
-    expect(markdown).not.toMatch(/^\| Jog \|/m);
+    // The queue table alone: Jog may have a row in a Measured table above it.
+    const queues = markdown.slice(markdown.indexOf('## Seen in scored repos'));
+
+    expect(queues).toMatch(/\| Checklane \| 10 \| 6 s \| 9 s \|/);
+    expect(queues).not.toMatch(/^\| Jog \|/m);
     expect(runnersMarkdown(scoredOf({}))).not.toContain('## Seen in scored repos');
   });
 });

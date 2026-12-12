@@ -14,7 +14,7 @@ catalog:
   '@ref0/brand': 0.1.0
   # The site's components, tokens and styles.
   '@ref0/ui': 0.1.0
-  '@ref0/workspace': 0.13.0
+  '@ref0/workspace': 0.20.0
   # The social cards' PNGs, in the Worker: resvg, as WebAssembly. MPL-2.0.
   '@resvg/resvg-wasm': 2.6.2
   '@tailwindcss/vite': 4.3.5
@@ -57,10 +57,3 @@ permissions:
     skills: false
   '@tanstack/react-start':
     skills: false
-
-# @ref0/ui 0.1.0 and @ref0/brand 0.1.0, published 2026-12-01T01:40Z and 01:35Z, are younger than
-# pnpm's minimum release age; drop this once they're a day old.
-minimumReleaseAgeExclude:
-  - '@ref0/brand@0.1.0'
-  - '@ref0/ui@0.1.0'
-  - '@ref0/workspace@0.13.0'

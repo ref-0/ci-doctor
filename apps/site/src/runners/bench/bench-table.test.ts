@@ -36,12 +36,16 @@ describe('the rows', () => {
   });
 
   it('says where a provider not measured on the system was measured instead', () => {
-    const { unmeasured } = benchRowsOf('linux', runners);
+    const real = runners.find(({ id }) => id === 'flamewill');
+    if (real === undefined) throw new Error('the catalogue has no FlameWill');
+    // A provider the copy can't hold, so it's unmeasured on every system whatever the copy says.
+    const never = { ...real, id: 'a-provider-never-measured', name: 'Never measured' };
+    const { rows, unmeasured } = benchRowsOf('linux', [...runners, never]);
     const flamewill = unmeasured.find(({ runner }) => runner.id === 'flamewill');
-    const jog = unmeasured.find(({ runner }) => runner.id === 'jog');
 
     expect(flamewill?.elsewhere).toEqual(['linuxArm']);
-    expect(jog?.elsewhere).toEqual([]);
+    expect(rows.some(({ runner }) => runner === never)).toBe(false);
+    expect(unmeasured.find(({ runner }) => runner === never)?.elsewhere).toEqual([]);
   });
 
   it('keeps to the providers the filters leave', () => {
