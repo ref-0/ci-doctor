@@ -5,6 +5,7 @@
     "prepare": "vp config --no-agent",
     "check": "node scripts/check.ts",
     "check:types": "npm --prefix scorer run check",
+    "test:docs-budget": "node --test scripts/docs-budget-parity.test.ts",
     "check:site": "vp check apps/site && pnpm --filter @ref0/ci-doctor-site check:types && pnpm --filter @ref0/ci-doctor-site types:env --check",
     "test:scorer": "npm --prefix scorer test",
     "test:site": "vp test run",
@@ -32,7 +33,8 @@
     "prePush": {
       "always": [
         "check",
-        "check:types"
+        "check:types",
+        "test:docs-budget"
       ],
       "packages": {
         "paths": [
