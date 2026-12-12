@@ -38,10 +38,13 @@ describe('the rows', () => {
   it('says where a provider not measured on the system was measured instead', () => {
     const { unmeasured } = benchRowsOf('linux', runners);
     const flamewill = unmeasured.find(({ runner }) => runner.id === 'flamewill');
-    const jog = unmeasured.find(({ runner }) => runner.id === 'jog');
-
     expect(flamewill?.elsewhere).toEqual(['linuxArm']);
-    expect(jog?.elsewhere).toEqual([]);
+
+    for (const runner of runners) {
+      if (measured.some(({ provider }) => provider === runner.id)) continue;
+
+      expect(unmeasured.find((row) => row.runner === runner)?.elsewhere).toEqual([]);
+    }
   });
 
   it('keeps to the providers the filters leave', () => {
