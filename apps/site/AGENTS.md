@@ -25,6 +25,8 @@ Worker `ci-doctor-site`: ci-doctor's site, at ci-doctor.ref0.dev, in TanStack St
 
 ## Running it
 
+The site shows the skills shelf. Add `--mode workshop` to `dev` or `build` for the full floor and audio locally.
+
 Run it with `pnpm --filter @ref0/ci-doctor-site dev`, on port 5194. The `llms` files answer 503 there unless a Worker named `ci-doctor-guide` runs locally; to try them, build, then run both Workers in one process: `wrangler dev -c dist/server/wrangler.json -c <guide's wrangler.jsonc>`, the guide's config serving `dist/site` as assets. Its checks are the root's `check:site`, `test:site` and `build:site`, which CI's `ci.yml` runs too.
 
 ## Deploying

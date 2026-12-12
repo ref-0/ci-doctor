@@ -59,6 +59,30 @@ const scenesStayLazy = (): Plugin => ({
     if (!server && !chunks.some(home))
       this.error("Couldn't find the home route's chunk to check it carries no 3D code.");
 
+    // A hidden button is not a release boundary. Verify the actual emitted modules, including
+    // dynamic imports, so a public visit cannot fetch the floor, the radio or the stop below.
+    if (!server) {
+      const modules = new Set(
+        chunks.flatMap((chunk) =>
+          Object.entries(chunk.modules)
+            .filter(([, module]) => module.renderedLength > 0)
+            .map(([id]) => id.split('?')[0]),
+        ),
+      );
+      const full = this.environment.config.mode === 'workshop';
+      const entry = full ? 'scene.ts' : 'opening.ts';
+      if (!modules.has(join(workshop, entry)))
+        this.error(`Missing the skills shelf's lazy entry ${entry}.`);
+
+      const excluded = full
+        ? ['opening.ts']
+        : ['scene.ts', 'kit/audio.ts', 'models/limbo-model.ts', 'world.ts'];
+
+      for (const file of excluded)
+        if (modules.has(join(workshop, file)))
+          this.error(`Unexpected workshop module ${file} in this build.`);
+    }
+
     const first = new Set<Rolldown.OutputChunk>();
     const reach = (chunk: Rolldown.OutputChunk) => {
       if (first.has(chunk)) return;

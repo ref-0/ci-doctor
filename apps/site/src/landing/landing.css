@@ -868,6 +868,11 @@
     background-color 150ms;
 }
 
+.workshop-tag[data-pointed] {
+  opacity: 1;
+  background: var(--card);
+}
+
 .workshop-tag[aria-expanded='true'] {
   background: var(--primary);
   color: var(--primary-foreground);

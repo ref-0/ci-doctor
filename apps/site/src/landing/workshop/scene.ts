@@ -32,6 +32,7 @@ import {
 } from 'three';
 
 import { soundsOf } from './kit/audio';
+import type { Stage, Workshop } from './stage';
 import { stagedLayer } from './kit/batches';
 import { dealHarnesses, dealRest, nextHarness } from './models/badge-model';
 import { aloftAt, type Aloft } from './kit/coat-flight';
@@ -92,6 +93,7 @@ import { radioModel } from './models/radio-model';
 import { pageShadowsOf } from './kit/page-shadows';
 import { type ShaftModel, shaftModel } from './models/shaft-model';
 import { shelfModel } from './models/shelf-model';
+import { readingOfShelf, slideShare } from './models/reading';
 import { cracksOf } from './kit/cracks';
 import {
   boardOf,
@@ -178,14 +180,13 @@ import {
   blinkOf,
   cradle,
   type Halt,
-  holdBook,
   steer,
   type Poise,
   poiseOf,
   poseRobot,
   tipOf,
 } from './models/motion';
-import { groupOf, type Materials, materialsOf, light, pickable, shine } from './kit/parts';
+import { type Materials, materialsOf, light, pickable, shine } from './kit/parts';
 import { loadGrain, surfacesOf } from './kit/surfaces';
 import {
   headlampLightOf,
@@ -297,43 +298,6 @@ const courseOf = courseOn({ belt, pile });
 
 /** Moves a loose drone a frame, in the room the robots roam. */
 const tumble = tumbleIn({ groundAt, roam, wall, bench });
-
-/** A skill as the workshop shows it: its name, its line, and its mark as drawn on the page. */
-export interface WorkshopSkill {
-  readonly name: string;
-  readonly words: string;
-  readonly icon: SVGSVGElement | null;
-}
-
-/** The radio as the page shows its controls while the camera is close on it: its tracks, which plays, and whether it plays. */
-export interface RadioState {
-  readonly tracks: ReadonlyArray<string>;
-  readonly track: number;
-  readonly playing: boolean;
-}
-
-/**
- * The workshop on the page: open a skill's book to read, or none, which also takes the camera back
- * from anything it's close on; take the camera to the shelf, square on, to browse the skills;
- * come in from the prelude, which opens the line and takes the camera back to the whole floor;
- * point at a book; turn its sound on or off; play or pause the radio, step through its tracks or
- * choose one; rest, which stops it drawing and silences it while something is open over it, or
- * wake; and take it all down.
- */
-export interface Workshop {
-  readonly focus: (index: number | null) => void;
-  readonly browse: () => void;
-  readonly enter: () => void;
-  readonly point: (index: number | null) => void;
-  readonly sound: (on: boolean) => void;
-  readonly rest: (on: boolean) => void;
-  readonly radio: {
-    readonly play: (on: boolean) => void;
-    readonly step: (by: number) => void;
-    readonly choose: (index: number) => void;
-  };
-  readonly dispose: () => void;
-}
 
 /** What the visitor's pointer is on: a robot, a drone, a tool or crate, a station, a skill's book, a note on the floor, a lever on the switch box, the radio, or a fixed part with something to say. */
 type Pick =
@@ -492,9 +456,6 @@ const closeUp = { pitch: (24 * Math.PI) / 180, fill: 0.42, place: 0.72 } as cons
 
 /** The shot of a robot falling down the chute: how far aside of it the camera looks, to take in the pad riding beside it, and how closely it keeps up with the fall. */
 const chuteShot = { aside: 0.328, keeps: 27 } as const;
-
-/** How much of a robot's taking a book is the slide out along its ledge, before it lifts the book to its hands. */
-const slideShare = 0.25;
 
 /** A share from 0 to 1, held there and eased in and out. */
 const eased = (share: number) => {
@@ -1275,31 +1236,7 @@ export const openWorkshop = async ({
   onSound,
   onRadio,
   onProgress,
-}: {
-  readonly host: HTMLElement;
-  readonly skills: ReadonlyArray<WorkshopSkill>;
-  readonly labels: ReadonlyArray<HTMLElement>;
-  readonly tip: {
-    readonly host: HTMLElement;
-    readonly title: HTMLElement;
-    readonly detail: HTMLElement;
-  };
-  readonly hint: {
-    readonly host: HTMLElement;
-    readonly words: HTMLElement;
-    readonly ring: SVGElement;
-  };
-  readonly bubble: {
-    readonly host: HTMLElement;
-    readonly spoken: HTMLElement;
-    readonly unspoken: HTMLElement;
-  };
-  readonly still: boolean;
-  readonly onFocus: (index: number | null) => void;
-  readonly onSound: (on: boolean) => void;
-  readonly onRadio: (radio: RadioState | null) => void;
-  readonly onProgress: (share: number, words: string) => void;
-}): Promise<Workshop> => {
+}: Stage): Promise<Workshop> => {
   /** Tells the page how far the build has come, and lets it draw that before the next, heavier step. */
   const reach = async (share: number, words: string) => {
     onProgress(share, words);
@@ -1740,7 +1677,6 @@ export const openWorkshop = async ({
     pickable(pickOf, book.group, { kind: 'book', index } satisfies Pick);
   });
   scene.add(shelfParts.group);
-  const bookPulls = shelfParts.books.map(() => 0);
 
   /** The whole shelf as the camera frames it square on: its middle, how wide it stands across its face, and how tall. */
   const shelfView = (() => {
@@ -1754,9 +1690,6 @@ export const openWorkshop = async ({
       tall: size.y,
     };
   })();
-
-  /** How far each book is from its ledge toward the hands of the robot reading it, eased, and which robot, kept while the book goes back. */
-  const holds = shelfParts.books.map(() => ({ share: 0, by: -1 }));
 
   const fire = moneyFireModel(materials, anisotropy);
   fire.group.position.set(pile.x, 0, pile.z);
@@ -2085,13 +2018,6 @@ export const openWorkshop = async ({
     scene.add(lamp, lamp.target);
 
     return lamp;
-  });
-  const readAts = robotModels.map((model) => {
-    const at = groupOf([], [-0.11, -0.08, -0.02], [0.42, Math.PI, 0]);
-    at.scale.setScalar(0.6);
-    model.front.add(at);
-
-    return at;
   });
   const poises: Array<Poise> = world.robots.map(poiseOf);
 
@@ -6552,54 +6478,17 @@ export const openWorkshop = async ({
     return reading || pointed === index || picked ? 1 : 0;
   };
 
-  const leftCorner = new Vector3();
-  const rightCorner = new Vector3();
-  const showBooks = (seconds: number) => {
-    const ink = 0.12 + (1 - day) * 0.25;
-    shelfParts.books.forEach((book, index) => {
-      const hold = holds[index];
-      const reader = world.books[index]?.readBy ?? null;
-      const goal = reader === null ? 0 : bookHeldOf(reader);
-      if (hold === undefined) return;
+  const showBooks = readingOfShelf(
+    shelfParts,
+    robotModels,
+    (index) => {
+      const reader = world.books[index]?.readBy;
 
-      if (reader !== null && goal > 0) hold.by = reader.id;
-      hold.share += Math.max(-seconds * 2.5, Math.min(seconds * 2.5, goal - hold.share));
-      const hands = readAts[hold.by];
-
-      if (hold.share > slideShare && hands !== undefined) {
-        const share = (hold.share - slideShare) / (1 - slideShare);
-        // Let the cover swing clear of the torso, then centre the spine between both hands.
-        const open = eased((share - 0.47) / 0.5);
-        hands.position.x = -0.11 * open;
-        hands.position.z = -0.02 + 0.155 * Math.sin(Math.PI * open);
-        hands.updateWorldMatrix(true, false);
-        book.hold(hands.matrixWorld, eased(share), open);
-        bookPulls[index] = 1;
-        book.cover.emissiveIntensity = ink + 0.45;
-      } else {
-        const was = bookPulls[index] ?? 0;
-        const goalPull = Math.max(bookOut(index), hold.share / slideShare);
-        const pull = Math.max(
-          hold.share / slideShare,
-          was + (goalPull - was) * (1 - Math.exp(-10 * seconds)),
-        );
-        bookPulls[index] = pull;
-        book.pull(pull);
-        book.cover.emissiveIntensity = ink + pull * 0.45;
-      }
-
-      const worker = reader === null ? undefined : robotModels[reader.id];
-
-      if (worker !== undefined && goal > 0) {
-        book.edges(leftCorner, rightCorner);
-        holdBook(worker, leftCorner, rightCorner, eased(hold.share / slideShare));
-      }
-    });
-
-    const pulse = still ? 1 : 0.85 + 0.15 * Math.sin(clock * 3.2);
-    shelfParts.bulbs.emissiveIntensity = (1.1 + (1 - day) * 1.6) * pulse;
-    shelfParts.sign.emissiveIntensity = 0.55 + (1 - day) * 0.55;
-  };
+      return reader == null ? null : { id: reader.id, amount: bookHeldOf(reader) };
+    },
+    bookOut,
+    still,
+  );
 
   let beaconOn = 0;
   let [lowering, puffIn] = [false, puffEvery.least];
@@ -7314,7 +7203,7 @@ export const openWorkshop = async ({
       }
     });
 
-    showBooks(seconds);
+    showBooks(seconds, day, clock);
     showHazards(seconds);
 
     if (entered && !eyesOnly) stepOverlord(still ? 0 : seconds);

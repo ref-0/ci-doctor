@@ -972,29 +972,15 @@ const drawCrack = (
   trace(gloss, shrink, 0);
 };
 
-/**
- * The workshop's floor, the bench's top, as sealed concrete: grey, clouded lighter and darker, with
- * aggregate specks and the faint arcs of the trowel that finished it, cut into slabs two tiles
- * square by saw-cut joints; grimy toward the back wall and the sides, with dried spill rings,
- * scuffed with rubber marks and scratches, and crazed with hairline cracks, some running off the
- * joints; a green-grey epoxy walkway along the belt, edged in safety yellow with
- * hazard tape on its belt side, stencilled directions and a numbered hauler bay; worn hazard tape round the square
- * the money burns in; and a ruler painted along the front edge, marked ref0. All the paint is worn
- * where feet and wheels pass. The second map pairs relief with roughness, so the sealer, worn
- * paint and sunken joints all catch a passing lamp differently.
- */
-export const drawFloor = (
+/** Unmarked concrete for the shelf and the rest of the floor. Seal the joints after painting. */
+export const drawSlabs = (
   look: CanvasRenderingContext2D,
   gloss: CanvasRenderingContext2D,
-  inks: Inks,
-  { bench, walkway, burn, hauler }: FloorPlan,
+  unit: number,
   concrete: Surface,
 ) => {
   const { width, height } = look.canvas;
-  const unit = width / (bench.halfWidth * 2);
   const shrink = gloss.canvas.width / width;
-  const toX = (x: number) => (x + bench.halfWidth) * unit;
-  const toY = (z: number) => (z + bench.halfDepth) * unit;
   const random = seeded(7);
 
   look.fillStyle = paint.concrete;
@@ -1047,6 +1033,35 @@ export const drawFloor = (
     look.arc(x, y, r, from, from + 0.6 + random() * 1.2);
     look.stroke();
   }
+
+  return { grid, random };
+};
+
+/**
+ * The workshop's floor, the bench's top, as sealed concrete: grey, clouded lighter and darker, with
+ * aggregate specks and the faint arcs of the trowel that finished it, cut into slabs two tiles
+ * square by saw-cut joints; grimy toward the back wall and the sides, with dried spill rings,
+ * scuffed with rubber marks and scratches, and crazed with hairline cracks, some running off the
+ * joints; a green-grey epoxy walkway along the belt, edged in safety yellow with
+ * hazard tape on its belt side, stencilled directions and a numbered hauler bay; worn hazard tape round the square
+ * the money burns in; and a ruler painted along the front edge, marked ref0. All the paint is worn
+ * where feet and wheels pass. The second map pairs relief with roughness, so the sealer, worn
+ * paint and sunken joints all catch a passing lamp differently.
+ */
+export const drawFloor = (
+  look: CanvasRenderingContext2D,
+  gloss: CanvasRenderingContext2D,
+  inks: Inks,
+  { bench, walkway, burn, hauler }: FloorPlan,
+  concrete: Surface,
+) => {
+  const { width, height } = look.canvas;
+  const unit = width / (bench.halfWidth * 2);
+  const shrink = gloss.canvas.width / width;
+  const toX = (x: number) => (x + bench.halfWidth) * unit;
+  const toY = (z: number) => (z + bench.halfDepth) * unit;
+  const { grid, random } = drawSlabs(look, gloss, unit, concrete);
+  const { slab, offsetX } = grid;
 
   const anywhere = (): readonly [number, number] => [random() * width, random() * height];
   const backward = (): readonly [number, number] => [random() * width, random() ** 2 * height];
