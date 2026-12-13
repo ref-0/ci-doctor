@@ -19,6 +19,39 @@ vi.mock(import('./models/camera-flash'), async (original) => ({
 }));
 
 describe('Iris on the opening shelf', () => {
+  it('keeps the motion of a late release while the drone is still following the hand', () => {
+    const workers = { keepers: [], cast: [], models: [], pose: () => undefined };
+    const iris = irisOf(new Scene(), materials, '#ffffff', workers, false);
+    const viewer = new Vector3(0, 2, 5);
+    const { flight } = iris;
+    const move = (frames: number) => {
+      const aim = new Vector3(-0.17, 1.4, dragDepth);
+      flight.mode = 'held';
+      flight.position.set(0, aim.y, aim.z);
+
+      for (let frame = 1; frame <= frames; frame++)
+        iris.pose(frame / 24, 1 / 24, aim, viewer, false);
+
+      return aim;
+    };
+
+    const target = move(2);
+    expect(flight.velocity.x).toBeLessThan(-0.75);
+    iris.release(new Vector3(), target);
+    expect(flight.velocity.x).toBeLessThan(-8);
+    iris.release(new Vector3(-1, 0, 0), move(2));
+    expect(flight.velocity.x).toBeLessThan(-8);
+    iris.release(new Vector3(1, 0, 0), move(2));
+    expect(flight.velocity.x).toBe(1);
+
+    // Losing capture while moving and holding until still are both gentle drops.
+    move(2);
+    iris.release(new Vector3());
+    expect(flight.velocity.x).toBe(0);
+    iris.release(new Vector3(), move(18));
+    expect(flight.velocity.x).toBe(0);
+  });
+
   it.each([24, 60, 120])('carries a short flick across a wide screen and back at %i fps', (fps) => {
     const workers = { keepers: [], cast: [], models: [], pose: () => undefined };
     const iris = irisOf(new Scene(), materials, '#ffffff', workers, false);
@@ -31,16 +64,20 @@ describe('Iris on the opening shelf', () => {
       flight.mode = 'held';
       flight.position.set(-side * 1.35, 1.5, dragDepth);
       trail.record(0, new Vector3());
-      trail.record(90, new Vector3(side * 0.42, 0, 0));
+      trail.record(90, new Vector3(side * 0.18, 0, 0));
       iris.release(trail.speed(105));
       let clear = 0;
+      let recoveryAt: number | undefined;
 
       for (let frame = 1; frame <= 8 * fps; frame++) {
         iris.pose(frame / fps, 1 / fps, null, viewer, false, room);
 
+        if (iris.flight.mode === 'flying') recoveryAt ??= flight.position.x * side;
+
         if (flight.position.x * side >= room.side - 0.4) clear += 1 / fps;
       }
 
+      expect(recoveryAt).toBeGreaterThanOrEqual(room.side);
       expect(clear).toBeGreaterThan(0.3);
       expect(flight.mode).toBe('flying');
       expect(Math.abs(flight.position.x)).toBeLessThan(2.2);

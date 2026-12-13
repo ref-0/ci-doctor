@@ -61,12 +61,12 @@ export const throwTrail = () => {
         first = earlier;
       }
 
-      const moving = 1 - MathUtils.smoothstep(now - last.at, 65, 110);
       const span = MathUtils.clamp(last.at - first.at, 32, 90);
       velocity.set(last.x - first.x, last.y - first.y, 0).multiplyScalar(1000 / span);
-      // Give short, deliberate flicks enough carry to cross the screen.
-      // Slow positioning movements keep their original speed.
+      // A flick lasts through a late button release. A slow correction
+      // keeps its original speed and settles as soon as the hand stops.
       const flick = MathUtils.smoothstep(velocity.length(), 1.5, 3.5);
+      const moving = 1 - MathUtils.smoothstep((now - last.at) / (1 + flick), 65, 110);
       velocity.multiplyScalar(moving * (1 + 1.6 * flick));
     }
 

@@ -68,7 +68,8 @@ describe('throwing toys off the shelf', () => {
     const velocity = trail.speed(348);
     expect(velocity.x).toBeGreaterThan(9);
     expect(velocity.y).toBeGreaterThan(0);
-    expect(trail.speed(450).length()).toBe(0);
+    expect(trail.speed(450).x).toBeGreaterThan(9);
+    expect(trail.speed(580).length()).toBe(0);
     trail.reset();
     expect(trail.speed(350).length()).toBe(0);
   });

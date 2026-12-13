@@ -5,7 +5,7 @@ import { light, type Materials } from './kit/parts';
 import { cameraFlash } from './models/camera-flash';
 import { droneModel } from './models/drone-model';
 import { railsOf } from './models/drone-rails';
-import { carry, droneHull, flightAt, fly, handling, tumbleIn } from './models/drones';
+import { carry, droneHull, flightAt, fly, tumbleIn } from './models/drones';
 import { holdRails } from './models/motion';
 import type { keepersOf } from './models/opening-model';
 import { type Keeper, photograph } from './shelf-keepers';
@@ -21,6 +21,7 @@ export const irisOf = (
 ) => {
   const model = droneModel(materials, ink, 'camera');
   let diving = false;
+  let departing = 0;
   const tumble = tumbleIn({
     groundAt: () => (diving ? -Infinity : 0),
     roam: { halfWidth: Infinity },
@@ -40,14 +41,34 @@ export const irisOf = (
   const at = new Vector3(1.63, 1.58, 0.2);
   const flight = flightAt(at);
   flight.heading = -0.23;
-  const release = (velocity: Vector3) => {
+  const release = (velocity: Vector3, aim?: Vector3) => {
     ride.release();
-    diving = dives(velocity.x, velocity.y) || flight.position.y < droneHull;
-    flight.mode = diving && velocity.length() < 2 ? 'flying' : 'thrown';
+    const { position } = flight;
+    let { x, y } = velocity;
+
+    // A busy frame can outlast the pointer samples. If Iris is still
+    // chasing the hand sideways, carry that motion through a real release.
+    departing = Math.abs(x) > Math.max(1.8, Math.abs(y)) ? Math.sign(x) : 0;
+
+    if (!departing && aim && Math.abs(y) < 1.8) {
+      const dx = aim.x - position.x;
+      const side = Math.sign(dx);
+      const following = side * flight.velocity.x > 0.75 && side * x >= 0;
+      if (following && Math.abs(dx) > Math.max(0.035, Math.abs(aim.y - position.y)))
+        departing = side;
+    }
+
+    if (departing) {
+      x = departing * Math.max(10, Math.abs(x));
+      y = Math.max(y, 2.2);
+    }
+
+    diving = dives(x, y) || position.y < droneHull;
+    flight.mode = diving && Math.hypot(x, y) < 2 ? 'flying' : 'thrown';
     flight.modeFor = 0;
     flight.steady = 0;
-    flight.velocity.copy(velocity);
-    flight.spin.set(velocity.y, 3, -velocity.x);
+    flight.velocity.set(x, y, 0);
+    flight.spin.set(y, 3, -x);
   };
 
   let shutter = 0;
@@ -105,15 +126,18 @@ export const irisOf = (
       model.group.rotation.x *= 1 - ride.grip * 0.6;
     } else if (flight.mode === 'thrown') {
       flight.modeFor += seconds;
+
+      // Once flung sideways, keep going until the last rotor clears the
+      // chosen edge, even on a wide display or after skimming the floor.
+      if (departing && flight.velocity.x * departing < 7) flight.velocity.x = departing * 7;
       tumble(model, flight, seconds);
 
-      // On a wide screen a sideways fling can still be faster than powered
-      // flight when the usual tumble ends. Let the rotors clear the edge.
       const { x, y } = flight.position;
-      const away = Math.abs(x) >= room.side || y >= room.top || y <= room.bottom;
-      const coasting = Math.abs(flight.velocity.x) > handling.top;
+      const away = departing
+        ? x * departing >= room.side
+        : Math.abs(x) >= room.side || y >= room.top || y <= room.bottom;
 
-      if (away || (!coasting && flight.modeFor >= (diving ? 1.2 : 0.65))) {
+      if (away || (!departing && flight.modeFor >= (diving ? 1.2 : 0.65))) {
         flight.mode = 'flying';
         flight.steady = 0;
 

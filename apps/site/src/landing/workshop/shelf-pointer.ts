@@ -251,7 +251,7 @@ export const shelfPointer = (
       if (target?.kind === 'robot') {
         throwKeeper(target.keeper, velocity.x, velocity.y);
         workers.cast[target.keeper.id]?.poise.spin.set(velocity.y, velocity.x, -velocity.x);
-      } else iris.release(velocity);
+      } else iris.release(velocity, event?.type === 'pointerup' ? point : undefined);
 
       return;
     }
