@@ -1,5 +1,6 @@
-import { gravity, resting, stepBodiesOn, type Body } from './kit/physics';
+import { gravity, resting, stepBodiesOn, type Body, type Spot } from './kit/physics';
 import { robotRadius } from './layout';
+import { photoReaction } from './models/camera-flash';
 import type { Mover } from './models/motion';
 import type { Trade } from './models/robot-model';
 
@@ -15,6 +16,7 @@ export interface Keeper extends Mover {
   face: Mover['face'];
   faceFor: number;
   surprised: number;
+  photo: { readonly dazzled: boolean; time: number } | null;
   tickled: number;
   reading: number;
   readAfter: number;
@@ -49,6 +51,7 @@ export const keeperOf = (side: -1 | 1, trade: Trade): Keeper => ({
   face: 'curious',
   faceFor: 0,
   surprised: 0,
+  photo: null,
   tickled: 0,
   reading: 0,
   readAfter: 0,
@@ -57,19 +60,37 @@ export const keeperOf = (side: -1 | 1, trade: Trade): Keeper => ({
 const modeOf = (keeper: Keeper, mode: Keeper['mode']) => {
   keeper.mode = mode;
   keeper.modeFor = 0;
+  keeper.photo = null;
   keeper.body.free = mode === 'flying';
 };
 
-export const liftKeeper = (keeper: Keeper) => {
+/** Take the distance at the shutter, before the visitor can move the camera away. */
+export const photograph = (keeper: Keeper, from: Spot) => {
+  if (keeper.mode !== 'active' && keeper.mode !== 'held') return;
+  const reaction = photoReaction(from, keeper.body.position);
+  if (reaction !== null) keeper.photo = { dazzled: reaction === 'knock', time: 0 };
+};
+
+export const liftKeeper = (keeper: Keeper, by: 'visitor' | 'drone' = 'visitor') => {
   modeOf(keeper, 'held');
   keeper.reading = 0;
-  keeper.body.grounded = false;
-  keeper.body.position.z = 0.79;
+  keeper.body.grounded = by === 'drone';
+
+  if (by === 'visitor') keeper.body.position.z = 0.79;
   keeper.heading = 0;
+};
+
+/** A missed grab or a gentle landing leaves the keeper on its feet. */
+export const setDownKeeper = (keeper: Keeper) => {
+  modeOf(keeper, 'active');
+  keeper.body.grounded = true;
+  keeper.body.position.y = robotRadius;
+  Object.assign(keeper.body.velocity, { x: 0, y: 0, z: 0 });
 };
 
 export const throwKeeper = (keeper: Keeper, across: number, up: number) => {
   modeOf(keeper, 'flying');
+  keeper.body.grounded = false;
   const { velocity } = keeper.body;
   velocity.x = Math.max(-7, Math.min(7, across));
   velocity.y = Math.max(-4, Math.min(4.4, up));
@@ -108,12 +129,24 @@ const stepKeeper = (
   keeper.tickled = Math.max(0, keeper.tickled - seconds);
   keeper.surprised = Math.max(0, keeper.surprised - seconds);
 
+  if (keeper.photo !== null) {
+    keeper.photo.time += seconds;
+
+    if (keeper.photo.time >= 1.32) keeper.photo = null;
+  }
+
   // Small gaps between covers aren't invitations to take the book out again.
   if (browsing) keeper.readAfter = clock + 1.2;
   const { body, side } = keeper;
   const { position, velocity } = body;
-  if (keeper.mode === 'held')
+
+  if (keeper.mode === 'held') {
+    if (keeper.photo !== null) return act(keeper, 'shake', 'dizzy');
+
+    if (body.grounded) return act(keeper, 'handsUp', 'happy');
+
     return keeper.tickled > 0 ? act(keeper, 'flail', 'happy') : act(keeper, 'dangle', 'surprised');
+  }
 
   if (keeper.mode === 'flying') {
     if (!resting(body)) return act(keeper, 'tumble', 'surprised');
@@ -138,6 +171,7 @@ const stepKeeper = (
   const watching = clock < keeper.readAfter;
   const reading =
     !watching &&
+    keeper.photo === null &&
     turn > 6.5 &&
     // Leave time to lift, open and read it before the next walk.
     turn < (keeper.reading ? 11 : 9.6) &&
@@ -168,6 +202,14 @@ const stepKeeper = (
   else keeper.heading = -side * (keeper.reading ? 0.82 : angle);
 
   if (keeper.surprised > 0) return act(keeper, 'hop', 'surprised');
+
+  if (keeper.photo !== null) {
+    const { dazzled, time } = keeper.photo;
+    if (dazzled)
+      return time < 0.46 ? act(keeper, 'hop', 'surprised') : act(keeper, 'shake', 'dizzy');
+
+    return time < 0.21 ? act(keeper, 'handsUp', 'surprised') : act(keeper, 'wave', 'happy');
+  }
 
   if (keeper.tickled > 0) return act(keeper, 'wave', 'happy');
 

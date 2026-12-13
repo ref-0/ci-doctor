@@ -95,8 +95,11 @@ export const keepersOf = <Keeper extends Mover>(
     pointed: Keeper | null,
   ) => {
     for (const { model, keeper, spot, poise } of cast) {
-      const greeting = keeper.motion === 'wave' || keeper === pointed;
-      const looking = keeper.motion === 'read' || keeper.mode !== 'active' ? null : toward;
+      const reacting = keeper.face === 'surprised' || keeper.face === 'dizzy';
+      const smiling = keeper === pointed && keeper.mode === 'active' && !reacting;
+      const greeting = keeper.motion === 'wave' || smiling;
+      const looking =
+        keeper.motion === 'read' || keeper.mode !== 'active' || reacting ? null : toward;
       poseRobot(model, keeper, poise, {
         now: clock,
         seconds,
@@ -106,7 +109,7 @@ export const keepersOf = <Keeper extends Mover>(
       });
 
       if (!still) moveCostume(model, keeper.motion, clock, seconds);
-      const face = keeper === pointed && keeper.mode === 'active' ? 'happy' : keeper.face;
+      const face = smiling ? 'happy' : keeper.face;
       showFace(model, face, blinkOf(poise, seconds, still), poise.look, 0);
       light(model.tip, inks.primary, tipOf(keeper, clock));
       light(model.chest, greeting ? inks.done : inks.primary, greeting ? 0.85 : 0.48);

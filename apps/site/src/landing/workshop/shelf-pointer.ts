@@ -155,8 +155,6 @@ export const shelfPointer = (
       hint.host.hidden = event.pointerType === 'touch';
     }
 
-    const bounds = host.getBoundingClientRect();
-    hint.host.style.transform = `translate(${Math.min(bounds.width - 132, event.clientX - bounds.left + 16)}px, ${event.clientY - bounds.top - 38}px)`;
     const elapsed = Math.max(8, event.timeStamp - press.at);
     velocity
       .subVectors(point, previous)
@@ -164,6 +162,20 @@ export const shelfPointer = (
       .clampLength(0, 9);
     previous.copy(point);
     press.at = event.timeStamp;
+  };
+
+  // The camera can rise above the pointer to make room for a passenger. Keep
+  // the key beside the subject, clear of the lens and both pairs of hands.
+  const hintAt = new Vector3();
+  const placeHint = (width: number, height: number) => {
+    if (!press?.dragging || hint.host.hidden) return;
+    const drone = press.target?.kind === 'drone';
+    hintAt.copy(drone ? iris.flight.position : point).project(camera);
+    const x = ((1 + hintAt.x) * width) / 2;
+    const y = MathUtils.clamp(((1 - hintAt.y) * height) / 2, 24, height - 24);
+    const gap = height * (drone ? 0.24 : 0.19);
+    const right = x + gap + 136 < width;
+    hint.host.style.transform = `translate(${x + (right ? gap : -gap)}px, ${y}px) translate(${right ? 0 : -100}%, -50%)`;
   };
 
   // A burst ends the drag immediately. The eventual pointerup mustn't throw it again.
@@ -187,6 +199,7 @@ export const shelfPointer = (
         throwKeeper(target.keeper, velocity.x, velocity.y);
         workers.cast[target.keeper.id]?.poise.spin.set(velocity.y, velocity.x, -velocity.x);
       } else {
+        iris.release();
         iris.flight.mode = 'thrown';
         iris.flight.modeFor = 0;
         iris.flight.velocity.copy(velocity);
@@ -244,6 +257,7 @@ export const shelfPointer = (
   return {
     hovered: () => over,
     held: () => (press?.dragging ? press.target : null),
+    placeHint,
     point,
     rest: (on: boolean) => {
       stopped = on;

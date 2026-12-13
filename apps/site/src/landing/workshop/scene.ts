@@ -26,7 +26,7 @@ import {
 } from 'three';
 
 import { sparksOf } from './kit/sparks';
-import { cameraFlash } from './models/camera-flash';
+import { cameraFlash, photoReaction } from './models/camera-flash';
 import { ticklesOf } from './models/tickles';
 import { soundsOf } from './kit/audio';
 import type { Stage, Workshop } from './stage';
@@ -560,12 +560,8 @@ const droneUses: Readonly<Record<DroneKind, Use>> = {
   courier: 'deliver',
 };
 
-/**
- * How a held drone's uses show: the scanner's beam flares for `flare` seconds; the camera's flash
- * lasts `flash` seconds, and robots within `poses` of it turn and
- * pose for it, those within `dazzles` dazzled.
- */
-const droneTricks = { flare: 1.1, flash: 0.3, poses: 5, dazzles: 1.4 } as const;
+/** How long the scanner's beam and the camera's flash shine, in seconds. */
+const droneTricks = { flare: 1.1, flash: 0.3 } as const;
 
 /** How low, in units, a drone must blow up for its blast to scorch the floor. */
 const blastScorches = 2.5;
@@ -5230,9 +5226,8 @@ export const openWorkshop = async ({
       tricks.flash = droneTricks.flash;
       sounds.extra('shutter', x);
       world.robots.forEach((robot) => {
-        const far = Math.hypot(robot.body.position.x - x, robot.body.position.z - z);
-        if (far < droneTricks.dazzles) treat(robot, 'knock', flight.position);
-        else if (far < droneTricks.poses) treat(robot, 'pose', flight.position);
+        const reaction = photoReaction(flight.position, robot.body.position);
+        if (reaction !== null) treat(robot, reaction, flight.position);
       });
 
       return;

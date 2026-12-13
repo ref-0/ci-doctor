@@ -1,6 +1,14 @@
 import { type Object3D, PointLight, type Scene, Sprite, SpriteMaterial } from 'three';
 
 import { canvasOf, textureOf } from '../kit/drawings';
+import type { Spot } from '../kit/physics';
+
+/** The same flash reaches both sets of workers. Those directly under it see stars. */
+export const photoReaction = (from: Spot, at: Spot) => {
+  const distance = Math.hypot(at.x - from.x, at.z - from.z);
+
+  return distance < 1.4 ? 'knock' : distance < 5 ? 'pose' : null;
+};
 
 /** The camera opens its lower bay before the light peaks. Keep the flare and
  * the light it casts on the subject together, even as the drone banks. */

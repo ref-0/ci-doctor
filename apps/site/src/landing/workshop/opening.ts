@@ -51,7 +51,7 @@ export const openShelf = async (stage: Stage): Promise<Shelf> => {
     feet: robotRadius,
     still,
   });
-  const iris = irisOf(scene, materials, inks.primary, workers.keepers, still);
+  const iris = irisOf(scene, materials, inks.primary, workers, still);
   const tickles = ticklesOf(workers.models.map(({ enamel }) => enamel.color));
   const blast = blastModel(anisotropy);
   const sparks = sparksOf('#ffab43', 0.034, 64);
@@ -226,6 +226,16 @@ export const openShelf = async (stage: Stage): Promise<Shelf> => {
       }
     }
 
+    // Move the drone before the keepers, so both the flash and a lift take
+    // effect in the same frame. Fit the gloves last, after posing the joints.
+    iris.pose(
+      clock,
+      seconds,
+      held?.kind === 'drone' ? pointer.point : null,
+      camera.position,
+      over?.kind === 'drone',
+    );
+
     if (!still) {
       const hits = stepKeepers(workers.keepers, seconds, clock, greeting, browsing);
 
@@ -247,7 +257,10 @@ export const openShelf = async (stage: Stage): Promise<Shelf> => {
     }
 
     const chosen = reading === null ? undefined : shelf.books[reading];
-    const look = chosen?.group.getWorldPosition(eyes) ?? (over === null ? null : pointer.point);
+    const look =
+      held?.kind === 'drone'
+        ? eyes.lerpVectors(iris.flight.position, camera.position, 0.32)
+        : (chosen?.group.getWorldPosition(eyes) ?? (over === null ? null : pointer.point));
     workers.pose(
       still ? 0.5 : seconds,
       clock,
@@ -255,14 +268,9 @@ export const openShelf = async (stage: Stage): Promise<Shelf> => {
       look,
       over?.kind === 'robot' ? over.keeper : null,
     );
-    iris.pose(
-      clock,
-      seconds,
-      held?.kind === 'drone' ? pointer.point : null,
-      camera.position,
-      over?.kind === 'drone',
-    );
     showBooks(seconds, day, clock);
+    iris.grasp();
+    pointer.placeHint(width, height);
     present(selected, seconds);
     greet(greeting);
     lights.light({

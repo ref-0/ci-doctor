@@ -1,10 +1,14 @@
 import { MathUtils, type Scene, Vector3 } from 'three';
 
+import { rideOf } from './drone-ride';
 import { light, type Materials } from './kit/parts';
 import { cameraFlash } from './models/camera-flash';
 import { droneModel } from './models/drone-model';
+import { railsOf } from './models/drone-rails';
 import { carry, flightAt, fly, tumbleIn } from './models/drones';
-import type { Keeper } from './shelf-keepers';
+import { holdRails } from './models/motion';
+import type { keepersOf } from './models/opening-model';
+import { type Keeper, photograph } from './shelf-keepers';
 
 const tumble = tumbleIn({
   groundAt: () => 0,
@@ -18,10 +22,18 @@ export const irisOf = (
   scene: Scene,
   materials: Materials,
   ink: string,
-  keepers: ReadonlyArray<Keeper>,
+  workers: ReturnType<typeof keepersOf<Keeper>>,
   still: boolean,
 ) => {
   const model = droneModel(materials, ink, 'camera');
+  const { keepers, cast } = workers;
+  const rails = railsOf(model.group, materials);
+  const ride = rideOf(keepers, (keeper, sideways) => {
+    cast[keeper.id]?.poise.spin.set(5, 2, -sideways * 2 || keeper.side * 5);
+
+    for (const other of keepers)
+      if (other !== keeper && other.mode === 'active') other.surprised = 0.55;
+  });
   const flash = cameraFlash(scene);
   scene.add(model.group);
   const at = new Vector3(1.63, 1.58, 0.2);
@@ -30,11 +42,15 @@ export const irisOf = (
   let shutter = 0;
   let last = -1;
   const exposure = 0.36;
-  const snap = () => {
+  const snap = (subject?: Keeper) => {
     if (still || shutter > 0) return;
 
     model.poke();
     shutter = exposure;
+
+    // Iris picks one subject on her rounds. A visitor's shot takes in the whole shelf.
+    for (const keeper of keepers)
+      if (subject === undefined || subject === keeper) photograph(keeper, flight.position);
   };
 
   const pose = (
@@ -62,8 +78,16 @@ export const irisOf = (
       0.2 + 0.12 * Math.sin(clock) + 0.29 * dip,
     );
     const face = -0.23 * cross + 0.12 * Math.sin(clock * 0.69);
-    if (held !== null) carry(model, flight, held, clock, seconds, viewer);
-    else if (flight.mode === 'thrown') {
+
+    const target = ride.target(held, seconds);
+
+    if (target !== null) {
+      carry(model, flight, target, clock, seconds, viewer);
+      ride.follow(flight, seconds);
+      // Steady the load as the rails extend. Leave some bank in a turn.
+      model.group.rotation.z *= 1 - ride.grip * 0.74;
+      model.group.rotation.x *= 1 - ride.grip * 0.6;
+    } else if (flight.mode === 'thrown') {
       flight.modeFor += seconds;
       tumble(model, flight, seconds);
 
@@ -76,8 +100,7 @@ export const irisOf = (
 
       if (phase >= 5.15 && phase < 5.3 && leg !== last && photo && worker !== undefined) {
         last = leg;
-        worker.surprised = 0.61;
-        snap();
+        snap(worker);
       }
     }
 
@@ -91,8 +114,15 @@ export const irisOf = (
       working: dip > 0.45 || shutter > 0,
       shutter: Math.min(1, shutter * 5),
     });
+    rails.pose(ride.grip, seconds);
     flash(model.beam, shutter / exposure);
   };
 
-  return { group: model.group, flight, pose, snap };
+  const grasp = () => {
+    const rider = ride.rider;
+    const worker = rider === null ? undefined : cast[rider.id];
+    if (worker !== undefined) holdRails(worker.model, rails.handles, ride.grip);
+  };
+
+  return { group: model.group, flight, pose, snap, grasp, release: ride.release };
 };
