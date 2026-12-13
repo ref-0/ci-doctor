@@ -878,6 +878,58 @@
   color: var(--primary-foreground);
 }
 
+/* Keep the hit areas still as the little cloth covers lift off the row. */
+.workshop-books {
+  width: min(43rem, 100% - 3rem);
+}
+
+.workshop-book {
+  display: grid;
+  flex: 1;
+  min-width: 0;
+  height: 2.75rem;
+  place-items: center;
+  border-radius: var(--radius-sm);
+  outline: none;
+}
+
+.workshop-book > span {
+  display: grid;
+  width: min(2rem, 88%);
+  aspect-ratio: 1;
+  place-items: center;
+  border-radius: 3px 5px 5px 3px;
+  border-bottom: 2px solid;
+  color: #f6efe2;
+  background-image:
+    linear-gradient(90deg, #0005, #fff2 6%, #0003 10%, transparent 14%),
+    linear-gradient(145deg, #fff1, #0001);
+  box-shadow:
+    inset 0 1px #fff4,
+    0 2px 3px #0003;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .workshop-book > span {
+    transition: translate 160ms var(--ease-snappy);
+  }
+
+  .workshop-book:hover > span {
+    translate: 0 -3px;
+  }
+}
+
+.workshop-book[aria-current] > span {
+  translate: 0 -6px;
+  outline: 2px solid var(--foreground);
+  outline-offset: 2px;
+}
+
+.workshop-book:focus-visible {
+  outline: 1.5px dashed var(--ring);
+  outline-offset: 1px;
+}
+
 @property --workshop-hidden {
   syntax: '<length>';
   inherits: false;
@@ -899,6 +951,13 @@
 /* How thick the floor's lip is at the stage's foot while the workshop waits on the shelf. */
 .workshop {
   --workshop-lip: 10px;
+}
+
+/* Keep the lifted toys in front of the headline and the concrete's lip.
+   The canvas lets taps and clicks through to the page as usual. */
+.workshop[data-reaching],
+.workshop[data-reaching] canvas {
+  z-index: 2;
 }
 
 /* How much of the workshop's canvas, above the stage, a close-up hides, so it never covers the

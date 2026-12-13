@@ -2,10 +2,8 @@ import { harnesses, harnessGlyphs } from '@ref0/ui/icons';
 import { type Block, inside } from './kit/physics';
 import {
   AdditiveBlending,
-  type Blending,
   Box3,
   Color,
-  BufferAttribute,
   BufferGeometry,
   CylinderGeometry,
   Euler,
@@ -18,19 +16,18 @@ import {
   type Object3D,
   PerspectiveCamera,
   Plane,
-  Points,
-  PointsMaterial,
   Quaternion,
   Raycaster,
   RingGeometry,
   Scene,
-  Sprite,
-  SpriteMaterial,
   type Texture,
   Vector2,
   Vector3,
 } from 'three';
 
+import { sparksOf } from './kit/sparks';
+import { cameraFlash, photoReaction } from './models/camera-flash';
+import { ticklesOf } from './models/tickles';
 import { soundsOf } from './kit/audio';
 import type { Stage, Workshop } from './stage';
 import { stagedLayer } from './kit/batches';
@@ -92,7 +89,7 @@ import { plumeModel } from './kit/plume';
 import { radioModel } from './models/radio-model';
 import { pageShadowsOf } from './kit/page-shadows';
 import { type ShaftModel, shaftModel } from './models/shaft-model';
-import { shelfModel } from './models/shelf-model';
+import { coverColours, shelfModel } from './models/shelf-model';
 import { readingOfShelf, slideShare } from './models/reading';
 import { cracksOf } from './kit/cracks';
 import {
@@ -563,55 +560,14 @@ const droneUses: Readonly<Record<DroneKind, Use>> = {
   courier: 'deliver',
 };
 
-/**
- * How a held drone's uses show: the scanner's beam flares for `flare` seconds; the camera's flash
- * lasts `flash` seconds, at up to `flashSize` across, and robots within `poses` of it turn and
- * pose for it, those within `dazzles` dazzled.
- */
-const droneTricks = { flare: 1.1, flash: 0.3, flashSize: 2.6, poses: 5, dazzles: 1.4 } as const;
-
-/**
- * How much tickling a robot takes: tickled `blows` times running, each within `within` seconds of
- * the last, it blows up, and from the `fizz`th it fizzes and flushes red, cooling in `cools`
- * seconds once the visitor stops. Blown up, it stays sooty and smoking for `soot` seconds.
- */
-const ticklish = { blows: 7, fizz: 4, within: 0.9, cools: 1.5, soot: 7 } as const;
+/** How long the scanner's beam and the camera's flash shine, in seconds. */
+const droneTricks = { flare: 1.1, flash: 0.3 } as const;
 
 /** How low, in units, a drone must blow up for its blast to scorch the floor. */
 const blastScorches = 2.5;
 
 /** How hard something must land, in units a second, to scuff the floor, and how much harder again for a full scuff. */
 const scuffs = { speed: 6, full: 5 } as const;
-
-/** The red a robot's shell flushes, tickled hot, and the black it's left, blown up. */
-const shellHeat = { hot: new Color('#ff4a2e'), sooty: new Color('#1b1a19') } as const;
-
-/** The visitor's run of tickles: the robot, how many running, and when the last was, on the world's clock. */
-interface TickleRun {
-  robot: Robot | null;
-  count: number;
-  at: number;
-}
-
-/** A robot's shell paint as built, and how hot tickling has made it, 0 to 1, and how long it stays sooty, in seconds. */
-interface Paint {
-  readonly base: Color;
-  heat: number;
-  soot: number;
-}
-
-/** A soft white glow, brightest in its middle, for the camera drone's flash. */
-const flashGlow = (anisotropy: number) => {
-  const { canvas, context } = canvasOf(64, 64);
-  const glow = context.createRadialGradient(32, 32, 0, 32, 32, 32);
-  glow.addColorStop(0, 'rgba(255, 255, 255, 1)');
-  glow.addColorStop(0.25, 'rgba(255, 250, 235, 0.8)');
-  glow.addColorStop(1, 'rgba(255, 250, 235, 0)');
-  context.fillStyle = glow;
-  context.fillRect(0, 0, 64, 64);
-
-  return textureOf(canvas, anisotropy);
-};
 
 /** What the overlord in ci-doctor's hologram decrees to a robot bowing to it, one picked for each bow. */
 const decrees = [
@@ -974,78 +930,6 @@ const toolWords: Readonly<Record<Tool['tool'], string>> = {
 
 /** The radio's tracks by name, for its controls. */
 const trackNames = tracks.map((track) => track.name);
-
-/**
- * A small pool of bits that fly and fall: glowing sparks off the anvil, dust off a hard landing,
- * or, blended as paint is rather than glowing, drops of oil. It sends its bits to the screen only
- * while some are flying.
- */
-const sparksOf = (
-  color: string,
-  size: number,
-  count: number,
-  blending: Blending = AdditiveBlending,
-) => {
-  const positions = new Float32Array(count * 3).fill(-50);
-  const velocities = new Float32Array(count * 3);
-  const life = new Float32Array(count);
-  const geometry = new BufferGeometry();
-  geometry.setAttribute('position', new BufferAttribute(positions, 3));
-  const points = new Points(
-    geometry,
-    new PointsMaterial({
-      color,
-      size,
-      transparent: true,
-      opacity: 0.9,
-      depthWrite: false,
-      blending,
-    }),
-  );
-  points.frustumCulled = false;
-  let next = 0;
-
-  return {
-    points,
-    emit: (at: Vector3, amount: number, spread: number, up: number) => {
-      for (let index = 0; index < amount; index++) {
-        const slot = next;
-        next = (next + 1) % count;
-        positions.set([at.x, at.y, at.z], slot * 3);
-        velocities.set(
-          [
-            (Math.random() - 0.5) * spread,
-            up * (0.6 + Math.random() * 0.6),
-            (Math.random() - 0.5) * spread,
-          ],
-          slot * 3,
-        );
-        life[slot] = 0.5 + Math.random() * 0.4;
-      }
-    },
-    step: (seconds: number) => {
-      let flying = false;
-
-      for (let slot = 0; slot < count; slot++) {
-        if ((life[slot] ?? 0) <= 0) continue;
-
-        flying = true;
-        life[slot] = (life[slot] ?? 0) - seconds;
-        velocities[slot * 3 + 1] = (velocities[slot * 3 + 1] ?? 0) - 9 * seconds;
-
-        for (let axis = 0; axis < 3; axis++)
-          positions[slot * 3 + axis] =
-            (positions[slot * 3 + axis] ?? 0) + (velocities[slot * 3 + axis] ?? 0) * seconds;
-
-        if ((life[slot] ?? 0) <= 0 || (positions[slot * 3 + 1] ?? 0) < 0)
-          positions[slot * 3 + 1] = -50;
-      }
-
-      const moved = geometry.attributes['position'];
-      if (moved !== undefined && flying) moved.needsUpdate = true;
-    },
-  };
-};
 
 /** An object as a mesh, typed by what every mesh in the workshop holds, or null when it's a group or a sprite. */
 const meshOf = (object: Object3D): Mesh<BufferGeometry, Material | Array<Material>> | null =>
@@ -1958,14 +1842,7 @@ export const openWorkshop = async ({
     return model;
   });
   dealHarnesses(robotModels);
-  /** Each robot's shell paint, and how hot or sooty it is now. */
-  const paints: Array<Paint> = robotModels.map((model) => ({
-    base: model.enamel.color.clone(),
-    heat: 0,
-    soot: 0,
-  }));
-  /** The visitor's run of tickles now. */
-  const tickles: TickleRun = { robot: null, count: 0, at: -10 };
+  const tickles = ticklesOf(robotModels.map(({ enamel }) => enamel.color));
   /** Where a blown robot's blast and its smoke come from, reused. */
   const smokeAt = new Vector3();
 
@@ -2222,20 +2099,8 @@ export const openWorkshop = async ({
   laser.visible = false;
   laser.renderOrder = 4;
   scene.add(laser);
-  /** The camera drone's flash: a white burst at its lens when the visitor takes a photo, gone in a blink. */
-  const flash = new Sprite(
-    new SpriteMaterial({
-      map: flashGlow(anisotropy),
-      transparent: true,
-      opacity: 0,
-      blending: AdditiveBlending,
-      depthWrite: false,
-      toneMapped: false,
-    }),
-  );
-  flash.visible = false;
-  flash.renderOrder = 5;
-  scene.add(flash);
+  const flash = cameraFlash(scene);
+  const cameraDrone = drones.find(({ kind }) => kind === 'camera')?.model;
   /** How long the scanner's beam still flares, scanning for the visitor, and the camera's flash still shows, in seconds. */
   const tricks = { flare: 0, flash: 0 };
   const prank: Prank = {
@@ -5359,16 +5224,10 @@ export const openWorkshop = async ({
 
     if (use === 'snap') {
       tricks.flash = droneTricks.flash;
-      flash.position.set(
-        x + Math.sin(flight.heading) * 0.23,
-        y,
-        z + Math.cos(flight.heading) * 0.23,
-      );
       sounds.extra('shutter', x);
       world.robots.forEach((robot) => {
-        const far = Math.hypot(robot.body.position.x - x, robot.body.position.z - z);
-        if (far < droneTricks.dazzles) treat(robot, 'knock', flight.position);
-        else if (far < droneTricks.poses) treat(robot, 'pose', flight.position);
+        const reaction = photoReaction(flight.position, robot.body.position);
+        if (reaction !== null) treat(robot, reaction, flight.position);
       });
 
       return;
@@ -5380,31 +5239,16 @@ export const openWorkshop = async ({
     if (build !== null) glanceAt(world, { x, z });
   };
 
-  /**
-   * Counts the visitor's tickle of the robot they hold, a run going on while each comes within
-   * `ticklish.within` seconds of the last: from the `fizz`th the robot heats up, fizzing, and at the
-   * `blows`th it blows up. Says whether it blew.
-   */
+  /** A held robot flushes, fizzes, then flies out of the visitor's hand. */
   const tickledOver = () => {
     const robot = drag?.kind === 'body' ? drag.robot : null;
     if (robot === null || still) return false;
 
-    const going = tickles.robot === robot && world.time - tickles.at < ticklish.within;
-    tickles.robot = robot;
-    tickles.count = going ? tickles.count + 1 : 1;
-    tickles.at = world.time;
+    const heat = tickles.press(robot.id, world.time);
+    if (heat > 0) sounds.extra('fizz', robot.body.position.x, heat);
 
-    const paint = paints[robot.id];
-    const heat = (tickles.count - ticklish.fizz + 1) / (ticklish.blows - ticklish.fizz + 1);
+    if (heat < 1) return false;
 
-    if (paint !== undefined && heat > 0) {
-      paint.heat = heat;
-      sounds.extra('fizz', robot.body.position.x, heat);
-    }
-
-    if (tickles.count < ticklish.blows) return false;
-
-    tickles.robot = null;
     blowRobot(robot);
 
     return true;
@@ -5430,9 +5274,6 @@ export const openWorkshop = async ({
       (Math.random() - 0.5) * 12,
       (Math.random() - 0.5) * 18,
     );
-    const paint = paints[robot.id];
-    if (paint !== undefined) Object.assign(paint, { heat: 0, soot: ticklish.soot });
-
     smokeAt.set(x, y + 0.4, z);
     blast.blow(smokeAt);
     stain(world, 'scorch', { x, z }, { size: 1, strength: 1 });
@@ -5450,21 +5291,9 @@ export const openWorkshop = async ({
    * sooty blowing up left it, black and smoking. Both wear off, and its own paint comes back.
    */
   const paintRobots = (seconds: number) => {
-    const tickling = world.time - tickles.at < ticklish.within;
-
     world.robots.forEach((robot) => {
-      const paint = paints[robot.id];
-      const model = robotModels[robot.id];
-      if (paint === undefined || model === undefined || (paint.heat <= 0 && paint.soot <= 0))
-        return;
-
-      if (!tickling || tickles.robot !== robot)
-        paint.heat = Math.max(0, paint.heat - seconds / ticklish.cools);
-      paint.soot = Math.max(0, paint.soot - seconds);
-      model.enamel.color
-        .copy(paint.base)
-        .lerp(shellHeat.hot, paint.heat)
-        .lerp(shellHeat.sooty, Math.min(1, paint.soot / 2));
+      const paint = tickles.step(robot.id, world.time, seconds);
+      if (paint === undefined) return;
 
       const { x, y, z } = robot.body.position;
       if (paint.soot > 0 && Math.random() < seconds * 8)
@@ -5525,8 +5354,7 @@ export const openWorkshop = async ({
     const swimmer = world.robots.find((robot) => robot.swamFor > 0);
     const floater =
       swimmer?.motion === 'float' || swimmer?.motion === 'flail' ? swimmer : undefined;
-    const paint = floater === undefined ? undefined : paints[floater.id];
-    if (paint !== undefined) paint.soot = Math.min(paint.soot, 0.4);
+    if (floater !== undefined) tickles.wash(floater.id);
 
     if (floater !== undefined)
       floatedAt.set(floater.body.position.x, pool.water + 0.04, floater.body.position.z);
@@ -7307,9 +7135,6 @@ export const openWorkshop = async ({
     tricks.flare = Math.max(0, tricks.flare - seconds);
     tricks.flash = Math.max(0, tricks.flash - seconds);
     const flashed = tricks.flash / droneTricks.flash;
-    flash.visible = flashed > 0;
-    flash.material.opacity = flashed;
-    flash.scale.setScalar(droneTricks.flashSize * (1 - flashed * 0.5));
 
     if (scanner !== undefined) {
       const { position } = scanner.group;
@@ -7367,6 +7192,9 @@ export const openWorkshop = async ({
         else model.shineAt(scanTarget, 1);
       }
     });
+
+    if (cameraDrone !== undefined)
+      flash(cameraDrone.beam, !still && cameraDrone.group.visible ? flashed : 0);
 
     const sinceKick = world.time - world.kickedAt;
     const push = sinceKick < 0.1 ? sinceKick / 0.1 : Math.max(0, 1 - (sinceKick - 0.1) / 0.45);
@@ -7530,6 +7358,7 @@ export const openWorkshop = async ({
   };
 
   return {
+    coverColours,
     focus,
     browse: () => {
       if (shot?.kind !== 'shelf') look({ kind: 'shelf' });

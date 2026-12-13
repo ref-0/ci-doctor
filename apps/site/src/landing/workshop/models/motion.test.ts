@@ -1,7 +1,7 @@
 import { Group, MeshPhysicalMaterial, PointLight, Sprite, Vector3 } from 'three';
 import { describe, expect, it } from 'vite-plus/test';
 
-import { holdBook, type Mover, poiseOf, poseRobot, steer } from './motion';
+import { holdBook, holdRails, type Mover, poiseOf, poseRobot, steer } from './motion';
 import type { Joints, Trade } from './robot-model';
 
 /** The same joints as a worker in the scene, without the paint, canvas or renderer. */
@@ -87,6 +87,32 @@ const worker = (trade: Trade, id = 0) => {
 };
 
 describe('workshop gestures', () => {
+  it('keeps both palms closed round the rails through a bank, then retracts the sleeves', () => {
+    const { joints, move } = worker('mechanic');
+    const drone = new Group();
+    const handles = [new Group(), new Group()] as const;
+    drone.add(...handles);
+    handles.forEach((handle, index) => handle.position.set(index ? 0.34 : -0.34, -0.282, 0.062));
+
+    for (const turn of [-1, 0, 1]) {
+      move({ motion: 'dangle', mode: 'held' }, 5);
+      drone.position.set(0.21 * turn, 1.3, 0.15);
+      drone.rotation.set(-0.1, turn * 0.3, -turn * 0.23);
+      holdRails(joints, handles, 1);
+
+      for (const index of [0, 1] as const) {
+        const hand = joints.grips[index];
+        const caught = hand.palm.localToWorld(new Vector3(0, -0.038, 0.029));
+        expect(handles[index].worldToLocal(caught).length()).toBeLessThan(1e-5);
+        expect(hand.knuckles.rotation.x).toBeLessThan(-1.1);
+      }
+    }
+
+    move({}, 28);
+
+    for (const grip of joints.grips) expect(grip.sleeve.scale.y).toBe(1);
+  });
+
   it('plants the driver on the moving deck and keeps a closed glove around each lever', () => {
     const { joints, move } = worker('porter');
     const deck = new Group();

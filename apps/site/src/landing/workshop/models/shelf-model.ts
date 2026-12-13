@@ -68,6 +68,10 @@ const palette: ReadonlyArray<readonly [string, string]> = [
   ['#2e3c48', '#ff9b71'],
 ];
 
+/** The cloth and foil of a cover, shared with its button in the reader. */
+export const coverColours = (index: number): readonly [string, string] =>
+  palette[index % palette.length] ?? ['#2e3c48', '#f2c14e'];
+
 /** The patterns a cover is printed with, one per book in turn. */
 const patterns = ['stripes', 'rings', 'grid', 'chevrons', 'dots', 'waves'] as const;
 
@@ -183,7 +187,7 @@ const drawCover = (
   }: { readonly name: string; readonly mark: HTMLImageElement | null; readonly index: number },
 ) => {
   const [width, height] = [context.canvas.width, context.canvas.height];
-  const [base, accent] = palette[index % palette.length] ?? ['#2e3c48', '#f2c14e'];
+  const [base, accent] = coverColours(index);
   context.fillStyle = base;
   context.fillRect(0, 0, width, height);
   drawPattern(context, patterns[index % patterns.length] ?? 'stripes', width, height);
@@ -412,7 +416,7 @@ export const shelfModel = (
         bumpScale: cloth.bumpScale,
       }),
     );
-    const base = palette[index % palette.length]?.[0] ?? '#2e3c48';
+    const [base] = coverColours(index);
     const boards = new MeshStandardMaterial({ ...cloth, color: base, roughness: 0.78 });
     const back = new MeshStandardMaterial({
       ...cloth,

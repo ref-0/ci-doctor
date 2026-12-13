@@ -175,6 +175,39 @@ export const steer = (
   }
 };
 
+const palmUp = new Quaternion().setFromEuler(new Euler(Math.PI, 0, 0));
+
+/** Reach around the helmet, palms up. Rotate the wrists back into the frame of
+ * the landing bars so a banking drone never twists the fingers off their grips. */
+export const holdRails = (model: Joints, handles: readonly [Group, Group], weight: number) => {
+  for (const index of [0, 1] as const) {
+    const side = index === 0 ? -1 : 1;
+    const handle = handles[index];
+    const arm = model.arms[index];
+    const grip = model.grips[index];
+    const { socket, palm, knuckles, thumb } = grip;
+    const target = handle.localToWorld(inChest.set(0, -0.038, 0.029));
+    const { x, y, z } = model.bob.worldToLocal(target).sub(arm.position);
+    const blend = (from: number, to: number) => MathUtils.lerp(from, to, weight);
+    // Swing out to the sides first, avoiding a full turn when the wrist passes overhead.
+    arm.rotation.x = blend(arm.rotation.x, Math.atan2(z, y));
+    arm.rotation.z = blend(
+      arm.rotation.z,
+      side * (Math.PI - Math.atan2(side * x, Math.hypot(y, z))),
+    );
+    socket.position.y = blend(socket.position.y, -Math.hypot(x, y, z));
+    socket.getWorldQuaternion(steering).invert();
+    handle.getWorldQuaternion(atLever);
+    palm.quaternion.slerp(steering.multiply(atLever).multiply(palmUp), weight);
+    knuckles.rotation.x = blend(knuckles.rotation.x, -1.4);
+    knuckles.position.y = blend(knuckles.position.y, -0.039);
+    thumb.position.z = blend(thumb.position.z, 0.05);
+    thumb.rotation.x = blend(thumb.rotation.x, -0.78);
+    thumb.rotation.z = blend(thumb.rotation.z, -side * 0.8);
+    extend(grip);
+  }
+};
+
 /** Wrap both gloves round the lower edges while the book slides out and unfolds. */
 export const holdBook = (model: Joints, left: Vector3, right: Vector3, weight: number) => {
   for (const index of [0, 1] as const) {

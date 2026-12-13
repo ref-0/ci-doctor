@@ -1,7 +1,7 @@
 import { CanvasTexture, MeshPhysicalMaterial, Vector3 } from 'three';
 import { describe, expect, it, vi } from 'vite-plus/test';
 
-import type { Materials } from '../kit/parts';
+import { testMaterials as materials } from '../kit/test-materials';
 import { droneModel } from './drone-model';
 import { flightAt } from './drones';
 
@@ -11,42 +11,6 @@ vi.mock(import('./drone-paint'), async (original) => ({
   barrelOf: () => new MeshPhysicalMaterial(),
   lensOf: () => new CanvasTexture(),
 }));
-
-const plain = new MeshPhysicalMaterial();
-
-const grain = new CanvasTexture();
-
-const flat = { map: grain, roughnessMap: grain, bumpMap: grain, bumpScale: 0 };
-
-const materials: Materials = {
-  surfaces: {
-    brushed: flat,
-    enamel: flat,
-    rubber: flat,
-    walnut: flat,
-    linen: flat,
-    paper: flat,
-    concrete: flat,
-    carbon: flat,
-    leather: flat,
-  },
-  leather: plain,
-  aluminium: plain,
-  graphite: plain,
-  steel: plain,
-  rubber: plain,
-  glass: plain,
-  clear: plain,
-  blue: plain,
-  trim: plain,
-  carbon: plain,
-  chrome: plain,
-  copper: plain,
-  ready: plain,
-  amber: plain,
-  fault: plain,
-  shell: plain,
-};
 
 describe('the moving parts of a drone', () => {
   it('aims from the extended prism at the same spot through a bank and a turn', () => {

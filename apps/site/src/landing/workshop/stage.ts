@@ -26,6 +26,7 @@ export interface Stage {
     readonly host: HTMLElement;
     readonly words: HTMLElement;
     readonly ring: SVGElement;
+    readonly arms: HTMLElement;
   };
   readonly bubble: {
     readonly host: HTMLElement;
@@ -41,6 +42,7 @@ export interface Stage {
 
 /** Everything the public shelf can do on the page. */
 export interface Shelf {
+  readonly coverColours: (index: number) => readonly [cloth: string, foil: string];
   readonly focus: (index: number | null) => void;
   readonly browse: () => void;
   readonly point: (index: number | null) => void;

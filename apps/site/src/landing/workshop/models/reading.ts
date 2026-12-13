@@ -66,7 +66,7 @@ export const readingOfShelf = (
 
       const worker = reader === null ? undefined : robotModels[reader.id];
 
-      if (worker !== undefined && goal > 0) {
+      if (worker !== undefined && hold.share > 0) {
         book.edges(leftCorner, rightCorner);
         holdBook(worker, leftCorner, rightCorner, eased(hold.share / slideShare));
       }
