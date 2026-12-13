@@ -16,6 +16,43 @@ describe('throwing toys off the shelf', () => {
     expect(trail.speed(950).length()).toBe(0);
   });
 
+  it.each([-1, 1] as const)(
+    'carries a short flick toward side %i through a late release',
+    (side) => {
+      const trail = throwTrail();
+      trail.record(0, new Vector3());
+      trail.record(400, new Vector3(side * 0.36, 0, 0));
+      trail.record(408, new Vector3(side * 0.38, 0, 0));
+      expect(trail.speed(465).x * side).toBeGreaterThan(9);
+      expect(trail.speed(650).length()).toBe(0);
+      expect(trail.speed(650, side).x * side).toBeGreaterThan(9);
+    },
+  );
+
+  it('follows a turn back in from the edge and ignores a few pixels of jitter', () => {
+    const trail = throwTrail();
+    trail.record(0, new Vector3());
+    trail.record(50, new Vector3(2.4, 0, 0));
+    trail.record(56, new Vector3(2.38, 0, 0));
+    expect(trail.speed(60, 1).x).toBeGreaterThan(9);
+    trail.record(75, new Vector3(2.33, 0, 0));
+    trail.record(95, new Vector3(2.26, 0, 0));
+    expect(trail.speed(100, 1).x).toBeLessThan(-3);
+  });
+
+  it('respects a gentle placement, an inward flick and a dive beside the edge', () => {
+    const trail = throwTrail();
+    trail.record(0, new Vector3(2, 1, 0));
+    trail.record(90, new Vector3(2.09, 1, 0));
+    expect(trail.speed(95).x).toBeCloseTo(1);
+    trail.record(230, new Vector3(1.72, 1, 0));
+    expect(trail.speed(235, 1).x).toBeLessThan(-9);
+    trail.record(400, new Vector3(1.72, 0.6, 0));
+    const dive = trail.speed(405, 1);
+    expect(dive.x).toBe(0);
+    expect(dive.y).toBeLessThan(-9);
+  });
+
   it.each([30, 60, 120])('keeps the flick through the last small movement at %i Hz', (rate) => {
     const trail = throwTrail();
     const at = new Vector3(0, 1, dragDepth);

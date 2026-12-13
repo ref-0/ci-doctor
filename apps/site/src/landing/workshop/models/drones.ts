@@ -71,7 +71,7 @@ export interface Goings {
  * units a second each second, the fastest it flies, in units a second, how far it leans into its
  * speed and its turns, and how fast its nose comes round.
  */
-const handling = { stiffness: 5, push: 3.2, top: 3.4, lean: 0.32, turn: 3 } as const;
+export const handling = { stiffness: 5, push: 3.2, top: 3.4, lean: 0.32, turn: 3 } as const;
 
 /** Where the camera drone circles the fire while the money burns: how far out across and deep, and how high. */
 const orbit = { across: 1.5, deep: 1.15, high: 1.75 } as const;

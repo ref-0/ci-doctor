@@ -232,11 +232,21 @@ export const shelfPointer = (
 
   const finish = (event?: PointerEvent) => {
     if (press === null || (event !== undefined && event.pointerId !== press.id)) return;
+
+    // A quick flick can reach the release point between two animation frames.
+    // Use that last position while the original grip is still in place.
+    if (event?.type === 'pointerup' && (client.x !== event.clientX || client.y !== event.clientY))
+      move(event);
+
     const { target, id, dragging, x, y } = press;
     release(id);
 
     if (dragging) {
-      const velocity = event?.type === 'pointerup' ? trail.speed(event.timeStamp) : new Vector3();
+      const width = window.innerWidth;
+      const edge = Math.min(48, width * 0.04);
+      const side = client.x <= edge ? -1 : client.x >= width - edge ? 1 : 0;
+      const velocity =
+        event?.type === 'pointerup' ? trail.speed(event.timeStamp, side) : new Vector3();
 
       if (target?.kind === 'robot') {
         throwKeeper(target.keeper, velocity.x, velocity.y);

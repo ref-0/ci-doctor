@@ -26,29 +26,54 @@ export const shelfRoom: ThrowRoom = { side: 3.3, bottom: -1.1, top: 3 };
 /** A hard downward flick goes over the lip. A slow drop still lands on the concrete. */
 export const dives = (x: number, y: number) => y < -5 && -y > Math.abs(x);
 
-/** Use the last part of a swipe. A single tiny final movement or a duplicate
- * pointer event at the edge shouldn't kill the throw, but holding still should. */
+/** Use the last part of a swipe, ignoring small corrections and duplicate events. */
 export const throwTrail = () => {
   const samples: Array<{ at: number; x: number; y: number }> = [];
   const record = (at: number, { x, y }: Vector3) => {
     const last = samples.at(-1);
-    if (last?.x === x && last.y === y) return;
+    if (last && Math.hypot(x - last.x, y - last.y) < 0.01) return;
 
-    // On a busy frame a whole flick can arrive in one move after a long hold.
-    while (samples.length > 1 && at - (samples[0]?.at ?? at) > 90) samples.shift();
-
-    if (last !== undefined && at - last.at > 90) last.at = at - 90;
+    // Keep the start of the first movement in the window. A whole flick
+    // can arrive in one busy frame after a long hold, followed by a tiny nudge.
+    while (samples[1] && at - samples[1].at >= 90) samples.shift();
     samples.push({ at, x, y });
   };
 
-  const speed = (now: number) => {
-    const first = samples[0];
+  const speed = (now: number, side: -1 | 0 | 1 = 0) => {
     const last = samples.at(-1);
-    if (first === undefined || last === undefined) return new Vector3();
-    const moving = 1 - MathUtils.smoothstep(now - last.at, 36, 100);
-    const span = Math.max(16, last.at - first.at);
-    const velocity = new Vector3(last.x - first.x, last.y - first.y, 0);
-    velocity.multiplyScalar((1000 * moving) / span);
+    const velocity = new Vector3();
+
+    if (last) {
+      // Work back to the last turn. Pulling away from an edge should send
+      // the toy back in, even if the outward swipe was much longer.
+      let first = last;
+
+      for (let i = samples.length - 2; i >= 0; i--) {
+        const earlier = samples[i];
+        if (!earlier) break;
+        const dx = last.x - first.x;
+        const dy = last.y - first.y;
+        if (
+          Math.hypot(dx, dy) > 0.05 &&
+          dx * (earlier.x - first.x) + dy * (earlier.y - first.y) > 0
+        )
+          break;
+        first = earlier;
+      }
+
+      const moving = 1 - MathUtils.smoothstep(now - last.at, 65, 110);
+      const span = MathUtils.clamp(last.at - first.at, 32, 90);
+      velocity.set(last.x - first.x, last.y - first.y, 0).multiplyScalar(1000 / span);
+      // Give short, deliberate flicks enough carry to cross the screen.
+      // Slow positioning movements keep their original speed.
+      const flick = MathUtils.smoothstep(velocity.length(), 1.5, 3.5);
+      velocity.multiplyScalar(moving * (1 + 1.6 * flick));
+    }
+
+    // The pointer stops at the screen edge even when the hand keeps going.
+    // Let go there to send the toy out, unless flinging back in or vertically.
+    if (side && side * velocity.x >= -0.25 && Math.abs(velocity.y) < 3)
+      velocity.x = side * Math.max(10, Math.abs(velocity.x));
 
     // Give a sideways fling a little lift so it clears the bench.
     if (!dives(velocity.x, velocity.y))

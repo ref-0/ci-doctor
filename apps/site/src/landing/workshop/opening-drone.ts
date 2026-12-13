@@ -5,7 +5,7 @@ import { light, type Materials } from './kit/parts';
 import { cameraFlash } from './models/camera-flash';
 import { droneModel } from './models/drone-model';
 import { railsOf } from './models/drone-rails';
-import { carry, droneHull, flightAt, fly, tumbleIn } from './models/drones';
+import { carry, droneHull, flightAt, fly, handling, tumbleIn } from './models/drones';
 import { holdRails } from './models/motion';
 import type { keepersOf } from './models/opening-model';
 import { type Keeper, photograph } from './shelf-keepers';
@@ -107,11 +107,13 @@ export const irisOf = (
       flight.modeFor += seconds;
       tumble(model, flight, seconds);
 
-      // Let the last rotor clear the frame before braking and flying home.
+      // On a wide screen a sideways fling can still be faster than powered
+      // flight when the usual tumble ends. Let the rotors clear the edge.
       const { x, y } = flight.position;
       const away = Math.abs(x) >= room.side || y >= room.top || y <= room.bottom;
+      const coasting = Math.abs(flight.velocity.x) > handling.top;
 
-      if (away || flight.modeFor >= (diving ? 1.2 : 0.65)) {
+      if (away || (!coasting && flight.modeFor >= (diving ? 1.2 : 0.65))) {
         flight.mode = 'flying';
         flight.steady = 0;
 

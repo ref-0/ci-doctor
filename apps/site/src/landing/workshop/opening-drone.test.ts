@@ -4,6 +4,7 @@ import { describe, expect, it, vi } from 'vite-plus/test';
 import { testMaterials as materials } from './kit/test-materials';
 import { irisOf } from './opening-drone';
 import { keeperOf, stepKeepers } from './shelf-keepers';
+import { dragDepth, throwTrail } from './shelf-throw';
 
 // Only the artwork needs a browser. Exercise the actual baked geometry and all its joints.
 vi.mock(import('./models/drone-paint'), async (original) => ({
@@ -18,6 +19,34 @@ vi.mock(import('./models/camera-flash'), async (original) => ({
 }));
 
 describe('Iris on the opening shelf', () => {
+  it.each([24, 60, 120])('carries a short flick across a wide screen and back at %i fps', (fps) => {
+    const workers = { keepers: [], cast: [], models: [], pose: () => undefined };
+    const iris = irisOf(new Scene(), materials, '#ffffff', workers, false);
+    const viewer = new Vector3(0, 2, 5);
+    const room = { side: 6.8, bottom: -1.8, top: 3.5 };
+
+    for (const side of [-1, 1]) {
+      const trail = throwTrail();
+      const { flight } = iris;
+      flight.mode = 'held';
+      flight.position.set(-side * 1.35, 1.5, dragDepth);
+      trail.record(0, new Vector3());
+      trail.record(90, new Vector3(side * 0.42, 0, 0));
+      iris.release(trail.speed(105));
+      let clear = 0;
+
+      for (let frame = 1; frame <= 8 * fps; frame++) {
+        iris.pose(frame / fps, 1 / fps, null, viewer, false, room);
+
+        if (flight.position.x * side >= room.side - 0.4) clear += 1 / fps;
+      }
+
+      expect(clear).toBeGreaterThan(0.3);
+      expect(flight.mode).toBe('flying');
+      expect(Math.abs(flight.position.x)).toBeLessThan(2.2);
+    }
+  });
+
   it('can tumble out in any direction and fly back with the arms stowed', () => {
     const right = keeperOf(1, 'mechanic');
     const workers = { keepers: [right], cast: [], models: [], pose: () => undefined };
