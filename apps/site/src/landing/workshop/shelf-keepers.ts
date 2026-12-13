@@ -248,8 +248,8 @@ export const stepKeepers = (
   browsing: boolean,
   room = shelfRoom,
 ) => {
-  // The floor continues out of sight. A keeper thrown past either side
-  // comes to rest there, gets up and walks back under its own power.
+  // Let the whole keeper clear the picture before slowing its outward
+  // slide. Even a hard fling should leave it close enough to walk back.
   const above: Array<Body> = [];
   const returning: Array<Body> = [];
 
@@ -257,7 +257,7 @@ export const stepKeepers = (
     const { body } = keeper;
     const { position, velocity } = body;
     if (body.free && Math.abs(position.x) >= room.side && position.x * velocity.x > 0)
-      velocity.x = 0;
+      velocity.x *= Math.exp(-24 * seconds);
 
     if (keeper.returnIn > 0 && position.y <= room.bottom) {
       // A beat out of sight before the keeper springs back over the lip.

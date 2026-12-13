@@ -6,6 +6,57 @@ import { dragDepth, throwRoom, throwTrail } from './shelf-throw';
 import { framePage, frameShelf } from './shelf-view';
 
 describe('throwing toys off the shelf', () => {
+  it('keeps the same velocity when the shelf shifts under the pointer', () => {
+    const trail = throwTrail();
+    trail.record(0, new Vector3());
+    trail.record(60, new Vector3(0.18, 0, 0));
+    const speed = trail.speed(60);
+    trail.translate(-1, 0.4);
+    trail.record(90, new Vector3(-0.73, 0.4, 0));
+    expect(trail.speed(90).x).toBeCloseTo(speed.x);
+    expect(trail.speed(90).y).toBeCloseTo(speed.y);
+  });
+
+  it('keeps moving after clearing the side instead of hitting an invisible wall', () => {
+    const keeper = keeperOf(1, 'mechanic');
+    liftKeeper(keeper);
+    Object.assign(keeper.body.position, { x: 3.35, y: 1 });
+    throwKeeper(keeper, 10, 2);
+    stepKeepers([keeper], 1 / 60, 0, false, false);
+    expect(keeper.body.position.x).toBeGreaterThan(3.45);
+    expect(keeper.body.velocity.x).toBeGreaterThan(6);
+    expect(keeper.body.velocity.x).toBeLessThan(10);
+  });
+
+  it('throws the same drag different distances based on release speed', () => {
+    const travel = (duration: number) => {
+      const trail = throwTrail();
+
+      for (let step = 0; step <= 12; step++)
+        trail.record((duration * step) / 12, new Vector3(step / 30, 0, 0));
+
+      const keeper = keeperOf(1, 'mechanic');
+      liftKeeper(keeper);
+      Object.assign(keeper.body.position, { x: 0, y: 1.1 });
+      const velocity = trail.speed(duration + 10);
+      throwKeeper(keeper, velocity.x, velocity.y);
+
+      for (let frame = 1; frame <= 30; frame++)
+        stepKeepers([keeper], 1 / 60, frame / 60, false, false);
+
+      return keeper.body.position.x;
+    };
+
+    const soft = travel(420);
+    const medium = travel(205);
+    const fast = travel(75);
+    expect(soft).toBeGreaterThan(0);
+    expect(soft).toBeLessThan(0.7);
+    expect(medium).toBeGreaterThan(soft * 1.5);
+    expect(medium).toBeLessThan(2);
+    expect(fast).toBeGreaterThan(3.3);
+  });
+
   it('still throws on a single large move after a pause and settles after a slow correction', () => {
     const trail = throwTrail();
     trail.record(0, new Vector3());
@@ -26,6 +77,7 @@ describe('throwing toys off the shelf', () => {
       expect(trail.speed(465).x * side).toBeGreaterThan(9);
       expect(trail.speed(650).length()).toBe(0);
       expect(trail.speed(650, side).x * side).toBeGreaterThan(9);
+      expect(trail.speed(1200, side).length()).toBe(0);
     },
   );
 
@@ -45,6 +97,7 @@ describe('throwing toys off the shelf', () => {
     trail.record(0, new Vector3(2, 1, 0));
     trail.record(90, new Vector3(2.09, 1, 0));
     expect(trail.speed(95).x).toBeCloseTo(1);
+    expect(trail.speed(95, 1).x).toBeCloseTo(1);
     trail.record(230, new Vector3(1.72, 1, 0));
     expect(trail.speed(235, 1).x).toBeLessThan(-9);
     trail.record(400, new Vector3(1.72, 0.6, 0));

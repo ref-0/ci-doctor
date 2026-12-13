@@ -65,15 +65,14 @@ export const throwTrail = () => {
       velocity.set(last.x - first.x, last.y - first.y, 0).multiplyScalar(1000 / span);
       // A flick lasts through a late button release. A slow correction
       // keeps its original speed and settles as soon as the hand stops.
-      const flick = MathUtils.smoothstep(velocity.length(), 1.5, 3.5);
-      const moving = 1 - MathUtils.smoothstep((now - last.at) / (1 + flick), 65, 110);
-      velocity.multiplyScalar(moving * (1 + 1.6 * flick));
+      const flick = MathUtils.smoothstep(velocity.length(), 1, 3.8);
+      // A pointer can run out of screen before release. Remember that
+      // outward motion a little longer without inventing a minimum speed.
+      const edge = side * velocity.x > Math.abs(velocity.y);
+      const moving =
+        1 - MathUtils.smoothstep((now - last.at) / (1 + flick * (edge ? 5 : 1)), 65, 110);
+      velocity.multiplyScalar(moving * (1 + 1.4 * flick));
     }
-
-    // The pointer stops at the screen edge even when the hand keeps going.
-    // Let go there to send the toy out, unless flinging back in or vertically.
-    if (side && side * velocity.x >= -0.25 && Math.abs(velocity.y) < 3)
-      velocity.x = side * Math.max(10, Math.abs(velocity.x));
 
     // Give a sideways fling a little lift so it clears the bench.
     if (!dives(velocity.x, velocity.y))
@@ -85,6 +84,12 @@ export const throwTrail = () => {
   return {
     record,
     speed,
+    translate: (dx: number, dy: number) => {
+      for (const sample of samples) {
+        sample.x += dx;
+        sample.y += dy;
+      }
+    },
     reset: () => {
       samples.length = 0;
     },

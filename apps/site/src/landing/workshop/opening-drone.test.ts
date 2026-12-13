@@ -19,6 +19,35 @@ vi.mock(import('./models/camera-flash'), async (original) => ({
 }));
 
 describe('Iris on the opening shelf', () => {
+  it('travels progressively farther on a soft toss, a wrist flick and a fast swipe', () => {
+    const workers = { keepers: [], cast: [], models: [], pose: () => undefined };
+    const iris = irisOf(new Scene(), materials, '#ffffff', workers, false);
+    const viewer = new Vector3(0, 2, 5);
+    const room = { side: 4, bottom: -1.8, top: 3.5 };
+    const travel = (speed: number) => {
+      const { flight } = iris;
+      flight.mode = 'held';
+      flight.position.set(0, 1.5, dragDepth);
+      iris.release(new Vector3(speed, 0, 0));
+
+      for (let frame = 1; frame <= 36; frame++)
+        iris.pose(frame / 60, 1 / 60, null, viewer, false, room);
+
+      return flight.position.x;
+    };
+
+    for (const side of [-1, 1]) {
+      const short = side * travel(side * 2);
+      const medium = side * travel(side * 4);
+      const long = side * travel(side * 11);
+      expect(short).toBeGreaterThan(0.5);
+      expect(short).toBeLessThan(1.3);
+      expect(medium).toBeGreaterThan(short + 0.6);
+      expect(medium).toBeLessThan(2.6);
+      expect(long).toBeGreaterThan(3.5);
+    }
+  });
+
   it('keeps the motion of a late release while the drone is still following the hand', () => {
     const workers = { keepers: [], cast: [], models: [], pose: () => undefined };
     const iris = irisOf(new Scene(), materials, '#ffffff', workers, false);
@@ -36,23 +65,25 @@ describe('Iris on the opening shelf', () => {
     };
 
     const target = move(2);
-    expect(flight.velocity.x).toBeLessThan(-0.75);
+    const following = flight.velocity.x;
+    expect(following).toBeLessThan(-0.75);
     iris.release(new Vector3(), target);
-    expect(flight.velocity.x).toBeLessThan(-8);
+    expect(flight.velocity.x).toBeCloseTo(following);
     iris.release(new Vector3(-1, 0, 0), move(2));
-    expect(flight.velocity.x).toBeLessThan(-8);
+    expect(flight.velocity.x).toBeCloseTo(following);
     iris.release(new Vector3(1, 0, 0), move(2));
     expect(flight.velocity.x).toBe(1);
 
-    // Losing capture while moving and holding until still are both gentle drops.
+    // An explicit cancellation and a release after holding still are gentle drops.
     move(2);
     iris.release(new Vector3());
     expect(flight.velocity.x).toBe(0);
     iris.release(new Vector3(), move(18));
     expect(flight.velocity.x).toBe(0);
+    expect(flight.spin.length()).toBe(0);
   });
 
-  it.each([24, 60, 120])('carries a short flick across a wide screen and back at %i fps', (fps) => {
+  it.each([24, 60, 120])('carries a fast flick across a wide screen and back at %i fps', (fps) => {
     const workers = { keepers: [], cast: [], models: [], pose: () => undefined };
     const iris = irisOf(new Scene(), materials, '#ffffff', workers, false);
     const viewer = new Vector3(0, 2, 5);
@@ -64,7 +95,7 @@ describe('Iris on the opening shelf', () => {
       flight.mode = 'held';
       flight.position.set(-side * 1.35, 1.5, dragDepth);
       trail.record(0, new Vector3());
-      trail.record(90, new Vector3(side * 0.18, 0, 0));
+      trail.record(90, new Vector3(side * 0.4, 0, 0));
       iris.release(trail.speed(105));
       let clear = 0;
       let recoveryAt: number | undefined;

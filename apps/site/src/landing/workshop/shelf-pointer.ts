@@ -245,13 +245,15 @@ export const shelfPointer = (
       const width = window.innerWidth;
       const edge = Math.min(48, width * 0.04);
       const side = client.x <= edge ? -1 : client.x >= width - edge ? 1 : 0;
-      const velocity =
-        event?.type === 'pointerup' ? trail.speed(event.timeStamp, side) : new Vector3();
+      // Chrome can end a fast drag outside the window with only lostpointercapture.
+      // Its coordinates are unreliable. Keep the last move, but drop on cancel or blur.
+      const released = event?.type === 'pointerup' || event?.type === 'lostpointercapture';
+      const velocity = released ? trail.speed(event.timeStamp, side) : new Vector3();
 
       if (target?.kind === 'robot') {
         throwKeeper(target.keeper, velocity.x, velocity.y);
         workers.cast[target.keeper.id]?.poise.spin.set(velocity.y, velocity.x, -velocity.x);
-      } else iris.release(velocity, event?.type === 'pointerup' ? point : undefined);
+      } else iris.release(velocity, released ? point : undefined);
 
       return;
     }
@@ -332,11 +334,14 @@ export const shelfPointer = (
     options,
   );
   host.addEventListener('pointerdown', down, options);
-  host.addEventListener('pointermove', move, options);
   host.addEventListener('pointerleave', () => hover(null), options);
+  // Follow this pointer across the page, even if the last events are
+  // retargeted to another element or never bubble back from it.
+  const tracking = { ...options, capture: true };
+  window.addEventListener('pointermove', move, tracking);
 
   for (const type of ['pointerup', 'pointercancel', 'lostpointercapture'] as const)
-    host.addEventListener(type, finish, options);
+    window.addEventListener(type, finish, tracking);
   window.addEventListener('blur', cancel, options);
   window.addEventListener('keydown', key, options);
 
@@ -346,8 +351,10 @@ export const shelfPointer = (
     placeHint,
     reframe: (bounds: DOMRect) => {
       if (!press?.dragging) return;
+      const { x, y } = point;
       project(bounds);
-      trail.reset();
+      // Moving the page under a stationary pointer is neither a stop nor a swipe.
+      trail.translate(point.x - x, point.y - y);
     },
     point,
     rest: (on: boolean) => {

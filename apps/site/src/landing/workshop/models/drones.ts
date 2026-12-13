@@ -530,6 +530,7 @@ const air = { drag: 1.3, thrownFall: 3.2, wreckFall: 9.8, bounce: 0.35 } as cons
  * roam to, the back wall and the bench's front edge.
  */
 export interface TumbleRoom {
+  readonly drag?: number;
   readonly groundAt: (x: number) => number;
   readonly roam: { readonly halfWidth: number };
   readonly wall: { readonly z: number };
@@ -544,12 +545,12 @@ export interface TumbleRoom {
  * and then slide off its nearer end. Says whether it hit something.
  */
 export const tumbleIn =
-  ({ groundAt, roam, wall, bench }: TumbleRoom) =>
+  ({ groundAt, roam, wall, bench, drag = air.drag }: TumbleRoom) =>
   (model: DroneModel, flight: Flight, seconds: number, ledges: Ledges | null = null) => {
     const wrecked = flight.mode === 'wrecked';
     const { position, velocity, spin } = flight;
     const was = position.y;
-    velocity.multiplyScalar(Math.exp(-(wrecked ? 0.3 : air.drag) * seconds));
+    velocity.multiplyScalar(Math.exp(-(wrecked ? 0.3 : drag) * seconds));
     velocity.y -= (wrecked ? air.wreckFall : air.thrownFall) * seconds;
     position.addScaledVector(velocity, seconds);
     spin.multiplyScalar(Math.exp(-(wrecked ? 0.4 : 1.2) * seconds));

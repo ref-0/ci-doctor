@@ -21,8 +21,9 @@ export const irisOf = (
 ) => {
   const model = droneModel(materials, ink, 'camera');
   let diving = false;
-  let departing = 0;
+  let recoverAfter = 0;
   const tumble = tumbleIn({
+    drag: 0.4,
     groundAt: () => (diving ? -Infinity : 0),
     roam: { halfWidth: Infinity },
     wall: { z: 0.22 },
@@ -48,27 +49,24 @@ export const irisOf = (
 
     // A busy frame can outlast the pointer samples. If Iris is still
     // chasing the hand sideways, carry that motion through a real release.
-    departing = Math.abs(x) > Math.max(1.8, Math.abs(y)) ? Math.sign(x) : 0;
-
-    if (!departing && aim && Math.abs(y) < 1.8) {
+    if (aim && Math.abs(x) < 1.8 && Math.abs(y) < 1.8) {
       const dx = aim.x - position.x;
       const side = Math.sign(dx);
-      const following = side * flight.velocity.x > 0.75 && side * x >= 0;
+      const following = side * flight.velocity.x > Math.max(0.75, Math.abs(x)) && side * x >= 0;
       if (following && Math.abs(dx) > Math.max(0.035, Math.abs(aim.y - position.y)))
-        departing = side;
+        x = MathUtils.clamp(flight.velocity.x, -14, 14);
     }
 
-    if (departing) {
-      x = departing * Math.max(10, Math.abs(x));
-      y = Math.max(y, 2.2);
-    }
-
+    // Let momentum set the distance. A quick throw gets more time to coast
+    // before the rotors right the drone and steer it back to the sign.
+    const speed = Math.hypot(x, y);
     diving = dives(x, y) || position.y < droneHull;
-    flight.mode = diving && Math.hypot(x, y) < 2 ? 'flying' : 'thrown';
+    recoverAfter = diving ? 1.2 : 0.52 + 0.8 * MathUtils.smoothstep(speed, 3, 10);
+    flight.mode = diving && speed < 2 ? 'flying' : 'thrown';
     flight.modeFor = 0;
     flight.steady = 0;
     flight.velocity.set(x, y, 0);
-    flight.spin.set(y, 3, -x);
+    flight.spin.set(y, Math.min(3, speed * 0.6), -x);
   };
 
   let shutter = 0;
@@ -127,17 +125,12 @@ export const irisOf = (
     } else if (flight.mode === 'thrown') {
       flight.modeFor += seconds;
 
-      // Once flung sideways, keep going until the last rotor clears the
-      // chosen edge, even on a wide display or after skimming the floor.
-      if (departing && flight.velocity.x * departing < 7) flight.velocity.x = departing * 7;
       tumble(model, flight, seconds);
 
       const { x, y } = flight.position;
-      const away = departing
-        ? x * departing >= room.side
-        : Math.abs(x) >= room.side || y >= room.top || y <= room.bottom;
+      const away = Math.abs(x) >= room.side || y >= room.top || y <= room.bottom;
 
-      if (away || (!departing && flight.modeFor >= (diving ? 1.2 : 0.65))) {
+      if (away || flight.modeFor >= recoverAfter) {
         flight.mode = 'flying';
         flight.steady = 0;
 
