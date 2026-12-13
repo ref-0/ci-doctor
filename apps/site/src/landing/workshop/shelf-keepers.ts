@@ -1,4 +1,4 @@
-import { resting, stepBodiesOn, type Body } from './kit/physics';
+import { gravity, resting, stepBodiesOn, type Body } from './kit/physics';
 import { robotRadius } from './layout';
 import type { Mover } from './models/motion';
 import type { Trade } from './models/robot-model';
@@ -17,6 +17,7 @@ export interface Keeper extends Mover {
   surprised: number;
   tickled: number;
   reading: number;
+  readAfter: number;
 }
 
 const floor = stepBodiesOn({ halfWidth: 2.57, halfDepth: 1.22, rim: 0, groundAt: () => 0 });
@@ -50,6 +51,7 @@ export const keeperOf = (side: -1 | 1, trade: Trade): Keeper => ({
   surprised: 0,
   tickled: 0,
   reading: 0,
+  readAfter: 0,
 });
 
 const modeOf = (keeper: Keeper, mode: Keeper['mode']) => {
@@ -74,6 +76,16 @@ export const throwKeeper = (keeper: Keeper, across: number, up: number) => {
   velocity.z = 0;
 };
 
+/** Pop out in front of the ledges, leaving room for the tumble below the top of the picture. */
+export const popKeeper = (keeper: Keeper) => {
+  keeper.tickled = 0;
+  keeper.surprised = 0;
+  liftKeeper(keeper);
+  const { x, y } = keeper.body.position;
+  const up = Math.sqrt(2 * gravity * Math.max(0, 1.54 - y));
+  throwKeeper(keeper, -Math.sign(x || keeper.side) * 1.6, up);
+};
+
 const act = (keeper: Keeper, motion: Keeper['motion'], face: Keeper['face']) => {
   if (keeper.motion !== motion) keeper.motionFor = 0;
 
@@ -95,6 +107,9 @@ const stepKeeper = (
   keeper.faceFor += seconds;
   keeper.tickled = Math.max(0, keeper.tickled - seconds);
   keeper.surprised = Math.max(0, keeper.surprised - seconds);
+
+  // Small gaps between covers aren't invitations to take the book out again.
+  if (browsing) keeper.readAfter = clock + 1.2;
   const { body, side } = keeper;
   const { position, velocity } = body;
   if (keeper.mode === 'held')
@@ -120,7 +135,13 @@ const stepKeeper = (
 
   // Stand clear of the cabinet as the cover opens, then take turns at the front.
   const turn = (clock + (side === 1 ? 0 : 13)) % 26;
-  const reading = !browsing && turn > 6.5 && turn < 11 && keeper.surprised + keeper.tickled === 0;
+  const watching = clock < keeper.readAfter;
+  const reading =
+    !watching &&
+    turn > 6.5 &&
+    // Leave time to lift, open and read it before the next walk.
+    turn < (keeper.reading ? 11 : 9.6) &&
+    keeper.surprised + keeper.tickled === 0;
   const atEnd = turn > 6 && turn < 11.7;
   const targetX = side * (atEnd ? home + 0.085 : home);
   const crossed = Math.abs(targetX - position.x) > 0.05;
@@ -156,7 +177,7 @@ const stepKeeper = (
 
   if (greeting && side === -1) return act(keeper, 'wave', 'happy');
 
-  return act(keeper, 'stand', browsing ? 'curious' : 'calm');
+  return act(keeper, 'stand', watching ? 'curious' : 'calm');
 };
 
 /** Step both bodies together so a thrown keeper can bounce off its partner. */

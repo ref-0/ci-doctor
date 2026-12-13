@@ -12,7 +12,7 @@ import {
   ZeroFactor,
 } from 'three';
 
-import type { ShelfModel } from './models/shelf-model';
+import type { BookModel } from './models/shelf-model';
 
 /** Keep both workers in shot, all the way down to a tablet. Avoid a camera move on resize. */
 export const frameShelf = (camera: PerspectiveCamera, width: number, height: number) => {
@@ -31,7 +31,7 @@ export const frameShelf = (camera: PerspectiveCamera, width: number, height: num
 export const readerOf = (
   scene: Scene,
   camera: PerspectiveCamera,
-  shelf: ShelfModel,
+  books: ReadonlyArray<Pick<BookModel, 'hold'>>,
   still: boolean,
 ) => {
   // Fade the case into the page, preserving the transparent sky in either theme. The
@@ -53,28 +53,52 @@ export const readerOf = (
   const screen = new Vector3();
   let active: number | null = null;
   let progress = 0;
+  let turn = 0;
+  let direction = 1;
 
   return (selected: number | null, seconds: number) => {
     if (active === null || still) active = selected;
-    const opening = active !== null && active === selected;
-    const goal = opening ? 1 : 0;
+    const opening = selected !== null;
     progress = still
-      ? goal
+      ? Number(opening)
       : MathUtils.clamp(progress + (opening ? seconds / 0.54 : -seconds / 0.36), 0, 1);
     const share = MathUtils.smootherstep(progress, 0, 1);
     shade.visible = share > 0;
     shade.material.opacity = 0.8 * share;
 
     if (active !== null) {
-      const book = shelf.books[active];
+      // Change covers edge-on. Keep the shelf dim and pick up the latest request at
+      // the midpoint, so holding an arrow never queues a trip back to every ledge.
+      if (selected !== null && (active !== selected || turn > 0)) {
+        if (turn === 0) {
+          const delta = selected - active;
+          const wrap = Math.abs(delta) === books.length - 1;
+          direction = Math.sign(delta) * (wrap ? -1 : 1);
+        }
+
+        const before = turn;
+        turn = Math.min(1, turn + seconds / 0.23);
+
+        if (before < 0.5 && turn >= 0.5) active = selected;
+
+        if (turn === 1) turn = 0;
+      } else {
+        turn = 0;
+      }
+
+      const book = books[active];
 
       if (book !== undefined) {
         shade.position.copy(camera.localToWorld(screen.set(0, 0, -2.25)));
         shade.quaternion.copy(camera.quaternion);
-        held.position.copy(camera.localToWorld(screen.set(-0.242, -0.236, -1.59)));
+        const sweep = MathUtils.smoothstep(turn, 0, 1);
+        const tilt = direction * Math.PI * (turn < 0.5 ? sweep : sweep - 1);
+        held.position.copy(camera.localToWorld(screen.set(-0.242, -0.2, -1.59)));
         held.quaternion.copy(camera.quaternion);
-        held.rotateY(0.18);
+        held.rotateY(0.18 + tilt);
         held.rotateZ(0.035);
+        // The book's origin is on the cover. Turn around the middle of its pages.
+        held.translateZ(0.03);
         held.updateMatrixWorld();
         book.hold(held.matrixWorld, share, 0);
       }

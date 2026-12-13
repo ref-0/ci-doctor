@@ -1,7 +1,7 @@
-import { Button, Kbd } from '@ref0/ui';
+import { Button, Kbd, Tooltip, TooltipContent, TooltipTrigger } from '@ref0/ui';
 import { ChevronIcon, CloseIcon, GitHubIcon, KnowledgeIcon, PauseIcon } from '@ref0/ui/icons';
 import { cn } from '@ref0/ui/lib';
-import { type ComponentProps, useEffect, useRef, useState } from 'react';
+import { type ComponentProps, type KeyboardEvent, useEffect, useRef, useState } from 'react';
 
 import { afterLoad } from './after-load';
 import type { Skill } from './skills';
@@ -100,7 +100,8 @@ export function BrowseSkills() {
 export function SkillWorkshop({ skills }: { readonly skills: ReadonlyArray<Skill> }) {
   const [flat, setFlat] = useState(false);
   const [wide, setWide] = useState(false);
-  const [ready, setReady] = useState(false);
+  const [workshop, setWorkshop] = useState<Shelf | Workshop | null>(null);
+  const ready = workshop !== null;
   const [entered, setEntered] = useState(false);
   const [open, setOpen] = useState<number | null>(null);
   const [sound, setSound] = useState(false);
@@ -118,13 +119,9 @@ export function SkillWorkshop({ skills }: { readonly skills: ReadonlyArray<Skill
   const spoken = useRef<HTMLSpanElement>(null);
   const unspoken = useRef<HTMLSpanElement>(null);
   const tags = useRef<Array<HTMLButtonElement | null>>([]);
+  const tiles = useRef<Array<HTMLButtonElement | null>>([]);
   const panel = useRef<HTMLHeadingElement>(null);
-  const workshop = useRef<Shelf | Workshop | null>(null);
-  const controls = () => {
-    const made = workshop.current;
-
-    return made !== null && 'enter' in made ? made : null;
-  };
+  const controls = ready && 'enter' in workshop ? workshop : null;
 
   useEffect(() => {
     const desktop = matchMedia('(min-width: 768px)');
@@ -139,16 +136,15 @@ export function SkillWorkshop({ skills }: { readonly skills: ReadonlyArray<Skill
     const browse = () => {
       const behavior = matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth';
       const host = stage.current;
-      const made = workshop.current;
 
-      if (host === null || made === null || flat || getComputedStyle(host).display === 'none') {
+      if (host === null || workshop === null || flat || getComputedStyle(host).display === 'none') {
         document.getElementById(skillsId)?.scrollIntoView({ behavior, block: 'start' });
 
         return;
       }
 
       host.scrollIntoView({ behavior, block: 'center' });
-      made.browse();
+      workshop.browse();
     };
 
     browsing.addEventListener('browse', browse);
@@ -156,7 +152,7 @@ export function SkillWorkshop({ skills }: { readonly skills: ReadonlyArray<Skill
     return () => {
       browsing.removeEventListener('browse', browse);
     };
-  }, [flat]);
+  }, [flat, workshop]);
 
   useEffect(() => {
     const host = stage.current;
@@ -233,10 +229,7 @@ export function SkillWorkshop({ skills }: { readonly skills: ReadonlyArray<Skill
           });
 
           if (gone) made.dispose();
-          else {
-            workshop.current = made;
-            setReady(true);
-          }
+          else setWorkshop(made);
         })
         .catch(() => {
           if (!gone) setFlat(true);
@@ -250,8 +243,7 @@ export function SkillWorkshop({ skills }: { readonly skills: ReadonlyArray<Skill
       callOff();
       window.clearInterval(fetching);
       made?.dispose();
-      workshop.current = null;
-      setReady(false);
+      setWorkshop(null);
       setOpen(null);
       setEntered(false);
       setSound(false);
@@ -261,17 +253,64 @@ export function SkillWorkshop({ skills }: { readonly skills: ReadonlyArray<Skill
   }, [skills, wide, flat]);
 
   useEffect(() => {
-    if (!ready) return;
+    if (workshop === null) return;
 
-    return onWorkshopRest((on) => workshop.current?.rest(on));
-  }, [ready]);
-
-  useEffect(() => {
-    if (open !== null) panel.current?.focus({ preventScroll: true });
-  }, [open]);
+    return onWorkshopRest(workshop.rest);
+  }, [workshop]);
 
   const shown = open === null ? undefined : skills[open];
   const ShownMark = shown?.icon;
+  const reading = shown !== undefined;
+
+  // Enter the reader once. Paging must leave focus on the control being used.
+  useEffect(() => {
+    if (reading) panel.current?.focus({ preventScroll: true });
+  }, [reading]);
+
+  const chooseBook = (index: number, keyboard = false) => {
+    const next = (index + skills.length) % skills.length;
+    workshop?.focus(next);
+
+    if (keyboard) tiles.current[next]?.focus({ preventScroll: true });
+  };
+
+  const closeBook = () => {
+    workshop?.focus(null);
+
+    if (open !== null) tags.current[open]?.focus({ preventScroll: true });
+  };
+
+  const browseBooks = (event: KeyboardEvent) => {
+    if (open === null || event.defaultPrevented || event.altKey || event.ctrlKey || event.metaKey)
+      return;
+
+    let next: number;
+
+    switch (event.key) {
+      case 'Escape':
+        event.preventDefault();
+        closeBook();
+
+        return;
+      case 'ArrowLeft':
+        next = open - 1;
+        break;
+      case 'ArrowRight':
+        next = open + 1;
+        break;
+      case 'Home':
+        next = 0;
+        break;
+      case 'End':
+        next = skills.length - 1;
+        break;
+      default:
+        return;
+    }
+
+    event.preventDefault();
+    chooseBook(next, true);
+  };
 
   return (
     <>
@@ -283,6 +322,7 @@ export function SkillWorkshop({ skills }: { readonly skills: ReadonlyArray<Skill
       <div className="relative">
         <div
           ref={stage}
+          onKeyDownCapture={browseBooks}
           className={cn(
             'workshop relative left-1/2 hidden w-screen -translate-x-1/2',
             full ? 'h-[30rem] lg:h-[38rem]' : 'h-[clamp(22rem,min(44vw,84svh_-_12rem),38rem)]',
@@ -369,9 +409,9 @@ export function SkillWorkshop({ skills }: { readonly skills: ReadonlyArray<Skill
                 type="button"
                 aria-expanded={open === index}
                 aria-controls="workshop-skill"
-                onClick={() => workshop.current?.focus(index)}
-                onFocus={() => workshop.current?.point(index)}
-                onBlur={() => workshop.current?.point(null)}
+                onClick={() => workshop?.focus(index)}
+                onFocus={() => workshop?.point(index)}
+                onBlur={() => workshop?.point(null)}
                 className="workshop-tag absolute top-0 left-0 rounded-full px-2 py-0.5 font-mono text-mono-s whitespace-nowrap opacity-0 outline-none focus-visible:opacity-100 focus-visible:outline-[1.5px] focus-visible:outline-offset-2 focus-visible:outline-ring focus-visible:outline-solid"
               >
                 {name}
@@ -423,9 +463,7 @@ export function SkillWorkshop({ skills }: { readonly skills: ReadonlyArray<Skill
               (!ready || entered || open !== null) && 'opacity-0',
             )}
           />
-          {full && ready && !flat && (
-            <SoundButton on={sound} turn={(on) => controls()?.sound(on)} />
-          )}
+          {full && ready && !flat && <SoundButton on={sound} turn={(on) => controls?.sound(on)} />}
           {full && (
             <section
               inert={radio === null}
@@ -447,14 +485,14 @@ export function SkillWorkshop({ skills }: { readonly skills: ReadonlyArray<Skill
                   variant="outline"
                   size="icon-sm"
                   aria-label="Previous track"
-                  onClick={() => controls()?.radio.step(-1)}
+                  onClick={() => controls?.radio.step(-1)}
                 >
                   <SkipMark back aria-hidden="true" />
                 </Button>
                 <Button
                   size="icon"
                   aria-label={radio?.playing === true ? 'Pause' : 'Play'}
-                  onClick={() => controls()?.radio.play(radio?.playing !== true)}
+                  onClick={() => controls?.radio.play(radio?.playing !== true)}
                 >
                   {radio?.playing === true ? (
                     <PauseIcon aria-hidden="true" />
@@ -466,7 +504,7 @@ export function SkillWorkshop({ skills }: { readonly skills: ReadonlyArray<Skill
                   variant="outline"
                   size="icon-sm"
                   aria-label="Next track"
-                  onClick={() => controls()?.radio.step(1)}
+                  onClick={() => controls?.radio.step(1)}
                 >
                   <SkipMark aria-hidden="true" />
                 </Button>
@@ -477,7 +515,7 @@ export function SkillWorkshop({ skills }: { readonly skills: ReadonlyArray<Skill
                     <button
                       type="button"
                       aria-current={index === radio.track ? 'true' : undefined}
-                      onClick={() => controls()?.radio.choose(index)}
+                      onClick={() => controls?.radio.choose(index)}
                       className="flex w-full items-center gap-2 rounded-sm px-1.5 py-1 text-left text-body-s text-muted-foreground outline-none hover:bg-accent hover:text-foreground focus-visible:outline-[1.5px] focus-visible:outline-ring focus-visible:outline-solid aria-[current]:font-medium aria-[current]:text-foreground"
                     >
                       <span className="w-4 font-mono text-mono-s">{index + 1}</span>
@@ -491,12 +529,13 @@ export function SkillWorkshop({ skills }: { readonly skills: ReadonlyArray<Skill
           <section
             id="workshop-skill"
             inert={shown === undefined}
+            aria-live="polite"
             aria-label={shown === undefined ? undefined : `${shown.name} skill`}
             className={cn(
               'workshop-panel absolute top-1/2 z-30 flex w-[24rem] -translate-y-1/2 flex-col gap-3 rounded-lg p-5 text-left transition-[opacity,translate] duration-300 ease-(--ease-snappy) motion-reduce:transition-none',
               full
-                ? 'right-6 max-w-[calc(100%-3rem)] max-lg:top-auto max-lg:right-1/2 max-lg:bottom-6 max-lg:translate-x-1/2 max-lg:translate-y-0'
-                : 'left-1/2 max-w-[calc(50%-1.5rem)]',
+                ? 'right-6 max-w-[calc(100%-3rem)] max-lg:top-auto max-lg:right-1/2 max-lg:bottom-24 max-lg:translate-x-1/2 max-lg:translate-y-0'
+                : 'left-1/2 -mt-4 max-w-[calc(50%-1.5rem)]',
               shown === undefined && 'pointer-events-none translate-x-4 opacity-0',
               full && shown === undefined && 'max-lg:translate-x-1/2 max-lg:translate-y-4',
             )}
@@ -512,17 +551,7 @@ export function SkillWorkshop({ skills }: { readonly skills: ReadonlyArray<Skill
                     <ShownMark aria-hidden="true" className="size-5 shrink-0" />
                     {shown.name}
                   </h3>
-                  <Button
-                    variant="ghost"
-                    size="icon-sm"
-                    aria-label="Close"
-                    onClick={() => {
-                      const was = open;
-                      workshop.current?.focus(null);
-
-                      if (was !== null) tags.current[was]?.focus({ preventScroll: true });
-                    }}
-                  >
+                  <Button variant="ghost" size="icon-sm" aria-label="Close" onClick={closeBook}>
                     <CloseIcon aria-hidden="true" />
                   </Button>
                 </div>
@@ -541,13 +570,68 @@ export function SkillWorkshop({ skills }: { readonly skills: ReadonlyArray<Skill
               </>
             )}
           </section>
+          {open !== null && ready && (
+            <nav
+              aria-label="Browse books"
+              className={cn(
+                'workshop-books absolute bottom-4 left-1/2 z-30 flex -translate-x-1/2 items-center gap-1',
+                full && 'max-lg:max-w-[calc(100%-10rem)]',
+              )}
+            >
+              <Button
+                size="icon"
+                variant="ghost"
+                aria-label="Previous book"
+                onClick={() => chooseBook(open - 1)}
+              >
+                <ChevronIcon className="size-5 -scale-x-100" aria-hidden="true" />
+              </Button>
+              {skills.map(({ name, icon: Mark }, index) => {
+                const [cloth, foil] = workshop.coverColours(index);
+
+                return (
+                  <Tooltip key={name}>
+                    <TooltipTrigger
+                      render={
+                        <button
+                          type="button"
+                          ref={(tile) => {
+                            tiles.current[index] = tile;
+                          }}
+                          aria-label={name}
+                          aria-current={open === index ? 'true' : undefined}
+                          aria-controls="workshop-skill"
+                          tabIndex={open === index ? 0 : -1}
+                          className="workshop-book"
+                          onClick={() => chooseBook(index)}
+                        />
+                      }
+                    >
+                      <span style={{ backgroundColor: cloth, borderBottomColor: foil }}>
+                        <Mark aria-hidden="true" className="size-[58%]" />
+                      </span>
+                    </TooltipTrigger>
+                    <TooltipContent className="font-mono">{name}</TooltipContent>
+                  </Tooltip>
+                );
+              })}
+              <Button
+                size="icon"
+                variant="ghost"
+                aria-label="Next book"
+                onClick={() => chooseBook(open + 1)}
+              >
+                <ChevronIcon className="size-5" aria-hidden="true" />
+              </Button>
+            </nav>
+          )}
         </div>
         {full && (
           <Button
             size="lg"
             inert={!ready || entered || open !== null}
             onClick={() => {
-              controls()?.enter();
+              controls?.enter();
               setEntered(true);
             }}
             className={cn(

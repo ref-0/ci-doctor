@@ -40,6 +40,7 @@ export const shelfPointer = (
   iris: ReturnType<typeof irisOf>,
   current: () => number | null,
   focus: (index: number | null) => void,
+  tickle: (keeper: Keeper) => boolean,
   redraw: () => void,
 ) => {
   const targets = new Map<Object3D, Target>();
@@ -165,17 +166,21 @@ export const shelfPointer = (
     press.at = event.timeStamp;
   };
 
+  // A burst ends the drag immediately. The eventual pointerup mustn't throw it again.
+  const release = (id: number) => {
+    press = null;
+    hint.host.hidden = true;
+    host.style.cursor = '';
+
+    if (host.hasPointerCapture(id)) host.releasePointerCapture(id);
+  };
+
   const finish = (event?: PointerEvent) => {
     if (press === null || (event !== undefined && event.pointerId !== press.id)) return;
     const { target, id, dragging, at, x, y } = press;
-    press = null;
-    hint.host.hidden = true;
-
-    if (host.hasPointerCapture(id)) host.releasePointerCapture(id);
+    release(id);
 
     if (dragging) {
-      host.style.cursor = '';
-
       if (event?.type !== 'pointerup' || event.timeStamp - at > 90) velocity.set(0, 0, 0);
 
       if (target?.kind === 'robot') {
@@ -198,7 +203,7 @@ export const shelfPointer = (
     if (current() !== null) focus(null);
     else if (target?.kind === 'book') focus(target.index);
     else if (target?.kind === 'drone') iris.snap();
-    else if (target?.kind === 'robot') target.keeper.tickled = 1.2;
+    else if (target?.kind === 'robot') tickle(target.keeper);
     else if (target?.kind === 'case' && !still) shelf.poke();
     redraw();
   };
@@ -220,8 +225,9 @@ export const shelfPointer = (
     if (event.repeat || event.key.toLowerCase() !== 'f' || !press?.dragging) return;
     event.preventDefault();
 
-    if (press.target?.kind === 'robot') press.target.keeper.tickled = 0.75;
-    else iris.snap();
+    if (press.target?.kind === 'robot') {
+      if (tickle(press.target.keeper)) release(press.id);
+    } else iris.snap();
   };
 
   const events = new AbortController();

@@ -1,6 +1,7 @@
 import { MathUtils, type Scene, Vector3 } from 'three';
 
 import { light, type Materials } from './kit/parts';
+import { cameraFlash } from './models/camera-flash';
 import { droneModel } from './models/drone-model';
 import { carry, flightAt, fly, tumbleIn } from './models/drones';
 import type { Keeper } from './shelf-keepers';
@@ -18,17 +19,22 @@ export const irisOf = (
   materials: Materials,
   ink: string,
   keepers: ReadonlyArray<Keeper>,
+  still: boolean,
 ) => {
   const model = droneModel(materials, ink, 'camera');
+  const flash = cameraFlash(scene);
   scene.add(model.group);
   const at = new Vector3(1.63, 1.58, 0.2);
   const flight = flightAt(at);
   flight.heading = -0.23;
   let shutter = 0;
   let last = -1;
+  const exposure = 0.36;
   const snap = () => {
+    if (still || shutter > 0) return;
+
     model.poke();
-    shutter = 0.38;
+    shutter = exposure;
   };
 
   const pose = (
@@ -85,6 +91,7 @@ export const irisOf = (
       working: dip > 0.45 || shutter > 0,
       shutter: Math.min(1, shutter * 5),
     });
+    flash(model.beam, shutter / exposure);
   };
 
   return { group: model.group, flight, pose, snap };

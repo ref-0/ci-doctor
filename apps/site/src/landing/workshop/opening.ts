@@ -5,13 +5,16 @@ import { markOf } from './kit/drawings';
 import { inksOf, nightOf } from './kit/inks';
 import { materialsOf } from './kit/parts';
 import { composerOf, disposeModels, lightsOf, rendererOf } from './kit/render';
+import { sparksOf } from './kit/sparks';
 import { loadGrain, surfacesOf } from './kit/surfaces';
 import { robotRadius, shelfRow } from './layout';
+import { blastModel } from './models/hazards-model';
 import { apronOf, keepersOf } from './models/opening-model';
 import { readingOfShelf } from './models/reading';
-import { shelfModel } from './models/shelf-model';
+import { coverColours, shelfModel } from './models/shelf-model';
+import { ticklesOf } from './models/tickles';
 import { irisOf } from './opening-drone';
-import { keeperOf, stepKeepers } from './shelf-keepers';
+import { type Keeper, keeperOf, popKeeper, stepKeepers } from './shelf-keepers';
 import { shelfPointer } from './shelf-pointer';
 import { frameShelf, readerOf } from './shelf-view';
 import type { Shelf, Stage } from './stage';
@@ -39,7 +42,7 @@ export const openShelf = async (stage: Stage): Promise<Shelf> => {
   const materials = materialsOf(inks, surfacesOf(grain, anisotropy));
   const shelf = shelfModel(materials, inks, anisotropy, books);
   scene.add(apronOf(materials, anisotropy), shelf.group);
-  const present = readerOf(scene, camera, shelf, still);
+  const present = readerOf(scene, camera, shelf.books, still);
 
   onProgress(0.66, 'Waking the robots');
   const workers = keepersOf(scene, materials, inks, anisotropy, {
@@ -48,7 +51,12 @@ export const openShelf = async (stage: Stage): Promise<Shelf> => {
     feet: robotRadius,
     still,
   });
-  const iris = irisOf(scene, materials, inks.primary, workers.keepers);
+  const iris = irisOf(scene, materials, inks.primary, workers.keepers, still);
+  const tickles = ticklesOf(workers.models.map(({ enamel }) => enamel.color));
+  const blast = blastModel(anisotropy);
+  const sparks = sparksOf('#ffab43', 0.034, 64);
+  scene.add(blast.group, sparks.points);
+  const origin = new Vector3();
   const eyes = new Vector3();
   const anchor = new Vector3();
   let width = 0;
@@ -82,7 +90,36 @@ export const openShelf = async (stage: Stage): Promise<Shelf> => {
     redraw();
   };
 
-  const pointer = shelfPointer(stage, camera, shelf, workers, iris, () => selected, focus, redraw);
+  const tickle = (keeper: Keeper) => {
+    if (still || (keeper.mode !== 'active' && keeper.mode !== 'held')) return false;
+
+    keeper.tickled = keeper.mode === 'held' ? 0.75 : 1.2;
+    const heat = tickles.press(keeper.id, clock);
+    if (heat < 1) return false;
+
+    const { x, y, z } = keeper.body.position;
+    origin.set(x, y + 0.25, z + 0.14);
+    blast.blow(origin);
+    sparks.emit(origin, 42, 4.3, 2.4);
+    popKeeper(keeper);
+    workers.cast[keeper.id]?.poise.spin.set(8, 4, keeper.side * 11);
+
+    for (const other of workers.keepers) if (other !== keeper) other.surprised = 0.65;
+
+    return true;
+  };
+
+  const pointer = shelfPointer(
+    stage,
+    camera,
+    shelf,
+    workers,
+    iris,
+    () => selected,
+    focus,
+    tickle,
+    redraw,
+  );
   const highlighted = () => {
     const over = pointer.hovered();
 
@@ -99,7 +136,8 @@ export const openShelf = async (stage: Stage): Promise<Shelf> => {
     (index) => {
       const keeper = readers.get(index);
 
-      return keeper?.reading ? { id: keeper.id, amount: keeper.reading } : null;
+      // Keep the hands on the returning book until it reaches the ledge.
+      return keeper?.mode === 'active' ? { id: keeper.id, amount: keeper.reading } : null;
     },
     (index) => (highlighted() === index ? 1 : 0),
     still,
@@ -195,6 +233,17 @@ export const openShelf = async (stage: Stage): Promise<Shelf> => {
         const worker = workers.cast.find(({ keeper }) => keeper.body === hit.body);
         if (worker !== undefined) worker.poise.squash = Math.min(1, hit.speed / 7);
       }
+
+      for (const keeper of workers.keepers) {
+        const paint = tickles.step(keeper.id, clock, seconds);
+        if (paint === undefined || paint.heat === 0) continue;
+        const { x, y, z } = keeper.body.position;
+        if (Math.random() < seconds * 24 * paint.heat)
+          sparks.emit(origin.set(x, y + 0.5, z + 0.2), 1, 1.4, 1.4);
+      }
+
+      sparks.step(seconds);
+      blast.step(seconds);
     }
 
     const chosen = reading === null ? undefined : shelf.books[reading];
@@ -271,6 +320,7 @@ export const openShelf = async (stage: Stage): Promise<Shelf> => {
   onProgress(1, 'Ready');
 
   return {
+    coverColours,
     focus,
     browse: () => {
       focus(null);
