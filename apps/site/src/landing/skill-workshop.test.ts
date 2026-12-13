@@ -68,9 +68,16 @@ it('offers the books alone once loaded and rests the shelf for the checks dialog
   }));
   const { container, resize } = await mount(true);
   const books = [...container.querySelectorAll<HTMLButtonElement>('.workshop-tag')];
-  const buttons = [...container.querySelectorAll('button')];
+  const buttons = [...container.querySelectorAll('button')].filter(
+    (button) => !button.closest('[hidden]'),
+  );
+  const shortcuts = [...container.querySelectorAll('button[aria-keyshortcuts]')];
 
   expect(openShelf).toHaveBeenCalledOnce();
+  expect(shortcuts.map((button) => button.getAttribute('aria-keyshortcuts'))).toEqual(['F', 'G']);
+  expect(
+    shortcuts.every((button) => button.matches('.workshop-tip') && button.closest('[hidden]')),
+  ).toBe(true);
   expect(buttons.map((button) => button.textContent)).toEqual([
     'Browse skills',
     ...skills.map(({ name }) => name),

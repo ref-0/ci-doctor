@@ -48,10 +48,11 @@ export const railsOf = (drone: Group, materials: Materials) => {
 
   return {
     handles: [left.grip, right.grip] as const,
-    pose: (reach: number, seconds: number) => {
-      extension = Math.max(MathUtils.smoothstep(reach, 0, 0.8), extension - seconds * 5);
-      left.extend(extension);
-      right.extend(extension);
+    pose: (extended: boolean, seconds: number) => {
+      extension = MathUtils.clamp(extension + seconds * (extended ? 4 : -5), 0, 1);
+      const share = MathUtils.smoothstep(extension, 0, 1);
+      left.extend(share);
+      right.extend(share);
     },
   };
 };

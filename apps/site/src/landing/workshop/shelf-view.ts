@@ -27,6 +27,19 @@ export const frameShelf = (camera: PerspectiveCamera, width: number, height: num
   camera.updateMatrixWorld();
 };
 
+/** Keep the shelf in exactly the same pixels when we draw above and below it.
+ * The shelf camera stays unchanged for casting rays, book labels and speech. */
+export const framePage = (
+  view: PerspectiveCamera,
+  shelf: PerspectiveCamera,
+  bounds: Pick<DOMRect, 'left' | 'top' | 'width' | 'height'>,
+  width: number,
+  height: number,
+) => {
+  view.copy(shelf, false);
+  view.setViewOffset(bounds.width, bounds.height, -bounds.left, -bounds.top, width, height);
+};
+
 /** Bring the actual book out to the reader, using the same hinge and slide as the workers. */
 export const readerOf = (
   scene: Scene,

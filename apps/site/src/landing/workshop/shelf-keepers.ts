@@ -3,6 +3,7 @@ import { robotRadius } from './layout';
 import { photoReaction } from './models/camera-flash';
 import type { Mover } from './models/motion';
 import type { Trade } from './models/robot-model';
+import { dives, dragDepth, shelfRoom } from './shelf-throw';
 
 /** Two keepers in shelf coordinates. They have the same joints and physics as the other workers. */
 export interface Keeper extends Mover {
@@ -11,6 +12,7 @@ export interface Keeper extends Mover {
   heading: number;
   mode: Mover['mode'];
   modeFor: number;
+  returnIn: number;
   motion: Mover['motion'];
   motionFor: number;
   face: Mover['face'];
@@ -22,7 +24,11 @@ export interface Keeper extends Mover {
   readAfter: number;
 }
 
-const floor = stepBodiesOn({ halfWidth: 2.57, halfDepth: 1.22, rim: 0, groundAt: () => 0 });
+const slab = { halfWidth: Infinity, halfDepth: 1.22, rim: 0, groundAt: () => 0 };
+
+const floor = stepBodiesOn(slab);
+
+const below = stepBodiesOn({ ...slab, groundAt: () => -Infinity });
 
 const home = 1.91;
 
@@ -45,6 +51,7 @@ export const keeperOf = (side: -1 | 1, trade: Trade): Keeper => ({
   heading: -side * angle,
   mode: 'active',
   modeFor: 0,
+  returnIn: 0,
   motion: 'stand',
   motionFor: 0,
   carrying: null,
@@ -60,6 +67,7 @@ export const keeperOf = (side: -1 | 1, trade: Trade): Keeper => ({
 const modeOf = (keeper: Keeper, mode: Keeper['mode']) => {
   keeper.mode = mode;
   keeper.modeFor = 0;
+  keeper.returnIn = 0;
   keeper.photo = null;
   keeper.body.free = mode === 'flying';
 };
@@ -76,7 +84,7 @@ export const liftKeeper = (keeper: Keeper, by: 'visitor' | 'drone' = 'visitor') 
   keeper.reading = 0;
   keeper.body.grounded = by === 'drone';
 
-  if (by === 'visitor') keeper.body.position.z = 0.79;
+  if (by === 'visitor') keeper.body.position.z = dragDepth;
   keeper.heading = 0;
 };
 
@@ -88,12 +96,21 @@ export const setDownKeeper = (keeper: Keeper) => {
   Object.assign(keeper.body.velocity, { x: 0, y: 0, z: 0 });
 };
 
+// Cover a half step of gravity even at 24 fps so a return from below always clears the slab.
+const spring = (height: number) =>
+  Math.sqrt(2 * gravity * (robotRadius - height + 0.35)) + gravity / 48;
+
 export const throwKeeper = (keeper: Keeper, across: number, up: number) => {
   modeOf(keeper, 'flying');
   keeper.body.grounded = false;
-  const { velocity } = keeper.body;
-  velocity.x = Math.max(-7, Math.min(7, across));
-  velocity.y = Math.max(-4, Math.min(4.4, up));
+
+  if (dives(across, up)) keeper.returnIn = 0.36;
+  const { position, velocity } = keeper.body;
+  velocity.x = Math.max(-14, Math.min(14, across));
+  velocity.y =
+    position.y < robotRadius && keeper.returnIn === 0
+      ? Math.max(spring(position.y), up)
+      : Math.max(-14, Math.min(14, up));
   velocity.z = 0;
 };
 
@@ -229,12 +246,33 @@ export const stepKeepers = (
   clock: number,
   greeting: boolean,
   browsing: boolean,
+  room = shelfRoom,
 ) => {
-  const hits = floor(
-    keepers.map(({ body }) => body),
-    [],
-    seconds,
-  );
+  // The floor continues out of sight. A keeper thrown past either side
+  // comes to rest there, gets up and walks back under its own power.
+  const above: Array<Body> = [];
+  const returning: Array<Body> = [];
+
+  for (const keeper of keepers) {
+    const { body } = keeper;
+    const { position, velocity } = body;
+    if (body.free && Math.abs(position.x) >= room.side && position.x * velocity.x > 0)
+      velocity.x = 0;
+
+    if (keeper.returnIn > 0 && position.y <= room.bottom) {
+      // A beat out of sight before the keeper springs back over the lip.
+      keeper.returnIn = Math.max(0, keeper.returnIn - seconds);
+
+      if (keeper.returnIn > 0) continue;
+      velocity.y = spring(position.y);
+    }
+
+    if (keeper.returnIn > 0 || (body.free && position.y < robotRadius)) returning.push(body);
+    else above.push(body);
+  }
+
+  if (returning.length) below(returning, [], seconds);
+  const hits = floor(above, [], seconds);
   keepers.forEach((keeper) => stepKeeper(keeper, seconds, clock, greeting, browsing));
 
   return hits;

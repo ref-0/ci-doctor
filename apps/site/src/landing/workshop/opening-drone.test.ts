@@ -17,7 +17,45 @@ vi.mock(import('./models/camera-flash'), async (original) => ({
   cameraFlash: () => () => undefined,
 }));
 
-describe('photos on the opening shelf', () => {
+describe('Iris on the opening shelf', () => {
+  it('can tumble out in any direction and fly back with the arms stowed', () => {
+    const right = keeperOf(1, 'mechanic');
+    const workers = { keepers: [right], cast: [], models: [], pose: () => undefined };
+    const iris = irisOf(new Scene(), materials, '#ffffff', workers, false);
+    const viewer = new Vector3(0, 2, 5);
+    const room = { side: 3.4, bottom: -1.8, top: 3.5 };
+
+    for (const [x, y] of [
+      [1, 0],
+      [-1, 0],
+      [0, 1],
+      [0, -1],
+    ] as const) {
+      const { flight } = iris;
+      flight.mode = 'held';
+      flight.position.set(0, 1.4, 0.79);
+      iris.toggleArms();
+      expect(iris.armAction).toBe('Retract arms');
+      iris.release(new Vector3(x * 13, y * 13, 0));
+      expect(iris.armAction).toBe('Extend arms');
+      let outside = false;
+
+      for (let frame = 1; frame <= 300; frame++) {
+        iris.pose(frame / 60, 1 / 60, null, viewer, false, room);
+        const at = flight.position;
+        if (at.x * x >= room.side || at.y * y >= (y === 1 ? room.top : -room.bottom))
+          outside = true;
+      }
+
+      expect(outside).toBe(true);
+      expect(flight.mode).toBe('flying');
+      expect(flight.steady).toBe(1);
+      expect(Math.abs(flight.position.x)).toBeLessThan(2.2);
+      expect(flight.position.y).toBeGreaterThan(1);
+      expect(flight.position.y).toBeLessThan(2);
+    }
+  });
+
   it('surprises both keepers on a manual photo, then leaves only the near one seeing stars', () => {
     const left = keeperOf(-1, 'welder');
     const right = keeperOf(1, 'mechanic');

@@ -5,17 +5,11 @@ import { light, type Materials } from './kit/parts';
 import { cameraFlash } from './models/camera-flash';
 import { droneModel } from './models/drone-model';
 import { railsOf } from './models/drone-rails';
-import { carry, flightAt, fly, tumbleIn } from './models/drones';
+import { carry, droneHull, flightAt, fly, tumbleIn } from './models/drones';
 import { holdRails } from './models/motion';
 import type { keepersOf } from './models/opening-model';
 import { type Keeper, photograph } from './shelf-keepers';
-
-const tumble = tumbleIn({
-  groundAt: () => 0,
-  roam: { halfWidth: 2.23 },
-  wall: { z: 0.22 },
-  bench: { halfDepth: 0.94 },
-});
+import { dives, shelfRoom } from './shelf-throw';
 
 /** Iris crosses above the sign, then dips to photograph a worker, banking away after the snap. */
 export const irisOf = (
@@ -26,6 +20,13 @@ export const irisOf = (
   still: boolean,
 ) => {
   const model = droneModel(materials, ink, 'camera');
+  let diving = false;
+  const tumble = tumbleIn({
+    groundAt: () => (diving ? -Infinity : 0),
+    roam: { halfWidth: Infinity },
+    wall: { z: 0.22 },
+    bench: { halfDepth: 0.94 },
+  });
   const { keepers, cast } = workers;
   const rails = railsOf(model.group, materials);
   const ride = rideOf(keepers, (keeper, sideways) => {
@@ -39,6 +40,16 @@ export const irisOf = (
   const at = new Vector3(1.63, 1.58, 0.2);
   const flight = flightAt(at);
   flight.heading = -0.23;
+  const release = (velocity: Vector3) => {
+    ride.release();
+    diving = dives(velocity.x, velocity.y) || flight.position.y < droneHull;
+    flight.mode = diving && velocity.length() < 2 ? 'flying' : 'thrown';
+    flight.modeFor = 0;
+    flight.steady = 0;
+    flight.velocity.copy(velocity);
+    flight.spin.set(velocity.y, 3, -velocity.x);
+  };
+
   let shutter = 0;
   let last = -1;
   const exposure = 0.36;
@@ -59,6 +70,7 @@ export const irisOf = (
     held: Vector3 | null,
     viewer: Vector3,
     noticed: boolean,
+    room = shelfRoom,
   ) => {
     const leg = Math.floor(clock / 10);
     const phase = clock % 10;
@@ -67,7 +79,11 @@ export const irisOf = (
     const cross = side * (1 - progress * 2);
     const worker = keepers.find((keeper) => keeper.side === side);
     const photo =
-      worker?.mode === 'active' && !worker.reading && !noticed && flight.mode === 'flying';
+      worker?.mode === 'active' &&
+      !worker.reading &&
+      !noticed &&
+      flight.mode === 'flying' &&
+      flight.steady === 1;
     const dip = photo
       ? MathUtils.smoothstep(phase, 3.7, 4.8) * (1 - MathUtils.smoothstep(phase, 5.7, 6.5))
       : 0;
@@ -91,9 +107,15 @@ export const irisOf = (
       flight.modeFor += seconds;
       tumble(model, flight, seconds);
 
-      if (flight.modeFor >= 0.65) {
+      // Let the last rotor clear the frame before braking and flying home.
+      const { x, y } = flight.position;
+      const away = Math.abs(x) >= room.side || y >= room.top || y <= room.bottom;
+
+      if (away || flight.modeFor >= (diving ? 1.2 : 0.65)) {
         flight.mode = 'flying';
         flight.steady = 0;
+
+        if (away) flight.velocity.set(0, 0, 0);
       }
     } else {
       fly(model, flight, { at, face }, clock, seconds);
@@ -114,7 +136,7 @@ export const irisOf = (
       working: dip > 0.45 || shutter > 0,
       shutter: Math.min(1, shutter * 5),
     });
-    rails.pose(ride.grip, seconds);
+    rails.pose(ride.extended, seconds);
     flash(model.beam, shutter / exposure);
   };
 
@@ -124,5 +146,18 @@ export const irisOf = (
     if (worker !== undefined) holdRails(worker.model, rails.handles, ride.grip);
   };
 
-  return { group: model.group, flight, pose, snap, grasp, release: ride.release };
+  return {
+    group: model.group,
+    flight,
+    pose,
+    snap,
+    grasp,
+    release,
+    toggleArms: ride.toggle,
+    get armAction() {
+      if (!ride.extended) return 'Extend arms';
+
+      return ride.rider === null ? 'Retract arms' : 'Drop robot';
+    },
+  };
 };

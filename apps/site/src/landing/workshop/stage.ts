@@ -26,6 +26,7 @@ export interface Stage {
     readonly host: HTMLElement;
     readonly words: HTMLElement;
     readonly ring: SVGElement;
+    readonly arms: HTMLElement;
   };
   readonly bubble: {
     readonly host: HTMLElement;

@@ -60,6 +60,9 @@ export const skillsId = 'skills';
 /** A build choice shared by the Worker and browser. Only workshop mode bundles the full floor. */
 const full = import.meta.env.MODE === 'workshop';
 
+const keyHint =
+  'workshop-tip touch-none items-center gap-1.5 rounded-md py-1 pr-2.5 pl-1 text-body-s font-medium enabled:pointer-events-auto pointer-coarse:min-h-11';
+
 const fetchingWords = full ? 'Fetching the workshop' : 'Fetching the skills';
 
 const sceneCode = async (): Promise<(stage: Stage) => Promise<Shelf | Workshop>> => {
@@ -115,6 +118,7 @@ export function SkillWorkshop({ skills }: { readonly skills: ReadonlyArray<Skill
   const hint = useRef<HTMLDivElement>(null);
   const hintWords = useRef<HTMLSpanElement>(null);
   const hintRing = useRef<SVGSVGElement>(null);
+  const hintArms = useRef<HTMLSpanElement>(null);
   const bubble = useRef<HTMLDivElement>(null);
   const spoken = useRef<HTMLSpanElement>(null);
   const unspoken = useRef<HTMLSpanElement>(null);
@@ -163,6 +167,7 @@ export function SkillWorkshop({ skills }: { readonly skills: ReadonlyArray<Skill
     const hintBox = hint.current;
     const hintUse = hintWords.current;
     const hintRound = hintRing.current;
+    const armAction = hintArms.current;
     const bubbleBox = bubble.current;
     const said = spoken.current;
     const unsaid = unspoken.current;
@@ -175,6 +180,7 @@ export function SkillWorkshop({ skills }: { readonly skills: ReadonlyArray<Skill
       hintBox === null ||
       hintUse === null ||
       hintRound === null ||
+      armAction === null ||
       bubbleBox === null ||
       said === null ||
       unsaid === null ||
@@ -213,7 +219,7 @@ export function SkillWorkshop({ skills }: { readonly skills: ReadonlyArray<Skill
             })),
             labels: tags.current.filter((tag) => tag !== null),
             tip: { host: tipBox, title: tipHead, detail: tipBody },
-            hint: { host: hintBox, words: hintUse, ring: hintRound },
+            hint: { host: hintBox, words: hintUse, ring: hintRound, arms: armAction },
             bubble: { host: bubbleBox, spoken: said, unspoken: unsaid },
             still: matchMedia('(prefers-reduced-motion: reduce)').matches,
             onFocus: (index) => {
@@ -439,22 +445,36 @@ export function SkillWorkshop({ skills }: { readonly skills: ReadonlyArray<Skill
           <div
             ref={hint}
             hidden
-            aria-hidden="true"
-            className="workshop-tip pointer-events-none absolute top-0 left-0 z-20 flex items-center gap-1.5 rounded-md py-1 pr-2.5 pl-1"
+            className="group pointer-events-none absolute top-0 left-0 z-20 flex w-max flex-col items-start gap-1.5 data-left:items-end"
           >
-            <span className="relative inline-flex">
-              <Kbd className="peer">F</Kbd>
-              <svg
-                ref={hintRing}
-                viewBox="0 0 20 20"
-                fill="none"
-                className="workshop-ring absolute inset-0 size-5 motion-safe:transition-[translate] motion-safe:duration-75 motion-safe:ease-out peer-data-held:translate-y-px"
-              >
-                <path pathLength={1} d={ringPath} className="workshop-ring-edge" />
-                <path pathLength={1} d={ringPath} className="workshop-ring-line" />
-              </svg>
-            </span>
-            <span ref={hintWords} className="text-body-s font-medium" />
+            <button
+              type="button"
+              aria-keyshortcuts="F"
+              disabled={full}
+              className={cn(keyHint, 'flex')}
+            >
+              <span className="relative inline-flex">
+                <Kbd className="peer">F</Kbd>
+                <svg
+                  ref={hintRing}
+                  viewBox="0 0 20 20"
+                  fill="none"
+                  className="workshop-ring absolute inset-0 size-5 motion-safe:transition-[translate] motion-safe:duration-75 motion-safe:ease-out peer-data-held:translate-y-px"
+                >
+                  <path pathLength={1} d={ringPath} className="workshop-ring-edge" />
+                  <path pathLength={1} d={ringPath} className="workshop-ring-line" />
+                </svg>
+              </span>
+              <span ref={hintWords} />
+            </button>
+            <button
+              type="button"
+              aria-keyshortcuts="G"
+              className={cn(keyHint, 'hidden group-data-drone:flex')}
+            >
+              <Kbd>G</Kbd>
+              <span ref={hintArms} />
+            </button>
           </div>
           <div
             aria-hidden="true"

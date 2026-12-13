@@ -35,15 +35,31 @@ export const apronOf = (materials: Materials, anisotropy: number) => {
     texture.repeat.x = 3;
   }
 
+  const depth = 8 / 3;
+  const back = -0.52;
   const apron = new Mesh(
-    new PlaneGeometry(24, 8 / 3),
+    new PlaneGeometry(24, depth),
     new MeshStandardMaterial({ map, bumpMap, bumpScale: 0.17, roughnessMap: bumpMap }),
   );
   apron.rotation.x = -Math.PI / 2;
-  apron.position.z = 8 / 6 - 0.52;
+  apron.position.z = depth / 2 + back;
+  apron.renderOrder = -1;
   apron.receiveShadow = true;
 
-  return apron;
+  return {
+    mesh: apron,
+    // Trim the slab at the lip, preserving the scale and seams of the concrete.
+    endAt: (front: number) => {
+      const span = front - back;
+      apron.scale.y = span / depth;
+      apron.position.z = back + span / 2;
+
+      for (const texture of [map, bumpMap]) {
+        texture.repeat.y = span / depth;
+        texture.offset.y = 1 - texture.repeat.y;
+      }
+    },
+  };
 };
 
 /** Only the two workers beside the books need models, costumes and headlamps on the home page. */

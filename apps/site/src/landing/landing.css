@@ -953,6 +953,13 @@
   --workshop-lip: 10px;
 }
 
+/* Keep the lifted toys in front of the headline and the concrete's lip.
+   The canvas lets taps and clicks through to the page as usual. */
+.workshop[data-reaching],
+.workshop[data-reaching] canvas {
+  z-index: 2;
+}
+
 /* How much of the workshop's canvas, above the stage, a close-up hides, so it never covers the
    hero; and where its picture ends at its foot and over how long a fade. Each eases with the
    camera's move. */

@@ -4,9 +4,60 @@ import { describe, expect, it } from 'vite-plus/test';
 import { robotRadius } from './layout';
 import type { BookModel } from './models/shelf-model';
 import { keeperOf, liftKeeper, popKeeper, stepKeepers, throwKeeper } from './shelf-keepers';
-import { frameShelf, readerOf } from './shelf-view';
+import { dragDepth } from './shelf-throw';
+import { framePage, frameShelf, readerOf } from './shelf-view';
 
 describe('the opening scene', () => {
+  it.each([
+    [768, 352, 1040, 261],
+    [1440, 608, 900, -165],
+    [2560, 496, 820, 210],
+  ])(
+    'extends the picture above and below a %i px shelf without moving it',
+    (width, height, screen, top) => {
+      const camera = new PerspectiveCamera(26, 1, 0.1, 20);
+      const view = camera.clone();
+      const left = -7.5;
+      frameShelf(camera, width, height);
+      framePage(view, camera, { width, height, top, left }, width, screen);
+
+      for (const x of [0, width / 2, width]) {
+        for (const y of [0, top + height / 2, screen]) {
+          const ray = new Vector3((2 * (x - left)) / width - 1, 1 - (2 * (y - top)) / height, 0)
+            .unproject(camera)
+            .sub(camera.position);
+          const point = ray
+            .multiplyScalar((dragDepth - camera.position.z) / ray.z)
+            .add(camera.position);
+          point.project(view);
+          expect(((point.x + 1) * width) / 2).toBeCloseTo(x);
+          expect(((1 - point.y) * screen) / 2).toBeCloseTo(y);
+        }
+      }
+
+      expect(camera.view).toBeNull();
+    },
+  );
+
+  it.each([24, 60, 120])('returns from a wide or low drop without teleporting at %i fps', (fps) => {
+    for (const height of [3.8, -1.9, -10]) {
+      const keeper = keeperOf(1, 'mechanic');
+      liftKeeper(keeper);
+      Object.assign(keeper.body.position, { x: -4.2, y: height });
+      throwKeeper(keeper, 0, 0);
+      const step = (frame: number) => stepKeepers([keeper], 1 / fps, frame / fps, false, false);
+      step(1);
+      expect(keeper.body.position.x).toBeCloseTo(-4.2);
+      expect(Math.abs(keeper.body.position.y - height)).toBeLessThan(23 / fps);
+
+      for (let frame = 2; frame < 13 * fps; frame++) step(frame);
+
+      expect(keeper.mode).toBe('active');
+      expect(keeper.body.position.x).toBeCloseTo(1.91);
+      expect(keeper.body.position.y).toBeCloseTo(robotRadius);
+    }
+  });
+
   it('fits both workers, the ledges and the drone above the sign', () => {
     const camera = new PerspectiveCamera(26, 1, 0.1, 20);
 

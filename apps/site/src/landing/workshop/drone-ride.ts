@@ -5,7 +5,9 @@ import type { Flight } from './models/drones';
 import { type Keeper, liftKeeper, setDownKeeper, throwKeeper } from './shelf-keepers';
 
 /** Pause within arm's reach, then give the keeper time to plant its feet and close both gloves. */
-const reach = { pause: 0.09, catch: 0.4, width: 0.52, high: 1.42, drop: 0.96 } as const;
+const reach = { pause: 0.09, catch: 0.4, width: 0.52, low: 0.14, high: 1.42, drop: 0.96 } as const;
+
+const clearance = robotRadius + reach.drop - 0.03;
 
 /** Measure the drone's travel, independent of how many pointer events a device sends.
  * A fast lift, a single turn and little corrections should all keep the passenger. */
@@ -45,11 +47,12 @@ export const rideOf = (
 ) => {
   const aim = new Vector3();
   let rider: Keeper | null = null;
+  let extended = false;
   let time = 0;
   let cooldown = 0;
   let shaken = shakeOf();
 
-  const release = (shake = false) => {
+  const drop = (shake = false) => {
     if (rider === null) return;
     const keeper = rider;
     rider = null;
@@ -57,19 +60,33 @@ export const rideOf = (
 
     if (keeper.mode !== 'held') return;
 
-    if (!shake && keeper.body.grounded) {
+    const room = keepers.every((other) => {
+      if (other === keeper) return true;
+      const { x, y, z } = other.body.position;
+      const at = keeper.body.position;
+
+      return Math.hypot(at.x - x, at.y - y, at.z - z) >= robotRadius * 2;
+    });
+
+    if (!shake && keeper.body.grounded && room) {
       setDownKeeper(keeper);
 
       return;
     }
 
     const { x, y } = keeper.body.velocity;
-    // A vertical shake should still toss the rider clear of the descending camera.
+    // A vertical shake or a crowded landing should toss the rider clear.
     const away = keeper.body.position.x > 0 ? -1 : 1;
-    const sideways = shake && Math.abs(x) < 1.5 ? away * 1.8 : MathUtils.clamp(x, -4, 4);
-    throwKeeper(keeper, sideways, shake ? 2.3 : MathUtils.clamp(y, -2, 2));
+    const toss = shake || !room;
+    const sideways = toss && Math.abs(x) < 1.5 ? away * 1.8 : MathUtils.clamp(x, -4, 4);
+    throwKeeper(keeper, sideways, toss ? 2.3 : MathUtils.clamp(y, -2, 2));
     tumble(keeper, sideways);
     cooldown = 0.65;
+  };
+
+  const release = () => {
+    extended = false;
+    drop();
   };
 
   const target = (point: Vector3 | null, seconds: number) => {
@@ -81,11 +98,15 @@ export const rideOf = (
       return null;
     }
 
+    if (!extended) return point;
+
     if (time < reach.catch) {
       const near = (keeper: Keeper) =>
-        Math.abs(point.x - keeper.body.position.x) < reach.width && point.y < reach.high;
+        Math.abs(point.x - keeper.body.position.x) < reach.width &&
+        point.y > reach.low &&
+        point.y < reach.high;
       if (rider !== null && (!near(rider) || (rider.mode === 'active' && rider.photo !== null)))
-        release();
+        drop();
 
       if (rider === null && cooldown === 0) {
         rider =
@@ -110,14 +131,12 @@ export const rideOf = (
       shaken = shakeOf();
     }
 
-    // Keep the gloves in shot at home. At the far end ease to a stop beside
-    // the other worker, leaving enough room to land without standing on it.
+    // Rise just enough to clear the hard hat at pickup. Once past the front
+    // edge of the slab the pair can hang down over the page together.
     const raising = MathUtils.smoothstep(time, reach.pause, reach.catch - 0.08);
-    const across = point.x * rider.side;
-    const stop = across < -1 ? -1 + (across + 1) * 0.16 : Math.min(across, 1.73);
     aim.copy(point);
-    aim.x = MathUtils.lerp(point.x, stop * rider.side, raising);
-    aim.y = MathUtils.lerp(point.y, Math.max(point.y, robotRadius + reach.drop - 0.03), raising);
+    const above = MathUtils.smoothstep(point.y, -0.45, reach.low);
+    aim.y = MathUtils.lerp(point.y, Math.max(point.y, clearance), raising * above);
 
     return aim;
   };
@@ -130,7 +149,7 @@ export const rideOf = (
     const caught = time >= reach.catch;
 
     if (caught && shaken(flight, seconds)) {
-      release(true);
+      drop(true);
 
       return;
     }
@@ -152,7 +171,9 @@ export const rideOf = (
     velocity.x = MathUtils.clamp(velocity.x, -4, 4);
     position.x = MathUtils.clamp(position.x + velocity.x * seconds, at.x - 0.26, at.x + 0.26);
     const offset = at.x - position.x;
-    const height = Math.max(robotRadius, at.y - Math.sqrt(reach.drop ** 2 - offset ** 2));
+    const hanging = at.y - Math.sqrt(reach.drop ** 2 - offset ** 2);
+    const landing = MathUtils.smoothstep(at.y, clearance - 0.18, clearance - 0.06);
+    const height = MathUtils.lerp(hanging, Math.max(robotRadius, hanging), landing);
     velocity.y = (height - position.y) / seconds;
     position.y = height;
     body.grounded = height === robotRadius;
@@ -162,6 +183,13 @@ export const rideOf = (
     target,
     follow,
     release,
+    toggle: () => {
+      if (extended) release();
+      else extended = true;
+    },
+    get extended() {
+      return extended;
+    },
     get rider() {
       return rider?.mode === 'held' ? rider : null;
     },

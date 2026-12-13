@@ -16,7 +16,8 @@ import { ticklesOf } from './models/tickles';
 import { irisOf } from './opening-drone';
 import { type Keeper, keeperOf, popKeeper, stepKeepers } from './shelf-keepers';
 import { shelfPointer } from './shelf-pointer';
-import { frameShelf, readerOf } from './shelf-view';
+import { throwRoom, type ThrowRoom } from './shelf-throw';
+import { framePage, frameShelf, readerOf } from './shelf-view';
 import type { Shelf, Stage } from './stage';
 
 /** The home page stops here. Only the case, two keepers, Iris and the concrete under them are built. */
@@ -36,12 +37,14 @@ export const openShelf = async (stage: Stage): Promise<Shelf> => {
   const canvas = renderer.domElement;
   const scene = new Scene();
   const camera = new PerspectiveCamera(26, 1, 0.1, 20);
+  const view = camera.clone();
   const lights = lightsOf(renderer, scene, { x: 0, z: 0 });
-  const composer = composerOf(renderer, scene, camera, lights.ease, inks.primary);
+  const composer = composerOf(renderer, scene, view, lights.ease, inks.primary);
   const anisotropy = renderer.capabilities.getMaxAnisotropy();
   const materials = materialsOf(inks, surfacesOf(grain, anisotropy));
   const shelf = shelfModel(materials, inks, anisotropy, books);
-  scene.add(apronOf(materials, anisotropy), shelf.group);
+  const apron = apronOf(materials, anisotropy);
+  scene.add(apron.mesh, shelf.group);
   const present = readerOf(scene, camera, shelf.books, still);
 
   onProgress(0.66, 'Waking the robots');
@@ -61,6 +64,9 @@ export const openShelf = async (stage: Stage): Promise<Shelf> => {
   const anchor = new Vector3();
   let width = 0;
   let height = 0;
+  let bounds = host.getBoundingClientRect();
+  let reaching = false;
+  let room: ThrowRoom;
   let selected: number | null = null;
   let pointed: number | null = null;
   let frame = 0;
@@ -72,7 +78,7 @@ export const openShelf = async (stage: Stage): Promise<Shelf> => {
   let visible = true;
   let disposed = false;
   let greeted = false;
-  const awake = () => !disposed && !resting && visible && !document.hidden;
+  const awake = () => !disposed && !resting && (visible || reaching) && !document.hidden;
 
   const redraw = () => {
     if (frame === 0 && awake()) frame = requestAnimationFrame(draw);
@@ -143,15 +149,40 @@ export const openShelf = async (stage: Stage): Promise<Shelf> => {
     still,
   );
 
-  // The camera stays put. Reproject the HTML tags only when the canvas changes size.
+  // Enlarge the transparent picture only while someone is away from the shelf.
+  // Pointer capture stays on the original element, leaving the page interactive.
+  const placeView = () => {
+    if (reaching) framePage(view, camera, bounds, window.innerWidth, window.innerHeight);
+    else view.copy(camera, false);
+    room = throwRoom(view);
+    canvas.style.left = reaching ? `${-bounds.left}px` : '0';
+    canvas.style.top = reaching ? `${-bounds.top}px` : '0';
+  };
+
+  const sizeView = () => {
+    const across = reaching ? window.innerWidth : width;
+    const down = reaching ? window.innerHeight : height;
+    renderer.setSize(across, down);
+    composer.setSize(across, down);
+    host.toggleAttribute('data-reaching', reaching);
+    placeView();
+  };
+
   const fit = () => {
-    const bounds = host.getBoundingClientRect();
+    bounds = host.getBoundingClientRect();
+
     if (!bounds.width || !bounds.height || disposed) return;
     width = bounds.width;
     height = bounds.height;
-    renderer.setSize(width, height);
-    composer.setSize(width, height);
     frameShelf(camera, width, height);
+    const lip = Number.parseFloat(getComputedStyle(host).getPropertyValue('--workshop-lip')) || 0;
+    const ray = anchor
+      .set(0, (2 * lip) / height - 1, 0)
+      .unproject(camera)
+      .sub(camera.position);
+    apron.endAt(camera.position.z - (ray.z * camera.position.y) / ray.y);
+    sizeView();
+    pointer.reframe(bounds);
     labels.forEach((label, index) => {
       const book = shelf.books[index];
       if (book === undefined) return;
@@ -163,6 +194,20 @@ export const openShelf = async (stage: Stage): Promise<Shelf> => {
       label.style.transform = `translate(${x}px, ${y}px) translate(-50%, 4px)`;
     });
     redraw();
+  };
+
+  const reach = (on: boolean) => {
+    if (!on && !reaching) return;
+    const next = host.getBoundingClientRect();
+    const moved = bounds.top !== next.top || bounds.left !== next.left;
+    bounds = next;
+
+    if (on !== reaching) {
+      reaching = on;
+      sizeView();
+    } else if (moved) placeView();
+
+    if (moved) pointer.reframe(bounds);
   };
 
   const hello = 'Pick a book to open it.';
@@ -204,6 +249,11 @@ export const openShelf = async (stage: Stage): Promise<Shelf> => {
     clock += seconds;
     const over = pointer.hovered();
     const held = pointer.held();
+    const returning =
+      iris.flight.mode === 'thrown' ||
+      workers.keepers.some((keeper) => keeper.mode === 'flying') ||
+      (reaching && Math.abs(anchor.copy(iris.flight.position).project(camera).y) > 0.75);
+    reach(held !== null || (visible && returning));
     const reading = highlighted();
     const browsing = reading !== null || held !== null;
     if (browsing) greeted = true;
@@ -234,10 +284,11 @@ export const openShelf = async (stage: Stage): Promise<Shelf> => {
       held?.kind === 'drone' ? pointer.point : null,
       camera.position,
       over?.kind === 'drone',
+      room,
     );
 
     if (!still) {
-      const hits = stepKeepers(workers.keepers, seconds, clock, greeting, browsing);
+      const hits = stepKeepers(workers.keepers, seconds, clock, greeting, browsing, room);
 
       for (const hit of hits) {
         const worker = workers.cast.find(({ keeper }) => keeper.body === hit.body);
@@ -270,7 +321,11 @@ export const openShelf = async (stage: Stage): Promise<Shelf> => {
     );
     showBooks(seconds, day, clock);
     iris.grasp();
-    pointer.placeHint(width, height);
+    // A toy passing over the lip draws in front of the slab even below ground.
+    apron.mesh.material.depthWrite =
+      iris.flight.position.y >= 0.24 &&
+      workers.keepers.every(({ body }) => body.position.y >= robotRadius);
+    pointer.placeHint(bounds);
     present(selected, seconds);
     greet(greeting);
     lights.light({
@@ -321,6 +376,7 @@ export const openShelf = async (stage: Stage): Promise<Shelf> => {
   host.appendChild(canvas);
   fit();
   resized.observe(host);
+  window.addEventListener('resize', fit);
   watched.observe(host);
   themed.observe(document.documentElement, { attributeFilter: ['data-theme'] });
   scheme.addEventListener('change', theme);
@@ -348,6 +404,8 @@ export const openShelf = async (stage: Stage): Promise<Shelf> => {
       pointer.dispose();
       watched.disconnect();
       resized.disconnect();
+      window.removeEventListener('resize', fit);
+      host.removeAttribute('data-reaching');
       themed.disconnect();
       scheme.removeEventListener('change', theme);
       document.removeEventListener('visibilitychange', wake);
