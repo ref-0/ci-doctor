@@ -254,7 +254,7 @@ export function ComparedCard({ picked }: { readonly picked: ReadonlyArray<Runner
   return (
     <Frame path="/runners">
       <Box style={{ flexGrow: 1, alignItems: 'center' }}>
-        <Box style={{ flexGrow: 1, alignItems: 'stretch', gap: 20 }}>
+        <Box style={{ flexGrow: 1, minWidth: 0, alignItems: 'stretch', gap: 20 }}>
           {picked.map((runner, at) => {
             const build = builds[at] ?? null;
 

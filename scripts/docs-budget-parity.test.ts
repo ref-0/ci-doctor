@@ -13,8 +13,8 @@
  *
  * Both default to `.agents/skills/`, `skills-lock.json`, `RULES.md` and `GLOSSARY.md`, so each case
  * runs through both with no layout passed. A message is compared by its first sentence, what broke;
- * the advice after it may differ. What the shared command checks beyond the standalone is listed in
- * the last block, so a change on either side shows here.
+ * the advice after it may differ. The known differences are the tests named "differs". The rest is
+ * held only for the inputs tried here.
  */
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
@@ -136,7 +136,7 @@ describe('docs budget parity with @ref0/workspace', { skip }, () => {
     assert.equal(mine.length, 2, mine.join('\n'));
   });
 
-  it('differs only where the shared command checks more', () => {
+  it('differs where the shared command checks more', () => {
     // A full date outside code is history to the shared command; the standalone script wants a
     // verb before it, such as "Changed". The shared command also checks a skill's `model-tier` and
     // the size of each guide in `.agents/repo/`.
@@ -154,5 +154,28 @@ describe('docs budget parity with @ref0/workspace', { skip }, () => {
       what(shared?.problems(extra, new Set()) ?? []).map((line) => line.split(':')[0]),
       ['.agents/repo/past-guide.md', '.agents/skills/tiered/SKILL.md', 'apps/d/AGENTS.md'],
     );
+  });
+
+  it("differs on Cloudflare's skills, which only the shared command leaves as their source wrote them", () => {
+    // The standalone script takes such prefixes from `upstreamPrefixes` in its CONFIG block.
+    const cloudflare = [
+      skill('cf-near', 'Short.', budgets.skillWarning + 1),
+      skill('cf-past', 'Short.', budgets.skill + 1),
+    ];
+    assert.equal(standalone.warnings(cloudflare, new Set()).length, 1);
+    assert.equal(standalone.problems(cloudflare, new Set()).length, 1);
+    assert.deepEqual(shared?.warnings(cloudflare, new Set()), []);
+    assert.deepEqual(shared?.problems(cloudflare, new Set()), []);
+
+    const shape = { ...standalone.layout, upstreamPrefixes: ['cf-'] };
+    assert.deepEqual(standalone.warnings(cloudflare, new Set(), shape), []);
+    assert.deepEqual(standalone.problems(cloudflare, new Set(), shape), []);
+  });
+
+  it('differs on CRLF frontmatter, whose description only the shared command reads', () => {
+    const { path, text } = skill('crlf', 'd'.repeat(budgets.description + 1));
+    const crlf = [{ path, text: text.replaceAll('\n', '\r\n') }];
+    assert.deepEqual(standalone.problems(crlf, new Set()), []);
+    assert.equal(shared?.problems(crlf, new Set()).length, 1);
   });
 });
