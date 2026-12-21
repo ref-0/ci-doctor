@@ -6,14 +6,13 @@ import { defaultExclude, defineConfig } from 'vite-plus';
 // pre-commit hook runs: `vp fmt` on the staged files.
 export default defineConfig({
   // The excerpts are generated word for word from the guide, and the site's `*.gen.ts` files by
-  // TanStack Router and `wrangler types`, so formatting one makes it stale.
+  // TanStack Router, so formatting one makes it stale.
   fmt: {
     ...base.fmt,
     ignorePatterns: [
       ...base.fmt.ignorePatterns,
       'skills/ci-doctor/references/excerpts/**',
       '**/*.gen.ts',
-      '**/*.gen.d.ts',
     ],
   },
   // The shared rules name each of these plugins' rules, so each repo registers them. The site
@@ -53,6 +52,6 @@ export default defineConfig({
   // scorer's and the scripts' tests are `node --test`'s, which `scripts/check.ts` runs.
   test: {
     include: ['apps/**/*.test.ts'],
-    exclude: [...defaultExclude, '**/dist/**', '**/.wrangler/**'],
+    exclude: [...defaultExclude, '**/dist/**', '**/.cloudflare/**'],
   },
 });

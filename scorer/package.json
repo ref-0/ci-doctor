@@ -2,30 +2,36 @@
   "name": "@ref0/ci-doctor",
   "version": "0.4.0",
   "description": "Score GitHub Actions CI from 0 to 100 on your machine, see what to fix first, and find ci-doctor's playbook and coding-agent skills.",
+  "keywords": [
+    "ci",
+    "ci-performance",
+    "ci-scoring",
+    "coding-agents",
+    "continuous-integration",
+    "github-actions"
+  ],
+  "homepage": "https://ci-doctor.ref0.dev/",
   "license": "MIT",
-  "type": "module",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/ref-0/ci-doctor.git",
+    "directory": "scorer"
+  },
   "bin": {
     "ci-doctor": "dist/cli.js"
-  },
-  "exports": {
-    ".": {
-      "types": "./dist/index.d.ts",
-      "default": "./dist/index.js"
-    },
-    "./package.json": "./package.json"
   },
   "files": [
     "dist/**/*.js",
     "dist/**/*.d.ts",
     "README.md"
   ],
-  "engines": {
-    "node": ">=24"
-  },
-  "repository": {
-    "type": "git",
-    "url": "git+https://github.com/ref-0/ci-doctor.git",
-    "directory": "scorer"
+  "type": "module",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    },
+    "./package.json": "./package.json"
   },
   "scripts": {
     "build": "tsc -p tsconfig.build.json",
@@ -34,16 +40,10 @@
     "test": "npm run build && node --test \"test/*.test.ts\""
   },
   "devDependencies": {
-    "@types/node": "24.19.2",
-    "typescript": "7.0.2"
+    "@types/node": "24.19.5",
+    "typescript": "7.1.2"
   },
-  "homepage": "https://ci-doctor.ref0.dev/",
-  "keywords": [
-    "ci",
-    "continuous-integration",
-    "github-actions",
-    "ci-performance",
-    "ci-scoring",
-    "coding-agents"
-  ]
+  "engines": {
+    "node": ">=24"
+  }
 }

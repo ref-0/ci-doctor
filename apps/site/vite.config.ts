@@ -112,7 +112,7 @@ const scenesStayLazy = (): Plugin => ({
 
 export default defineConfig({
   plugins: [
-    cloudflare({ viteEnvironment: { name: 'ssr' } }),
+    cloudflare(),
     withoutLoadEnv(tanstackStart()),
     react(),
     tailwindcss(),

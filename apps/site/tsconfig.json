@@ -12,6 +12,7 @@
   "include": [
     "src/**/*.ts",
     "src/**/*.tsx",
+    "cloudflare.config.ts",
     "vite.config.ts",
     "../../scorer/src/provider-features.ts",
     "../../scorer/src/provider-prices.ts",

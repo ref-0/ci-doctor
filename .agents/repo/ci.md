@@ -24,12 +24,12 @@ Cloudflare's Workers Builds deploys Worker `ci-doctor-site`, `apps/site/`, from 
 | Other branches    | No builds                                                                |
 | Root directory    | `/`                                                                      |
 | Build command     | `pnpm --filter @ref0/ci-doctor-site build`                               |
-| Deploy command    | `pnpm --filter @ref0/ci-doctor-site exec wrangler deploy`                |
+| Deploy command    | `pnpm --filter @ref0/ci-doctor-site exec cf deploy --prebuilt`           |
 | Build watch paths | `apps/site/*`, `scorer/src/*`, `package.json`, `pnpm-lock.yaml`, `pnpm-workspace.yaml` and `tsconfig.base.json` |
-| Build variables   | `NODE_VERSION` `24.22.3`, and `PNPM_VERSION` `12.21.0`, which moves with the root `package.json`'s `packageManager` |
+| Build variables   | `NODE_VERSION` `24.22.3`, and `PNPM_VERSION` `12.30.1`, which moves with the root `package.json`'s `packageManager` |
 
-The deploy keeps the Worker's name, domain, D1, R2 and `GUIDE` binding, all from `apps/site/wrangler.jsonc`. Workers Builds doesn't migrate D1: before a change that reads a new file in `apps/site/migrations/` merges, apply it with `wrangler d1 migrations apply ci-doctor-site --remote`, from `apps/site/`.
+The deploy keeps the Worker's name, domain, D1, R2 and `GUIDE` binding, all from `apps/site/cloudflare.config.ts`. Workers Builds doesn't migrate D1: before a change that reads a new file in `apps/site/migrations/` merges, apply it with `pnpm exec cf d1 migrations apply <the database's id, in that config> --dir migrations`, from `apps/site/`.
 
-With `main` alone built, a branch has no preview. Check one by hand: `pnpm --filter @ref0/ci-doctor-site build`, then `pnpm --filter @ref0/ci-doctor-site exec wrangler dev`.
+With `main` alone built, a branch has no preview. Check one by hand: `pnpm --filter @ref0/ci-doctor-site build`, then `pnpm --filter @ref0/ci-doctor-site exec vp preview`.
 
 Worker `ci-doctor-guide`, behind the site's `/llms.txt`, is built from `scripts/site/`, as its README says.

@@ -6,9 +6,8 @@
   "scripts": {
     "build": "vp build",
     "check:types": "tsc --noEmit -p .",
-    "deploy": "vp build && wrangler deploy",
-    "dev": "vp dev",
-    "types:env": "env -u CLOUDFLARE_API_TOKEN XDG_CONFIG_HOME=../../node_modules/.cache/wrangler-signed-out wrangler types src/wrangler-env.gen.d.ts --include-runtime=false --strict-vars=false --env-interface=WranglerEnv --env-file=/dev/null"
+    "deploy": "cf deploy",
+    "dev": "vp dev"
   },
   "dependencies": {
     "@fontsource/host-grotesk": "catalog:",
@@ -20,8 +19,7 @@
     "react": "catalog:",
     "react-dom": "catalog:",
     "satori": "catalog:",
-    "three": "catalog:",
-    "yoga-wasm-web": "catalog:"
+    "three": "catalog:"
   },
   "devDependencies": {
     "@cloudflare/vite-plugin": "catalog:",
@@ -32,11 +30,11 @@
     "@types/react-dom": "catalog:",
     "@types/three": "catalog:",
     "@vitejs/plugin-react": "catalog:",
+    "cf": "catalog:",
     "happy-dom": "catalog:",
     "tailwindcss": "catalog:",
     "typescript": "catalog:",
     "vite": "catalog:",
-    "vite-plus": "catalog:",
-    "wrangler": "catalog:"
+    "vite-plus": "catalog:"
   }
 }

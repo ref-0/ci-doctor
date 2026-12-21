@@ -5,41 +5,40 @@ packages:
 
 # One version of each dependency for the whole workspace, which a package names as `catalog:`.
 catalog:
-  # It pins its own wrangler and miniflare. wrangler and workers-types below move with them.
-  '@cloudflare/vite-plugin': 1.70.2
-  '@cloudflare/workers-types': 5.20261123.1
-  '@fontsource/host-grotesk': 5.3.0
-  '@fontsource/ibm-plex-mono': 5.3.0
+  # It pins its own miniflare. cf and workers-types below move with it.
+  '@cloudflare/vite-plugin': 2.2.0
+  '@cloudflare/workers-types': 5.20261217.1
+  '@fontsource/host-grotesk': 5.3.1
+  '@fontsource/ibm-plex-mono': 5.3.2
   # The brand's favicons, which the site serves at its root.
-  '@ref0/brand': 0.1.0
+  '@ref0/brand': 0.1.1
   # The site's components, tokens and styles.
-  '@ref0/ui': 0.1.0
-  '@ref0/workspace': 0.13.0
+  '@ref0/ui': 0.1.3
+  '@ref0/workspace': 0.24.0
   # The social cards' PNGs, in the Worker: resvg, as WebAssembly. MPL-2.0.
   '@resvg/resvg-wasm': 2.6.2
   '@tailwindcss/vite': 4.3.5
-  '@tanstack/react-router': 1.170.46
-  '@tanstack/react-start': 1.169.7
-  '@types/react': 19.3.3
+  '@tanstack/react-router': 1.171.0
+  '@tanstack/react-start': 1.170.1
+  '@types/react': 19.3.4
   '@types/react-dom': 19.3.0
   '@types/three': 0.187.0
-  '@vitejs/plugin-react': 6.3.0
+  '@vitejs/plugin-react': 6.3.1
+  # Cloudflare's CLI: it types the site's config and deploys it.
+  cf: 1.2.0
   happy-dom: 21.0.4
   react: 19.3.1
   react-dom: 19.3.1
   # The social cards' layout, from elements to SVG. MPL-2.0.
-  satori: 0.12.2
+  satori: 0.67.1
   tailwindcss: 4.3.5
   # The home page's workshop, in 3D. MIT.
   three: 0.187.0
-  typescript: 7.0.2
-  vite: npm:@voidzero-dev/vite-plus-core@8.3.8001
-  vite-plus: 1.8.0
-  # The Vitest that Vite+ 1.8.0 bundles: `vp toolchain vitest`. Moves with `vite-plus`.
-  vitest: 5.1.1
-  wrangler: 4.168.0
-  # Satori's layout engine, loaded as a module the Worker can start. MIT.
-  yoga-wasm-web: 0.3.3
+  typescript: 7.1.2
+  vite: npm:@voidzero-dev/vite-plus-core@8.4.4001
+  vite-plus: 1.11.1
+  # The Vitest that Vite+ 1.11.1 bundles: `vp toolchain vitest`. Moves with `vite-plus`.
+  vitest: 5.1.2
 
 # Every package's Vite and Vitest are Vite+'s, so the tree has one of each.
 overrides:
@@ -58,9 +57,7 @@ permissions:
   '@tanstack/react-start':
     skills: false
 
-# @ref0/ui 0.1.0 and @ref0/brand 0.1.0, published 2026-12-01T01:40Z and 01:35Z, are younger than
-# pnpm's minimum release age; drop this once they're a day old.
+# @ref0/workspace 0.24.0, published 2026-12-21T22:02Z, is younger than pnpm's minimum release age;
+# drop this once it's a day old.
 minimumReleaseAgeExclude:
-  - '@ref0/brand@0.1.0'
-  - '@ref0/ui@0.1.0'
-  - '@ref0/workspace@0.13.0'
+  - '@ref0/workspace@0.24.0'

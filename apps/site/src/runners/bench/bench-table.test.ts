@@ -47,6 +47,16 @@ describe('the rows', () => {
     }
   });
 
+  it('gives a provider the copy never measured no row, and nowhere else to look', () => {
+    const [real] = runners;
+    if (real === undefined) throw new Error('the catalogue is empty');
+    const never = { ...real, id: 'a-provider-never-measured', name: 'Never measured' };
+    const { rows, unmeasured } = benchRowsOf('linux', [...runners, never]);
+
+    expect(rows.some(({ runner }) => runner === never)).toBe(false);
+    expect(unmeasured.find(({ runner }) => runner === never)?.elsewhere).toEqual([]);
+  });
+
   it('keeps to the providers the filters leave', () => {
     const shown = meeting(['mcp']);
     const { rows, unmeasured } = benchRowsOf('linux', shown);

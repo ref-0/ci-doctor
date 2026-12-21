@@ -263,6 +263,7 @@ export function ComparedCard({ picked }: { readonly picked: ReadonlyArray<Runner
                 key={runner.id}
                 style={{
                   flex: 1,
+                  minWidth: 0,
                   flexDirection: 'column',
                   gap: 22,
                   padding: 26,

@@ -13,7 +13,7 @@ export const SANS = 'Host Grotesk';
 
 export const MONO = 'Plex Mono';
 
-/** ref0's tokens on the dark ground, as sRGB: Satori reads no OKLCH. */
+/** ref0's tokens on the dark ground, as sRGB. */
 export const C = {
   bg: '#0c0d0d',
   raised: '#161717',
@@ -31,7 +31,7 @@ const logo = `data:image/svg+xml;base64,${btoa(logoSvg)}`;
 /** The wordmark's width at a height, from its viewBox. */
 const LOGO_RATIO = 892.7 / 146.4;
 
-/** A flex box: Satori lays out nothing else, and wants `display` said on every element with children. */
+/** A flex box whose width and height hold its padding and border, as every size here means them. */
 export function Box({
   style,
   children,
@@ -39,7 +39,7 @@ export function Box({
   readonly style?: CSSProperties;
   readonly children?: ReactNode;
 }) {
-  return <div style={{ display: 'flex', ...style }}>{children}</div>;
+  return <div style={{ display: 'flex', boxSizing: 'border-box', ...style }}>{children}</div>;
 }
 
 /**
