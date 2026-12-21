@@ -28,7 +28,7 @@ Rules for the home page that the component code does not state on its own.
 
 ## Quickstart and score commands
 
-- Keep each agent's prompt in `quickstart.ts` aligned with the Installation section of the root `README.md`. Update `quickstart.test.ts` with any release that changes those steps.
+- Keep each agent's prompt in `quickstart.ts` aligned with the install steps in the root `README.md` at the release tag that the `quickstarts` doc comment names, not with `main`. When a release changes those steps, update the prompts, that tag and `quickstart.test.ts` together.
 - Test the npm, pnpm and Bun commands in `scoreCommands` in `quickstart.ts` against the published `@ref0/ci-doctor` release when you change them.
 - Keep `defaultAgent` as `claude-code` and `defaultPackageManager` as `npm` for the server and first-visit renders. Apply `localStorage` picks only after hydration through `useKeptPick` in `picker.tsx`.
 - `../leaderboard/leaderboard-page.tsx` reuses `ScoreCommand` from `score-command.tsx` and `RepoField` from `repo-field.tsx`. Check `/scores` when you change either.
