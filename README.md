@@ -55,7 +55,7 @@ Run the scorer from any GitHub repo checkout (needs Node 24+ and `gh` signed in)
 npx @ref0/ci-doctor
 ```
 
-It reads your GitHub Actions history locally through `gh`, scores your CI from 0 to 100, lists what to fix first and prints a `<ci-report>` block you can hand to an agent. You can also browse public scores at [ci-doctor.ref0.dev](https://ci-doctor.ref0.dev).
+It reads your GitHub Actions history locally through `gh`, scores your CI from 0 to 100, lists what to fix first and prints a `<ci-report>` block you can hand to an agent. You can also browse public scores at [ci-doctor.ref0.dev/scores](https://ci-doctor.ref0.dev/scores).
 
 ## Compare runners
 
