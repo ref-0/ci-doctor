@@ -44,11 +44,15 @@ const answerLabels: Readonly<Record<Answer, string>> = {
   unknown: 'Unknown',
 };
 
+interface SaidProps {
+  readonly answer: Answer;
+}
+
 /**
  * An answer as its mark before a row's name: a tick for yes and a hard cap, a cross for no and the
  * faint dot for the rest. Its words are for a screen reader; pressing the row says how it works.
  */
-function Said({ answer }: { readonly answer: Answer }) {
+function Said({ answer }: SaidProps) {
   return (
     <span className="inline-flex w-4 shrink-0 justify-center">
       <span aria-hidden="true" className="inline-flex">
@@ -63,8 +67,13 @@ function Said({ answer }: { readonly answer: Answer }) {
   );
 }
 
+interface NamedAnswerProps {
+  readonly name: string;
+  readonly answer: Answer;
+}
+
 /** A question's name; one its pages don't answer is muted. */
-function Name({ name, answer }: { readonly name: string; readonly answer: Answer }) {
+function Name({ name, answer }: NamedAnswerProps) {
   return (
     <span
       className={cn(
@@ -77,12 +86,17 @@ function Name({ name, answer }: { readonly name: string; readonly answer: Answer
   );
 }
 
+interface FeatureRowProps {
+  readonly runner: Runner;
+  readonly at: FeatureKey;
+}
+
 /**
  * One question's row: its answer's mark, then its name; pressed, how it
  * works there, what it's for, and where its pages say so. A question its pages don't answer opens
  * on what it means.
  */
-function FeatureRow({ runner, at }: { readonly runner: Runner; readonly at: FeatureKey }) {
+function FeatureRow({ runner, at }: FeatureRowProps) {
   const fact: Fact<boolean | 'cap' | 'alert' | 'none'> | undefined = runner.features[at];
   const meaning = meanings.get(at);
   const answer = runner.answers[at];
@@ -118,16 +132,14 @@ function FeatureRow({ runner, at }: { readonly runner: Runner; readonly at: Feat
   );
 }
 
-/** A part of the card under its name. */
-function Part({
-  name,
-  className,
-  children,
-}: {
+interface PartProps {
   readonly name: string;
   readonly className?: string;
   readonly children: ReactNode;
-}) {
+}
+
+/** A part of the card under its name. */
+function Part({ name, className, children }: PartProps) {
   return (
     <section aria-label={name} className={cn('flex flex-col gap-3', className)}>
       <h3 className="font-mono text-label text-muted-foreground uppercase">{name}</h3>
@@ -158,7 +170,7 @@ const systemsOf = (runner: Runner) =>
  * muted behind its cross, and one its pages don't mention is dashed and muted, so each differs by
  * more than colour.
  */
-function SystemChip({ name, answer }: { readonly name: string; readonly answer: Answer }) {
+function SystemChip({ name, answer }: NamedAnswerProps) {
   return (
     <li
       className={cn(
@@ -176,6 +188,11 @@ function SystemChip({ name, answer }: { readonly name: string; readonly answer: 
   );
 }
 
+interface StatedFeature {
+  readonly name: string;
+  readonly said: Stated;
+}
+
 /** What a provider says of itself in its own terms, each with its page. */
 const statedOf = (runner: Runner) => {
   const { freeTier, concurrency, regions, isolation, soc2 } = runner.features;
@@ -186,7 +203,7 @@ const statedOf = (runner: Runner) => {
     { name: 'Regions', said: regions },
     { name: 'Isolation', said: isolation },
     { name: 'SOC 2', said: soc2 },
-  ].flatMap(({ name, said }): ReadonlyArray<{ readonly name: string; readonly said: Stated }> =>
+  ].flatMap(({ name, said }): ReadonlyArray<StatedFeature> =>
     said === undefined ? [] : [{ name, said }],
   );
 };
@@ -202,13 +219,17 @@ const tallyOf = (runner: Runner) => {
   };
 };
 
+interface FeaturesCardProps {
+  readonly runner: Runner;
+}
+
 /**
  * What a provider has beside the machine: the systems it runs, as chips; then each question a row
  * in the Runners table's groups, its answer's mark before its name, which opens on
  * how it works there and the page that says so; then what it says of itself, each with its page.
  * The bar counts the yeses.
  */
-export function FeaturesCard({ runner }: { readonly runner: Runner }) {
+export function FeaturesCard({ runner }: FeaturesCardProps) {
   const tally = tallyOf(runner);
   const stated = statedOf(runner);
 

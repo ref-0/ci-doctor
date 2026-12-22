@@ -50,22 +50,7 @@ const ratioWords = (times: number, key: string) => {
   return `${words} ${better ? 'faster' : 'slower'}`;
 };
 
-/**
- * One measure's row: its name, with what it is behind an information button, and on its right the
- * ratio in words where one provider is compared, or the provider's place where more are, "2nd"; under them the provider's median and each compared one's, a bar each on one
- * scale, best first and numbered by place, the provider's in blue and the others in gray. With
- * none, its own median alone.
- */
-function VersusRow({
-  name,
-  unit,
-  ours,
-  theirs,
-  times,
-  keyed,
-  better,
-  about,
-}: {
+interface VersusRowProps {
   readonly name: string;
   readonly unit: string | undefined;
   readonly ours: Side;
@@ -74,7 +59,15 @@ function VersusRow({
   readonly keyed: string;
   readonly better: Better;
   readonly about: ReactNode;
-}) {
+}
+
+/**
+ * One measure's row: its name, with what it is behind an information button, and on its right the
+ * ratio in words where one provider is compared, or the provider's place where more are, "2nd"; under them the provider's median and each compared one's, a bar each on one
+ * scale, best first and numbered by place, the provider's in blue and the others in gray. With
+ * none, its own median alone.
+ */
+function VersusRow({ name, unit, ours, theirs, times, keyed, better, about }: VersusRowProps) {
   const ahead = times !== null && times >= 1;
   const [place] = placesOf(
     [ours, ...theirs].map(({ value }) => value),
@@ -126,19 +119,17 @@ function VersusRow({
   );
 }
 
+interface MeasuredRunnerProps {
+  readonly name: string;
+  readonly each: Measured;
+  readonly compared: ReadonlyArray<Runner>;
+}
+
 /**
  * One measured runner: what it is, then its medians, each against every compared provider's
  * nearest runner of the same system where it measured one.
  */
-function MeasuredRunner({
-  name,
-  each,
-  compared,
-}: {
-  readonly name: string;
-  readonly each: Measured;
-  readonly compared: ReadonlyArray<Runner>;
-}) {
+function MeasuredRunner({ name, each, compared }: MeasuredRunnerProps) {
   const besides = compared.flatMap((other) => {
     const beside = measuredBeside(other.id, each);
 
@@ -222,23 +213,20 @@ function MeasuredRunner({
   );
 }
 
+interface MeasuredPartProps {
+  readonly runner: Runner;
+  readonly compared: ReadonlyArray<Runner>;
+  readonly measured: string | undefined;
+  readonly onMeasured: (label: string) => void;
+}
+
 /**
  * What runnersbench measured of a provider, credited and linked: the runner, picked from a row of
  * them where it measured more than one, then each median beside each compared provider's nearest
  * runner of the same system, a bar each. The pick is the page's query. Compared with no one, it
  * shows its medians alone.
  */
-export function MeasuredPart({
-  runner,
-  compared,
-  measured,
-  onMeasured,
-}: {
-  readonly runner: Runner;
-  readonly compared: ReadonlyArray<Runner>;
-  readonly measured: string | undefined;
-  readonly onMeasured: (label: string) => void;
-}) {
+export function MeasuredPart({ runner, compared, measured, onMeasured }: MeasuredPartProps) {
   const rows = measuredOf(runner.id);
   const shown = rows.find((each) => each.label === measured) ?? rows[0];
 

@@ -161,8 +161,12 @@ export const languageMarks: ReadonlyMap<string, LanguageMark> = new Map<string, 
   }),
 );
 
+interface LanguageIconProps {
+  readonly language: string;
+}
+
 /** A language's mark, sized to the text beside it, or nothing for a language with none. */
-export function LanguageIcon({ language }: { readonly language: string }) {
+export function LanguageIcon({ language }: LanguageIconProps) {
   const mark = languageMarks.get(language);
   if (mark === undefined) return null;
 

@@ -46,16 +46,14 @@ import { dateWords } from './report-words';
 const orDash = (value: number | null, words: (value: number) => string) =>
   value === null ? '–' : words(value);
 
-/** A part of the card under its own small heading, with more about it behind a button where it has more. */
-function Part({
-  title,
-  about,
-  children,
-}: {
+interface PartProps {
   readonly title: string;
   readonly about?: ReactNode;
   readonly children: ReactNode;
-}) {
+}
+
+/** A part of the card under its own small heading, with more about it behind a button where it has more. */
+function Part({ title, about, children }: PartProps) {
   return (
     <section className="flex flex-col gap-3 border-t border-border pt-5">
       <div className="flex items-center gap-1">
@@ -67,8 +65,12 @@ function Part({
   );
 }
 
+interface CostProps {
+  readonly cost: Cost;
+}
+
 /** What kind of number the cost is, for its information button: an estimate, its prices' pages, and what it leaves out. */
-function AboutTheCost({ cost }: { readonly cost: Cost }) {
+function AboutTheCost({ cost }: CostProps) {
   const linked = cost.sources.flatMap(({ name, page }) =>
     page === undefined ? [] : [{ name, page }],
   );
@@ -105,12 +107,17 @@ function AboutTheCost({ cost }: { readonly cost: Cost }) {
   );
 }
 
+interface HeadlineProps {
+  readonly cost: Cost;
+  readonly stands: string | undefined;
+}
+
 /**
  * The cost in large figures with where it stands, and one line on what it is: an estimate at list
  * prices and the day they were read. The rest is behind its information button. A report whose
  * runners have no list price says so instead.
  */
-function Headline({ cost, stands }: { readonly cost: Cost; readonly stands: string | undefined }) {
+function Headline({ cost, stands }: HeadlineProps) {
   if (cost.usd === null)
     return (
       <p className="text-body-m text-muted-foreground">
@@ -142,18 +149,17 @@ function Headline({ cost, stands }: { readonly cost: Cost; readonly stands: stri
   );
 }
 
+interface RunnersProps {
+  readonly cost: Cost;
+  readonly providers: ReadonlyArray<ProviderQueue>;
+}
+
 /**
  * The runners the PR jobs ran on, a provider a row: its most-used label, its jobs, its share of
  * job minutes and of the cost, how long a job waits for one, and its setup; then, for each provider
  * enough scored repos mostly run on, how its queue spreads across them.
  */
-function Runners({
-  cost,
-  providers,
-}: {
-  readonly cost: Cost;
-  readonly providers: ReadonlyArray<ProviderQueue>;
-}) {
+function Runners({ cost, providers }: RunnersProps) {
   if (cost.runners.length === 0) return null;
 
   const across = providers.filter((each) =>
@@ -286,16 +292,14 @@ const bestsOf = (rows: ReadonlyArray<Measures>): Measures => {
   };
 };
 
-/** A number cell, drawn selected and said "best" to a screen reader where it's its column's lowest. */
-function BestCell({
-  best,
-  className,
-  children,
-}: {
+interface BestCellProps {
   readonly best: boolean;
   readonly className?: string;
   readonly children: ReactNode;
-}) {
+}
+
+/** A number cell, drawn selected and said "best" to a screen reader where it's its column's lowest. */
+function BestCell({ best, className, children }: BestCellProps) {
   return (
     <TableCell
       data-selected={best ? '' : undefined}
@@ -307,18 +311,15 @@ function BestCell({
   );
 }
 
-/** One provider's row: its mark and name, leading to its page, and its estimate and benchmark. */
-function OtherLine({
-  row,
-  now = false,
-  free,
-  bests,
-}: {
+interface OtherLineProps {
   readonly row: OtherRunner;
   readonly now?: boolean;
   readonly free: boolean;
   readonly bests: Measures;
-}) {
+}
+
+/** One provider's row: its mark and name, leading to its page, and its estimate and benchmark. */
+function OtherLine({ row, now = false, free, bests }: OtherLineProps) {
   const { usd, queue, build } = measuresOf(row, now, free);
 
   return (
@@ -363,13 +364,17 @@ function OtherLine({
   );
 }
 
+interface OtherRunnersProps {
+  readonly report: StoredReport;
+}
+
 /**
  * The repo's CI priced on other providers that run what it needs, beside the one it's on now:
  * cheapest first, or for a public repo that pays nothing now, fastest first, each with how long a
  * job waited and its runner took to build Redis in runnersbench. Under them, the Runners page
  * narrowed to the repo's needs, and its benchmarks.
  */
-function OtherRunners({ report }: { readonly report: StoredReport }) {
+function OtherRunners({ report }: OtherRunnersProps) {
   const other = otherRunnersOf(report);
   if (other === undefined || other.others.length === 0) return null;
 
@@ -465,7 +470,7 @@ const concernOf: Readonly<Record<Overhead['kind'], Concern | undefined>> = {
  * the share in words. Each its own bar, as they're shares of different wholes and can overlap.
  * Nothing for a report that holds none of them.
  */
-function Beside({ cost }: { readonly cost: Cost }) {
+function Beside({ cost }: CostProps) {
   if (cost.beside.length === 0) return null;
 
   return (
@@ -525,19 +530,17 @@ function Beside({ cost }: { readonly cost: Cost }) {
   );
 }
 
+interface SpreadProps {
+  readonly p50: number;
+  readonly p90: number;
+  readonly most: number;
+}
+
 /**
  * A step's spread as a bar on the slowest p90's scale: solid to its median, lighter on to its p90,
  * so the longest and the least steady both show. For the eye only: its row's numbers say the same.
  */
-function Spread({
-  p50,
-  p90,
-  most,
-}: {
-  readonly p50: number;
-  readonly p90: number;
-  readonly most: number;
-}) {
+function Spread({ p50, p90, most }: SpreadProps) {
   const share = (seconds: number) => `${Math.max(0.5, (seconds / most) * 100).toFixed(1)}%`;
 
   return (
@@ -557,11 +560,16 @@ function Spread({
 /** A times figure to one decimal, dropping a trailing ".0": "5.5×", "3×". */
 const timesWords = (times: number) => `${Math.round(times * 10) / 10}×`;
 
+interface UnsteadyProps {
+  readonly p50: number;
+  readonly p90: number;
+}
+
 /**
  * An unsteady step's line under its name, in amber behind a warning mark: how many times its median
  * its p90 is. A screen reader hears "Unsteady" for the mark. Nothing for a steady one.
  */
-function Unsteady({ p50, p90 }: { readonly p50: number; readonly p90: number }) {
+function Unsteady({ p50, p90 }: UnsteadyProps) {
   const times = unsteadyBy({ p50Sec: p50, p90Sec: p90 });
   if (times === undefined) return null;
 
@@ -578,7 +586,7 @@ function Unsteady({ p50, p90 }: { readonly p50: number; readonly p90: number }) 
  * The sampled PR jobs' slowest steps, by their median: where a job's minutes go, each with its
  * spread as a bar and an unsteady one said so. A matrix's legs and a group's shards are one row.
  */
-function Steps({ cost }: { readonly cost: Cost }) {
+function Steps({ cost }: CostProps) {
   if (cost.steps.length === 0) return null;
 
   const most = Math.max(...cost.steps.map((each) => Math.max(each.p50Sec, each.p90Sec)), 1);
@@ -640,11 +648,15 @@ function Steps({ cost }: { readonly cost: Cost }) {
   );
 }
 
+interface OverTimeProps {
+  readonly history: ReadonlyArray<CostPoint>;
+}
+
 /**
  * The cost by date, a point a stored report with one. It starts at the first report that carried a
  * cost, and says so; with one point there's no line to draw yet.
  */
-function OverTime({ history }: { readonly history: ReadonlyArray<CostPoint> }) {
+function OverTime({ history }: OverTimeProps) {
   const first = history[0];
   if (first === undefined) return null;
 
@@ -685,6 +697,11 @@ function OverTime({ history }: { readonly history: ReadonlyArray<CostPoint> }) {
   );
 }
 
+interface CostCardProps {
+  readonly report: StoredReport;
+  readonly read: CostRead;
+}
+
 /**
  * Cost: what a merged PR's CI costs at list prices and the day they were read; the runners it ran
  * on, with their jobs, shares, queue and setup, and each provider's queue across the scored repos;
@@ -693,13 +710,7 @@ function OverTime({ history }: { readonly history: ReadonlyArray<CostPoint> }) {
  * it counts and its prices' pages are behind its information button. A report from a scorer before
  * it wrote a cost draws nothing.
  */
-export function CostCard({
-  report,
-  read,
-}: {
-  readonly report: StoredReport;
-  readonly read: CostRead;
-}) {
+export function CostCard({ report, read }: CostCardProps) {
   const cost = costOf(report);
   if (cost === undefined) return null;
 

@@ -47,14 +47,13 @@ const tipAt = (across: number, up: number) =>
     across < 0.25 ? 'left-0' : across > 0.75 ? 'right-0' : 'left-1/2 -translate-x-1/2',
   );
 
-/** The ticks under the plot, as `MinuteTicks` lays them: the first reads on from its mark, the last up to it. */
-function XTicks({
-  axis,
-  words,
-}: {
+interface XTicksProps {
   readonly axis: LogAxis;
   readonly words: (value: number) => string;
-}) {
+}
+
+/** The ticks under the plot, as `MinuteTicks` lays them: the first reads on from its mark, the last up to it. */
+function XTicks({ axis, words }: XTicksProps) {
   return (
     <div
       aria-hidden
@@ -79,6 +78,16 @@ function XTicks({
   );
 }
 
+interface ScatterProps {
+  readonly label: string;
+  readonly points: ReadonlyArray<ScatterPoint>;
+  readonly x: ScatterAxis;
+  readonly y: ScatterAxis;
+  readonly tone?: CSSProperties;
+  /** What less of both means, such as "Cheaper and faster": a note under the plot says it, pointing to that corner. */
+  readonly best?: string;
+}
+
 /**
  * Two amounts of each point as a dot, both on log scales, less of each toward the bottom left:
  * round values ruled faintly, the page's own dot larger and coloured, its name beside it
@@ -87,22 +96,7 @@ function XTicks({
  * screen reader. With `best`, a note under the x axis points to the bottom left corner and says what less
  * of both means, out of the plot so no point covers it. Fewer than two points draw nothing.
  */
-export function Scatter({
-  label,
-  points,
-  x,
-  y,
-  tone,
-  best,
-}: {
-  readonly label: string;
-  readonly points: ReadonlyArray<ScatterPoint>;
-  readonly x: ScatterAxis;
-  readonly y: ScatterAxis;
-  readonly tone?: CSSProperties;
-  /** What less of both means, such as "Cheaper and faster": a note under the plot says it, pointing to that corner. */
-  readonly best?: string;
-}) {
+export function Scatter({ label, points, x, y, tone, best }: ScatterProps) {
   const [pointed, setPointed] = useState<ScatterPoint | undefined>(undefined);
   const [sides, setSides] = useState<ReadonlyMap<string, Side>>(new Map());
   const plot = useRef<HTMLDivElement>(null);

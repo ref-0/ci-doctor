@@ -1,5 +1,5 @@
 import { harnesses, harnessGlyphs } from '@ref0/ui/icons';
-import { type Block, inside } from './kit/physics';
+import { type Block, inside, type Vec } from './kit/physics';
 import {
   AdditiveBlending,
   Box3,
@@ -1083,6 +1083,48 @@ const probe = new Vector3();
 const seenAt = (camera: PerspectiveCamera, z: number, y: number) =>
   1 / probe.set(1, y, z).project(camera).x;
 
+interface ShortCircuit {
+  readonly mesh: Mesh;
+  readonly local: Vector3;
+  left: number;
+  next: number;
+}
+
+interface PointerHit {
+  pick: Pick;
+  point: Vector3;
+}
+
+interface HeldUse {
+  use: Use;
+  for: number;
+}
+
+interface TrailPoint {
+  at: number;
+  point: Vector3;
+}
+
+interface Slide {
+  x: number;
+  z: number;
+}
+
+interface TypedLine {
+  typed: number;
+  width: number;
+}
+
+interface CircuitSwitch {
+  on: boolean;
+  at: number;
+}
+
+interface LeverSwing {
+  angle: number;
+  speed: number;
+}
+
 /**
  * Opens the workshop in `host`: the bench, its workbenches, the skills' shelf with a book for each
  * skill, its belt, tools and robots, lit and casting shadows, alive until disposed. The robots work
@@ -2123,10 +2165,7 @@ export const openWorkshop = async ({
   const cracks = cracksOf(anisotropy);
 
   /** Robots the hammer cracked, shorting: the part it struck, where on it, in its own space, how long they have left to zap, and when they next do. */
-  const shorting = new Map<
-    Robot,
-    { readonly mesh: Mesh; readonly local: Vector3; left: number; next: number }
-  >();
+  const shorting = new Map<Robot, ShortCircuit>();
   const zapAt = new Vector3();
 
   /** Zaps each cracked robot's wiring now and then, sparks flying off the crack, till it stops. */
@@ -2730,7 +2769,7 @@ export const openWorkshop = async ({
   const raycaster = new Raycaster();
   raycaster.layers.enable(stagedLayer);
   const pointer = new Vector2();
-  const pickAt = (event: PointerEvent): { pick: Pick; point: Vector3 } | null => {
+  const pickAt = (event: PointerEvent): PointerHit | null => {
     const box = renderer.domElement.getBoundingClientRect();
     pointer.set(
       ((event.clientX - box.left) / box.width) * 2 - 1,
@@ -2952,7 +2991,7 @@ export const openWorkshop = async ({
    * Whether the camera is close on what the pointer is on, the only time its tip shows: the same
    * robot, drone, thing, book or the radio, or a part of the place the camera looks at.
    */
-  const focusedOn = (hit: { pick: Pick; point: Vector3 } | null) => {
+  const focusedOn = (hit: PointerHit | null) => {
     if (hit === null || shot === null) return false;
 
     if (shot.kind === 'place') return hit.point.distanceTo(shot.at) < shot.size * 0.8;
@@ -3099,7 +3138,7 @@ export const openWorkshop = async ({
   };
 
   /** The share of the way through its press the visitor's use is, or 0 for the spray, which has no press. */
-  const shareOf = ({ use, for: played }: { use: Use; for: number }) =>
+  const shareOf = ({ use, for: played }: HeldUse) =>
     plays[use].lasts > 0 ? Math.min(1, played / plays[use].lasts) : 0;
 
   /**
@@ -3242,7 +3281,7 @@ export const openWorkshop = async ({
   };
 
   /** How fast the pointer was going as the visitor let go, from the last tenth of a second of its trail. */
-  const flungOf = (trail: ReadonlyArray<{ at: number; point: Vector3 }>) => {
+  const flungOf = (trail: ReadonlyArray<TrailPoint>) => {
     const now = performance.now();
     const recent = trail.filter((sample) => now - sample.at < 110);
     const [first, last] = [recent[0], recent.at(-1)];
@@ -3254,7 +3293,7 @@ export const openWorkshop = async ({
   };
 
   /** Benches the visitor threw, sliding across the floor and off the platform as far as robots roam, by how fast each goes. */
-  const slides = new Map<number, { x: number; z: number }>();
+  const slides = new Map<number, Slide>();
 
   /** Slides each thrown bench on, slowing, stopping at the bench's back and front and where robots stop roaming, and settles it once it stops. */
   const slideStations = (seconds: number) => {
@@ -3963,7 +4002,7 @@ export const openWorkshop = async ({
    * Tells the overlord of a prank at a point, to heckle in `wait` seconds. It lets one go by while
    * it's at another, or has only just heckled.
    */
-  const heckle = (prank: Mischief, at: { x: number; y: number; z: number }, wait = 0) => {
+  const heckle = (prank: Mischief, at: Vec, wait = 0) => {
     const busy = audience.prank !== null || audience.glaring > 0;
     if (busy || clock - audience.heckledAt < heckling.rests) return;
 
@@ -5506,12 +5545,7 @@ export const openWorkshop = async ({
    * its tail on the robot. `held` keeps how many letters it last showed and the bubble's width for
    * the line, measured once it shows, so it writes and measures only when they change.
    */
-  const bubbleOver = (
-    robot: Robot,
-    line: string,
-    typed: number,
-    held: { typed: number; width: number },
-  ) => {
+  const bubbleOver = (robot: Robot, line: string, typed: number, held: TypedLine) => {
     if (typed !== held.typed) {
       held.typed = typed;
       spoken.textContent = line.slice(0, typed);
@@ -5855,10 +5889,10 @@ export const openWorkshop = async ({
     lit: onAtStart('floor') ? 1 : 0,
   }));
   let [floodsOn, floodsDark] = [onAtStart('floor'), world.night];
-  const switched = new Map<Circuit, { on: boolean; at: number }>(
+  const switched = new Map<Circuit, CircuitSwitch>(
     circuits.map((circuit) => [circuit, { on: onAtStart(circuit), at: -10 }]),
   );
-  const levers = new Map<Circuit, { angle: number; speed: number }>(
+  const levers = new Map<Circuit, LeverSwing>(
     circuits.map((circuit) => [circuit, { angle: throwOf(onAtStart(circuit)), speed: 0 }]),
   );
 

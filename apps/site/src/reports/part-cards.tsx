@@ -27,8 +27,12 @@ const asks: Readonly<Record<Part['key'], string>> = {
 const weightWords = (weight: number) =>
   `${weight >= 10 ? Math.round(weight) : Math.round(weight * 10) / 10}%`;
 
+interface MarkProps {
+  readonly points: number | null;
+}
+
 /** A measure's mark: a green check from 75, an amber warning from 50, a red cross under, a dash unmeasured. */
-function Mark({ points }: { readonly points: number | null }) {
+function Mark({ points }: MarkProps) {
   if (points === null)
     return <RemoveIcon aria-hidden="true" className="size-5 text-muted-foreground" />;
 
@@ -40,8 +44,12 @@ function Mark({ points }: { readonly points: number | null }) {
   return <DownIcon aria-hidden="true" className="size-5 text-conflict" />;
 }
 
+interface PointsBarProps {
+  readonly points: number;
+}
+
 /** A measure's points as a bar filled that far, in its colour, its number beside it. */
-function PointsBar({ points }: { readonly points: number }) {
+function PointsBar({ points }: PointsBarProps) {
   return (
     <span className="flex items-center gap-3" style={toneOf(points)}>
       <span className="h-1.5 flex-1 overflow-hidden rounded-[1px] bg-well" aria-hidden="true">
@@ -54,11 +62,15 @@ function PointsBar({ points }: { readonly points: number }) {
   );
 }
 
+interface MeasureRowProps {
+  readonly measure: Measure;
+}
+
 /**
  * One measure as a row: its mark; its name and what it measured; what full marks take; its points
  * as a bar, its weight in the score and what it costs. On a phone the facts go under the name.
  */
-function MeasureRow({ measure }: { readonly measure: Measure }) {
+function MeasureRow({ measure }: MeasureRowProps) {
   const lost = Math.round(pointsLost(measure));
 
   return (
@@ -93,8 +105,12 @@ const guideNumber = (guide: string) =>
 
 const arrow = { down: '↓', same: '=', up: '↑' } as const;
 
+interface MovesProps {
+  readonly fix: Advice;
+}
+
 /** Which way a fix moves the wait and the bill, as two small marks; nothing for a fix that doesn't say. */
-function Moves({ fix }: { readonly fix: Advice }) {
+function Moves({ fix }: MovesProps) {
   if (fix.wait === undefined || fix.bill === undefined) return null;
 
   return (
@@ -107,8 +123,13 @@ function Moves({ fix }: { readonly fix: Advice }) {
   );
 }
 
+interface RankedFix {
+  readonly fix: Advice;
+  readonly rank: number;
+}
+
 /** A fix: its rank among all the report's fixes, what to do, and the guide page that says how. */
-function FixItem({ fix, rank }: { readonly fix: Advice; readonly rank: number }) {
+function FixItem({ fix, rank }: RankedFix) {
   const number = guideNumber(fix.guide);
 
   return (
@@ -130,12 +151,12 @@ function FixItem({ fix, rank }: { readonly fix: Advice; readonly rank: number })
   );
 }
 
+interface PartFixesProps {
+  readonly fixes: ReadonlyArray<RankedFix>;
+}
+
 /** A part's fixes, each with its rank among them all, under a label; nothing where it has none. */
-function PartFixes({
-  fixes,
-}: {
-  readonly fixes: ReadonlyArray<{ readonly fix: Advice; readonly rank: number }>;
-}) {
+function PartFixes({ fixes }: PartFixesProps) {
   if (fixes.length === 0) return null;
 
   return (
@@ -152,19 +173,18 @@ function PartFixes({
   );
 }
 
+interface PracticeItemProps {
+  readonly practice: PracticeRow;
+  readonly found: boolean;
+}
+
 /**
  * One practice as a row beside the measures: a green check in place or a red cross missing, its
  * name, what it does, and on the right How where it's missing and has a guide page, a dash
  * otherwise, which a phone's stacked row leaves out: a practice carries no points. A screen reader
  * hears which it is before the name.
  */
-function PracticeItem({
-  practice,
-  found,
-}: {
-  readonly practice: PracticeRow;
-  readonly found: boolean;
-}) {
+function PracticeItem({ practice, found }: PracticeItemProps) {
   return (
     <li className="grid grid-cols-[1.25rem_minmax(0,1fr)] gap-x-3 gap-y-2 py-3.5 md:grid-cols-[1.25rem_minmax(0,12rem)_minmax(0,1fr)_11rem] md:gap-x-6">
       <span className="pt-0.5">
@@ -203,23 +223,20 @@ const tallyWords = (measures: ReadonlyArray<Measure>) => {
     .join(' · ');
 };
 
+interface PartCardProps {
+  readonly part: Part;
+  readonly fixes: ReadonlyArray<RankedFix>;
+  readonly missing: ReadonlyArray<PracticeRow>;
+  readonly inPlace: ReadonlyArray<PracticeRow>;
+}
+
 /**
  * One part of the score as a card, folded until pressed: its name, score, what it asks and how its
  * measures stand on its bar; then the report's fixes for it, ranked among them all; then its measures, each marked good,
  * fair or poor, with what it measured, its points and what it costs; then the practices that help
  * it, missing first, which carry no points.
  */
-function PartCard({
-  part,
-  fixes,
-  missing,
-  inPlace,
-}: {
-  readonly part: Part;
-  readonly fixes: ReadonlyArray<{ readonly fix: Advice; readonly rank: number }>;
-  readonly missing: ReadonlyArray<PracticeRow>;
-  readonly inPlace: ReadonlyArray<PracticeRow>;
-}) {
+function PartCard({ part, fixes, missing, inPlace }: PartCardProps) {
   const tally = tallyWords(part.measures);
 
   return (
@@ -256,11 +273,15 @@ function PartCard({
   );
 }
 
+interface ReportProps {
+  readonly report: StoredReport;
+}
+
 /**
  * What to fix first for a report with no score, as one card: its fixes, ranked; none where the run
  * data points at none.
  */
-export function FixFirstCard({ report }: { readonly report: StoredReport }) {
+export function FixFirstCard({ report }: ReportProps) {
   if (report.fixes.length === 0) return null;
 
   return (
@@ -282,7 +303,7 @@ export function FixFirstCard({ report }: { readonly report: StoredReport }) {
  * The score's three parts as cards, speed, reliability and efficiency: each with its fixes, ranked
  * among all the report's fixes, and its measures, marked good, fair or poor.
  */
-export function PartCards({ report }: { readonly report: StoredReport }) {
+export function PartCards({ report }: ReportProps) {
   const ranked = report.fixes.map((fix, i) => ({ fix, rank: i + 1, part: partOfFix(fix.guide) }));
   const practices = practicesOf(report.practices);
 

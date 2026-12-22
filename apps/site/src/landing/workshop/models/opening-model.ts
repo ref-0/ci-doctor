@@ -62,23 +62,20 @@ export const apronOf = (materials: Materials, anisotropy: number) => {
   };
 };
 
+interface KeeperSetup<Keeper extends Mover> {
+  readonly keepers: ReadonlyArray<Keeper>;
+  readonly marks: StickerMarks;
+  readonly feet: number;
+  readonly still: boolean;
+}
+
 /** Only the two workers beside the books need models, costumes and headlamps on the home page. */
 export const keepersOf = <Keeper extends Mover>(
   scene: Scene,
   materials: Materials,
   inks: Inks,
   anisotropy: number,
-  {
-    keepers,
-    marks,
-    feet,
-    still,
-  }: {
-    readonly keepers: ReadonlyArray<Keeper>;
-    readonly marks: StickerMarks;
-    readonly feet: number;
-    readonly still: boolean;
-  },
+  { keepers, marks, feet, still }: KeeperSetup<Keeper>,
 ) => {
   const star = canvasOf(64, 64);
   drawStar(star.context, inks.attention);

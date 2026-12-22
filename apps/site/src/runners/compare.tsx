@@ -39,8 +39,13 @@ const nameCell = cn(
   'w-[9.5rem] border-r bg-muted px-3 py-2.5 text-left align-top font-medium text-foreground sm:w-[13rem]',
 );
 
+interface GroupProps {
+  readonly span: number;
+  readonly children: ReactNode;
+}
+
 /** A group's name across the table, over its rows, its words held at the left as the table scrolls. */
-function Group({ span, children }: { readonly span: number; readonly children: ReactNode }) {
+function Group({ span, children }: GroupProps) {
   return (
     <TableRow className="border-b-0 hover:bg-transparent">
       <th
@@ -54,18 +59,15 @@ function Group({ span, children }: { readonly span: number; readonly children: R
   );
 }
 
-/** One row: what it's of, then a cell a provider, the best of them drawn selected where there's one. */
-function Row({
-  name,
-  cells,
-  mono = false,
-  best,
-}: {
+interface RowProps {
   readonly name: ReactNode;
   readonly cells: ReadonlyArray<ReactNode>;
   readonly mono?: boolean;
   readonly best?: number | undefined;
-}) {
+}
+
+/** One row: what it's of, then a cell a provider, the best of them drawn selected where there's one. */
+function Row({ name, cells, mono = false, best }: RowProps) {
   return (
     <TableRow className="hover:bg-transparent">
       <th scope="row" className={nameCell}>
@@ -88,16 +90,14 @@ function Row({
   );
 }
 
-/** A row's name with what it is behind an information button, the unit quiet after the name. */
-function Named({
-  name,
-  unit,
-  about,
-}: {
+interface NamedProps {
   readonly name: string;
   readonly unit?: string;
   readonly about: ReactNode;
-}) {
+}
+
+/** A row's name with what it is behind an information button, the unit quiet after the name. */
+function Named({ name, unit, about }: NamedProps) {
   return (
     <span className="inline-flex flex-wrap items-center gap-x-1">
       <span>
@@ -111,11 +111,16 @@ function Named({
   );
 }
 
+interface BarProps {
+  readonly share: number;
+  readonly best: boolean;
+}
+
 /**
  * A cell's number as a bar under it, on the row's scale, the largest the full width: the best in
  * the site's blue, the rest in gray. For the eye only: the number above says the same.
  */
-function Bar({ share, best }: { readonly share: number; readonly best: boolean }) {
+function Bar({ share, best }: BarProps) {
   return (
     <span aria-hidden className="mt-1.5 block h-1.5 max-w-32 rounded-full bg-muted">
       <span
@@ -126,18 +131,7 @@ function Bar({ share, best }: { readonly share: number; readonly best: boolean }
   );
 }
 
-/**
- * A row of numbers, its best cell drawn selected and said "best" to a screen reader; with `bars`,
- * each number over a bar on the row's scale.
- */
-function Numbers({
-  name,
-  values,
-  better,
-  words,
-  ranked = true,
-  bars = false,
-}: {
+interface NumbersProps {
   readonly name: ReactNode;
   readonly values: ReadonlyArray<number | null>;
   readonly better: 'higher' | 'lower';
@@ -145,7 +139,13 @@ function Numbers({
   /** False where the numbers aren't of like things, so none is the best. */
   readonly ranked?: boolean;
   readonly bars?: boolean;
-}) {
+}
+
+/**
+ * A row of numbers, its best cell drawn selected and said "best" to a screen reader; with `bars`,
+ * each number over a bar on the row's scale.
+ */
+function Numbers({ name, values, better, words, ranked = true, bars = false }: NumbersProps) {
   const best = ranked ? bestOf(values, better) : undefined;
   const most = Math.max(0, ...values.map((value) => value ?? 0));
 
@@ -196,19 +196,18 @@ const measuredFor = (runner: Runner): Measured | undefined => {
   return first;
 };
 
+interface ComparedProps {
+  readonly picked: ReadonlyArray<Runner>;
+  readonly counts: RunnersRead['counts'];
+}
+
 /**
  * The picked providers side by side, in a card, a column each under a head that holds as the page
  * scrolls: what 4 vCPUs cost on each system and how a job is billed, every answer, what
  * runnersbench measured, and the scored repos on it. The best of a row of numbers is drawn as a
  * selected cell, and the row names hold at the left on the inset ground.
  */
-export function Compared({
-  picked,
-  counts,
-}: {
-  readonly picked: ReadonlyArray<Runner>;
-  readonly counts: RunnersRead['counts'];
-}) {
+export function Compared({ picked, counts }: ComparedProps) {
   const span = picked.length + 1;
   const runs = picked.map(measuredFor);
   const kinds = new Set(

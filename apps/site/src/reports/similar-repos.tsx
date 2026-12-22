@@ -26,8 +26,12 @@ interface Row extends Peer {
 
 const whole = new Intl.NumberFormat('en', { maximumFractionDigits: 0 });
 
+interface SharedProps {
+  readonly shared: ReadonlyArray<string>;
+}
+
 /** What a row's stack shares with this repo's, as small chips, the rest counted after them. */
-function Shared({ shared }: { readonly shared: ReadonlyArray<string> }) {
+function Shared({ shared }: SharedProps) {
   if (shared.length === 0) return null;
 
   const more = shared.length - CHIPS;
@@ -51,8 +55,12 @@ const tableUsd = (usd: number | null) => (usd === null ? '–' : usdWords(usd));
 /** A count of CI minutes for the table, whole, or a dash for none. */
 const tableCount = (count: number | null) => (count === null ? '–' : whole.format(count));
 
+interface RepoNameProps {
+  readonly repo: string;
+}
+
 /** A repo's full name, free to break after its owner on a narrow table. */
-export function RepoName({ repo }: { readonly repo: string }) {
+export function RepoName({ repo }: RepoNameProps) {
   const slash = repo.indexOf('/') + 1;
 
   return (
@@ -64,11 +72,16 @@ export function RepoName({ repo }: { readonly repo: string }) {
   );
 }
 
+interface RepoRowProps {
+  readonly row: Row;
+  readonly of: string;
+}
+
 /**
  * One repo's row: its name, linked to its report unless it's this one, and to GitHub; its language,
  * with its mark, and a link comparing it with this one; its shared stack under it.
  */
-function RepoRow({ row, of }: { readonly row: Row; readonly of: string }) {
+function RepoRow({ row, of }: RepoRowProps) {
   return (
     <TableRow aria-selected={row.own || undefined}>
       <TableCell className="whitespace-normal">
@@ -141,18 +154,17 @@ function RepoRow({ row, of }: { readonly row: Row; readonly of: string }) {
   );
 }
 
+interface WaitAndCostProps {
+  readonly rows: ReadonlyArray<Row>;
+  readonly score: number;
+}
+
 /**
  * Each row with both a PR wait and a cost as a dot, wait across and cost up, so a repo that's both
  * faster and cheaper sits toward the bottom left: this repo's dot named, in its score's colour, the
  * rest named when pointed at. Fewer than two such rows draw nothing.
  */
-function WaitAndCost({
-  rows,
-  score,
-}: {
-  readonly rows: ReadonlyArray<Row>;
-  readonly score: number;
-}) {
+function WaitAndCost({ rows, score }: WaitAndCostProps) {
   const both = rows.flatMap((row) =>
     row.waitP50 === null || row.usdPerMergedPr === null
       ? []
@@ -180,19 +192,18 @@ function WaitAndCost({
   );
 }
 
+interface SimilarReposProps {
+  readonly report: StoredReport;
+  readonly peers: Peers;
+}
+
 /**
  * Similar repos: the scored repos of this size nearest in lines of code and PR traffic, with a main
  * language in common and the most stack shared, as dots of their PR wait against their cost beside
  * this one's, then the nearest ten and this one as a table by score, each linking to its report.
  * With no similar repo it draws nothing.
  */
-export function SimilarRepos({
-  report,
-  peers,
-}: {
-  readonly report: StoredReport;
-  readonly peers: Peers;
-}) {
+export function SimilarRepos({ report, peers }: SimilarReposProps) {
   const { score } = report;
   const similar = peers.similar.slice(0, SIMILAR);
   if (score === null || similar.length === 0) return null;

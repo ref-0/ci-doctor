@@ -86,18 +86,15 @@ const spanWords = (from: string, to: string) => {
   return sameMonth ? `${first.split(' ')[0]}–${last}` : `${first} – ${last}`;
 };
 
-/** One of a tile's two bars: what it is, how long against the worst tenth's, and its value. */
-function SpreadBar({
-  label,
-  share,
-  value,
-  strong,
-}: {
+interface SpreadBarProps {
   readonly label: string;
   readonly share: number;
   readonly value: string;
   readonly strong: boolean;
-}) {
+}
+
+/** One of a tile's two bars: what it is, how long against the worst tenth's, and its value. */
+function SpreadBar({ label, share, value, strong }: SpreadBarProps) {
   return (
     <div className="grid grid-cols-[5.5rem_minmax(0,1fr)_auto] items-center gap-2 text-caption">
       <span className="text-muted-foreground">{label}</span>
@@ -112,14 +109,24 @@ function SpreadBar({
   );
 }
 
+interface FindingTileProps {
+  readonly tile: Tile;
+  readonly spread: Spread;
+}
+
+interface ShownNumber {
+  readonly number: string;
+  readonly unit: string;
+}
+
 /**
  * One measure as a tile: its name; the typical repo's number, large; what it means; the typical
  * repo's and the worst tenth's as two bars, so the spread shows; then the skill that fixes it.
  */
-function FindingTile({ tile, spread }: { readonly tile: Tile; readonly spread: Spread }) {
+function FindingTile({ tile, spread }: FindingTileProps) {
   const typical = tile.shown(spread.typical);
   const tenth = tile.shown(spread.tenth);
-  const words = (shown: { readonly number: string; readonly unit: string }) =>
+  const words = (shown: ShownNumber) =>
     shown.unit === '%' ? `${shown.number}%` : `${shown.number} ${shown.unit}`;
   const skill = skills.find(({ name }) => name === tile.skill);
 
@@ -162,11 +169,15 @@ const shownOf = (stats: TileStats) =>
     return spread === undefined ? [] : [{ tile, spread }];
   });
 
+interface FindingTilesProps {
+  readonly stats: TileStats | null | undefined;
+}
+
 /**
  * A glimpse of the findings, for the Scores page: the first tile alone, setup where the stats
  * have it. Nothing read, or too few repos for any measure, and it draws nothing.
  */
-export function FindingTilesGlimpse({ stats }: { readonly stats: TileStats | null | undefined }) {
+export function FindingTilesGlimpse({ stats }: FindingTilesProps) {
   const shown = stats === null || stats === undefined ? [] : shownOf(stats).slice(0, 1);
   if (shown.length === 0) return null;
 
@@ -184,7 +195,7 @@ export function FindingTilesGlimpse({ stats }: { readonly stats: TileStats | nul
  * from 768 px, with how many repos and when. Nothing read, or too few repos
  * for any measure, and it draws nothing.
  */
-export function FindingTiles({ stats }: { readonly stats: TileStats | null | undefined }) {
+export function FindingTiles({ stats }: FindingTilesProps) {
   const shown = stats === null || stats === undefined ? [] : shownOf(stats);
   if (stats === null || stats === undefined || shown.length === 0) return null;
 

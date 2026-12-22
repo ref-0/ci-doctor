@@ -23,13 +23,17 @@ export interface PromptBlockProps {
  */
 const breaksAfter = (before: string, after: string) => /[a-z0-9]$/i.test(before) && after !== '';
 
+interface PromptProps {
+  readonly prompt: string;
+}
+
 /**
  * The prompt's words, set to break only at its spaces and at a slash between names: a browser would also break
  * after a hyphen, which splits `ci-doctor@ref0` into what reads as two commands. Each piece between
  * those holds together; `<wbr>` adds no character, so a selection copies the prompt as it is. Its
  * own line breaks stay, as a report's lines do.
  */
-function Wrapped({ prompt }: { readonly prompt: string }) {
+function Wrapped({ prompt }: PromptProps) {
   return prompt.split('\n').map((line, l) => (
     <Fragment key={l}>
       {l > 0 && '\n'}
@@ -38,8 +42,12 @@ function Wrapped({ prompt }: { readonly prompt: string }) {
   ));
 }
 
+interface WrappedLineProps {
+  readonly line: string;
+}
+
 /** One line of the prompt, set to break as `Wrapped` says. */
-function WrappedLine({ line }: { readonly line: string }) {
+function WrappedLine({ line }: WrappedLineProps) {
   return line.split(' ').map((word, w) => (
     <Fragment key={w}>
       {w > 0 && ' '}
@@ -55,7 +63,7 @@ function WrappedLine({ line }: { readonly line: string }) {
 }
 
 /** The prompt in mono, wrapped as `Wrapped` says. */
-function Body({ prompt }: { readonly prompt: string }) {
+function Body({ prompt }: PromptProps) {
   return (
     <pre className="m-0 px-4 py-4 font-mono text-mono-s whitespace-pre-wrap sm:px-5 sm:text-mono-m">
       <code>

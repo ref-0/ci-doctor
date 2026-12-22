@@ -156,11 +156,13 @@ const longestOnPath = (rows: ReadonlyArray<ReplayRow>) =>
       undefined,
     );
 
+interface RowContext {
+  readonly onPath: boolean;
+  readonly waitsUntil: number;
+}
+
 /** A job's row: its stretches clamped so each starts where the one before it ends. */
-const rowOf = (
-  job: RunJob,
-  { onPath, waitsUntil }: { readonly onPath: boolean; readonly waitsUntil: number },
-): ReplayRow => {
+const rowOf = (job: RunJob, { onPath, waitsUntil }: RowContext): ReplayRow => {
   const start = Math.max(job.startMin, 0);
   const end = Math.max(job.endMin, start);
   const queued = Math.min(Math.max(job.queueMin, 0), start);

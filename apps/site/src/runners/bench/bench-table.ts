@@ -126,15 +126,17 @@ export type Tab = 'prices' | 'bench';
 /** The tab a query's `tab` names, or the price table. */
 export const tabOf = (tab: string | undefined): Tab => (tab === 'bench' ? 'bench' : 'prices');
 
+interface RawBenchSearch {
+  readonly tab?: unknown;
+  readonly system?: unknown;
+  readonly order?: unknown;
+}
+
 /**
  * The Benchmarks tab's part of the page's query: the tab, the system and the order, each left out
  * when it's the usual one, so the price table's addresses don't change.
  */
-export const benchViewOf = (search: {
-  readonly tab?: unknown;
-  readonly system?: unknown;
-  readonly order?: unknown;
-}) => {
+export const benchViewOf = (search: RawBenchSearch) => {
   const tab = tabOf(textIn(JSON.stringify(search.tab ?? '')));
   const system = systemQuery(benchSystemOf(textIn(JSON.stringify(search.system ?? ''))));
   const order = benchOrderOf(textIn(JSON.stringify(search.order ?? '')));

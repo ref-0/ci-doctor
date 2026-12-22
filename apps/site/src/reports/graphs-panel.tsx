@@ -42,8 +42,12 @@ const workPart = 'bg-chart-1';
 /** The gap between two columns' boxes, in pixels, where a link past a row runs down. */
 const gutter = 20;
 
+interface WordsProps {
+  readonly pieces: ReadonlyArray<Piece>;
+}
+
 /** A claim's or a line's words, its names in mono. */
-function Words({ pieces }: { readonly pieces: ReadonlyArray<Piece> }) {
+function Words({ pieces }: WordsProps) {
   return pieces.map((piece, i) =>
     piece.code === true ? (
       <code key={i} className="font-mono text-[0.92em] [overflow-wrap:anywhere]">
@@ -60,8 +64,12 @@ function ChainMark() {
   return <span aria-hidden="true" className="size-1.5 shrink-0 bg-foreground" />;
 }
 
+interface BarProps {
+  readonly bar: BoxBar;
+}
+
 /** When a job ran in the wait: its queue dotted, its work in blue, on a quiet track. */
-function Bar({ bar }: { readonly bar: BoxBar }) {
+function Bar({ bar }: BarProps) {
   const share = (value: number) => `${Math.max(0, Math.min(100, value * 100)).toFixed(2)}%`;
 
   return (
@@ -80,8 +88,12 @@ function Bar({ bar }: { readonly bar: BoxBar }) {
   );
 }
 
+interface BoxProps {
+  readonly box: FigureBox;
+}
+
 /** A box's name, whole on up to two lines, its count of jobs after it, marked if on the chain. */
-function BoxName({ box }: { readonly box: FigureBox }) {
+function BoxName({ box }: BoxProps) {
   return (
     <span className="flex min-w-0 items-start gap-1.5">
       {box.onChain && (
@@ -107,7 +119,7 @@ function BoxName({ box }: { readonly box: FigureBox }) {
 }
 
 /** A box's minutes or count, and its run bar where it's a job. */
-function BoxFoot({ box }: { readonly box: FigureBox }) {
+function BoxFoot({ box }: BoxProps) {
   return (
     <>
       {box.meta !== '' && (
@@ -138,20 +150,18 @@ function BoxFoot({ box }: { readonly box: FigureBox }) {
   );
 }
 
+interface GridProps {
+  readonly figure: GraphFigure;
+  readonly pointed: string | undefined;
+  readonly point: (id: string | undefined) => void;
+}
+
 /**
  * A graph on a grid of columns that fits the card, top down: links drawn square-cornered under
  * the boxes, each box's links meeting in one bus and one arrowhead. Pointing at a box draws its
  * links in ink and says all about it under the graph.
  */
-function Grid({
-  figure,
-  pointed,
-  point,
-}: {
-  readonly figure: GraphFigure;
-  readonly pointed: string | undefined;
-  readonly point: (id: string | undefined) => void;
-}) {
+function Grid({ figure, pointed, point }: GridProps) {
   const near = new Set(
     figure.links.flatMap((each) =>
       each.from === pointed || each.to === pointed ? [each.key] : [],
@@ -217,11 +227,16 @@ function Grid({
   );
 }
 
+interface ListProps {
+  readonly figure: GraphFigure;
+  readonly after: string;
+}
+
 /**
  * The same graph as a list, for a screen too narrow for its grid: each box in the order it runs or
  * is built, saying what it comes after. A screen reader hears this list on every screen.
  */
-function List({ figure, after }: { readonly figure: GraphFigure; readonly after: string }) {
+function List({ figure, after }: ListProps) {
   const boxes = figure.boxes.toSorted((a, b) => a.row - b.row || a.column - b.column);
 
   return (
@@ -251,8 +266,13 @@ function List({ figure, after }: { readonly figure: GraphFigure; readonly after:
   );
 }
 
+interface KeyProps {
+  readonly mark: ReactNode;
+  readonly words: string;
+}
+
 /** One key of a legend: its mark and its words. */
-function Key({ mark, words }: { readonly mark: ReactNode; readonly words: string }) {
+function Key({ mark, words }: KeyProps) {
   return (
     <li className="flex items-center gap-1.5">
       {mark}
@@ -261,16 +281,14 @@ function Key({ mark, words }: { readonly mark: ReactNode; readonly words: string
   );
 }
 
-/** A box graph's legend: the bar's parts where it has bars, the chain's mark, and a flag's. */
-function Legend({
-  figure,
-  chain,
-  flagged,
-}: {
+interface LegendProps {
   readonly figure: GraphFigure;
   readonly chain: string;
   readonly flagged: string;
-}) {
+}
+
+/** A box graph's legend: the bar's parts where it has bars, the chain's mark, and a flag's. */
+function Legend({ figure, chain, flagged }: LegendProps) {
   const bars = figure.boxes.some((box) => box.bar !== null);
   const queued = figure.boxes.some((box) => (box.bar?.queue ?? 0) > 0.002);
 
@@ -309,17 +327,16 @@ const importersWords = (importers: number | null, atMost: number | null) => {
   return packages === null ? '–' : countOf(packages, 'package', 'packages');
 };
 
+interface BoxWords {
+  readonly chain: string;
+  readonly flagged: string;
+  readonly after: string;
+  /** What the boxes are, where lines join only those a row apart. */
+  readonly lines: string;
+}
+
 /** What each box graph's legend and list call its parts. */
-const boxWords = new Map<
-  GraphKey,
-  {
-    readonly chain: string;
-    readonly flagged: string;
-    readonly after: string;
-    /** What the boxes are, where lines join only those a row apart. */
-    readonly lines: string;
-  }
->([
+const boxWords = new Map<GraphKey, BoxWords>([
   ['jobs', { chain: 'Critical path', flagged: 'Flagged', after: 'After', lines: 'jobs' }],
   [
     'packages',
@@ -365,11 +382,16 @@ const labelOf = (view: GraphView, caption: string) => {
   return `${view.name}: ${caption}.${flags === '' ? '' : ` Flagged: ${flags}.`}`;
 };
 
+interface GraphProps {
+  readonly view: GraphView;
+  readonly graphs: Graphs;
+}
+
 /**
  * Export paths as a ranked list: the entries that re-export the most modules, flagged first, each
  * a bar of its modules against the most, with the packages that import it.
  */
-function ExportsFigure({ view, graphs }: { readonly view: GraphView; readonly graphs: Graphs }) {
+function ExportsFigure({ view, graphs }: GraphProps) {
   const list = exportsList(graphs.exports);
   if (list === undefined) return null;
 
@@ -423,11 +445,16 @@ function ExportsFigure({ view, graphs }: { readonly view: GraphView; readonly gr
   );
 }
 
+interface BoxGraphProps {
+  readonly view: GraphView;
+  readonly figure: GraphFigure;
+}
+
 /**
  * A graph drawn as boxes: its legend, the grid on a wide screen or the list on a narrow one, and
  * under it what's drawn, or, while a box is pointed at, all about that box.
  */
-function BoxGraph({ view, figure }: { readonly view: GraphView; readonly figure: GraphFigure }) {
+function BoxGraph({ view, figure }: BoxGraphProps) {
   const [pointed, setPointed] = useState<string | undefined>(undefined);
   const parts = boxWords.get(view.key) ?? {
     chain: 'On the chain',
@@ -478,7 +505,7 @@ function BoxGraph({ view, figure }: { readonly view: GraphView; readonly figure:
 }
 
 /** A graph's drawing, or the line it comes to where it's too thin to draw. */
-function Figure({ view, graphs }: { readonly view: GraphView; readonly graphs: Graphs }) {
+function Figure({ view, graphs }: GraphProps) {
   if (view.key === 'exports') return <ExportsFigure view={view} graphs={graphs} />;
 
   const figure = boxFigureOf(view.key, graphs);
@@ -491,8 +518,12 @@ function Figure({ view, graphs }: { readonly view: GraphView; readonly graphs: G
   );
 }
 
+interface ReasonProps {
+  readonly text: string;
+}
+
 /** A reason the scorer couldn't read something, its `code` in backticks set as code. */
-function Reason({ text }: { readonly text: string }) {
+function Reason({ text }: ReasonProps) {
   return (
     <>
       {text.split('`').map((part, i) =>
@@ -518,7 +549,7 @@ const drawn = (view: GraphView, graphs: Graphs) => {
 };
 
 /** One graph: its title, what to look at, its counts, its flags first, then its drawing. */
-function GraphRow({ view, graphs }: { readonly view: GraphView; readonly graphs: Graphs }) {
+function GraphRow({ view, graphs }: GraphProps) {
   const figure = drawn(view, graphs);
 
   return (
@@ -568,6 +599,10 @@ function GraphRow({ view, graphs }: { readonly view: GraphView; readonly graphs:
   );
 }
 
+interface GraphsPanelProps {
+  readonly report: StoredReport;
+}
+
 /**
  * Your graphs: CI jobs, packages, export paths and workspace tasks, each with its
  * flags first as claims with their numbers, each linked to the guide's section on it, then the
@@ -575,7 +610,7 @@ function GraphRow({ view, graphs }: { readonly view: GraphView; readonly graphs:
  * attention colour.
  * A report from a scorer before graphs shows nothing.
  */
-export function GraphsPanel({ report }: { readonly report: StoredReport }) {
+export function GraphsPanel({ report }: GraphsPanelProps) {
   const { graphs } = report;
   if (graphs === null || graphs === undefined || graphs.schema === undefined) return null;
 

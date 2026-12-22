@@ -31,22 +31,26 @@ const logo = `data:image/svg+xml;base64,${btoa(logoSvg)}`;
 /** The wordmark's width at a height, from its viewBox. */
 const LOGO_RATIO = 892.7 / 146.4;
 
-/** A flex box whose width and height hold its padding and border, as every size here means them. */
-export function Box({
-  style,
-  children,
-}: {
+interface BoxProps {
   readonly style?: CSSProperties;
   readonly children?: ReactNode;
-}) {
+}
+
+/** A flex box whose width and height hold its padding and border, as every size here means them. */
+export function Box({ style, children }: BoxProps) {
   return <div style={{ display: 'flex', boxSizing: 'border-box', ...style }}>{children}</div>;
+}
+
+interface FrameProps {
+  readonly path: string;
+  readonly children: ReactNode;
 }
 
 /**
  * Every card's frame: the dark ground, ref0 ci-doctor's wordmark at the top left and the page's
  * address at the top right, in mono, then the card's own content.
  */
-export function Frame({ path, children }: { readonly path: string; readonly children: ReactNode }) {
+export function Frame({ path, children }: FrameProps) {
   return (
     <Box
       style={{
@@ -70,8 +74,13 @@ export function Frame({ path, children }: { readonly path: string; readonly chil
   );
 }
 
+interface FooterProps {
+  readonly left: ReactNode;
+  readonly right?: ReactNode;
+}
+
 /** A card's foot: a rule, then a line at each end. */
-export function Footer({ left, right }: { readonly left: ReactNode; readonly right?: ReactNode }) {
+export function Footer({ left, right }: FooterProps) {
   return (
     <Box
       style={{
@@ -90,7 +99,11 @@ export function Footer({ left, right }: { readonly left: ReactNode; readonly rig
   );
 }
 
+interface StrongProps {
+  readonly children: ReactNode;
+}
+
 /** Words in full ink and bold, inside a muted line. */
-export function Strong({ children }: { readonly children: ReactNode }) {
+export function Strong({ children }: StrongProps) {
   return <Box style={{ color: C.ink, fontWeight: 700 }}>{children}</Box>;
 }

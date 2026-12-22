@@ -51,12 +51,16 @@ const dash = <span className="text-muted-foreground/60">–</span>;
 const valueWords = (column: BenchColumn, value: number) =>
   column.metric === undefined ? perMinuteWords(value) : medianWords(value);
 
+interface SizeOfProps {
+  readonly measured: Measured;
+}
+
 /**
  * A measured runner's size, in a quiet line under its provider's name: "4 vCPUs · 14.7 GiB".
  * Pointed at, it gives the runner's `runs-on` label in a hint; its provider's page has the label
  * with a button that copies it.
  */
-export function SizeOf({ measured }: { readonly measured: Measured }) {
+export function SizeOf({ measured }: SizeOfProps) {
   return (
     <Tooltip>
       <TooltipTrigger
@@ -82,19 +86,7 @@ interface Sorted {
   readonly most: number;
 }
 
-/**
- * One measured runner's row: its provider and the runner, then a number a column, the best drawn
- * selected, and in the column the table is in order by, a faint bar behind the number, from the
- * cell's right edge, its length the number's share of the column's largest.
- */
-function BenchLine({
-  row,
-  best,
-  sorted,
-  picked,
-  full,
-  onPick,
-}: {
+interface BenchLineProps {
   readonly row: BenchRow;
   /** The columns whose best number this row holds. */
   readonly best: ReadonlySet<string>;
@@ -102,7 +94,14 @@ function BenchLine({
   readonly picked: boolean;
   readonly full: boolean;
   readonly onPick: (picked: boolean) => void;
-}) {
+}
+
+/**
+ * One measured runner's row: its provider and the runner, then a number a column, the best drawn
+ * selected, and in the column the table is in order by, a faint bar behind the number, from the
+ * cell's right edge, its length the number's share of the column's largest.
+ */
+function BenchLine({ row, best, sorted, picked, full, onPick }: BenchLineProps) {
   const { measured } = row;
 
   return (
@@ -149,23 +148,19 @@ function BenchLine({
   );
 }
 
-/**
- * The providers listed after the measured: under a line that says so, a row each, its name in the
- * muted ink, and where runnersbench measured it instead, a press away.
- */
-function Unmeasured({
-  system,
-  rows,
-  picked,
-  onPick,
-  onSystem,
-}: {
+interface UnmeasuredProps {
   readonly system: System;
   readonly rows: BenchRows['unmeasured'];
   readonly picked: ReadonlyArray<string>;
   readonly onPick: (id: string, on: boolean) => void;
   readonly onSystem: (system: System) => void;
-}) {
+}
+
+/**
+ * The providers listed after the measured: under a line that says so, a row each, its name in the
+ * muted ink, and where runnersbench measured it instead, a press away.
+ */
+function Unmeasured({ system, rows, picked, onPick, onSystem }: UnmeasuredProps) {
   const span = benchColumns.length + 1;
 
   return (
@@ -217,18 +212,17 @@ function Unmeasured({
   );
 }
 
+interface PriceAndBuildProps {
+  readonly rows: ReadonlyArray<BenchRow>;
+  readonly picked: ReadonlyArray<string>;
+}
+
 /**
  * Each measured runner with a price and a Build as its provider's logo, price across and Build up,
  * so a runner that's both cheaper and faster sits toward the bottom left: the picked ones ringed in
  * the site's blue, each named when pointed at. Fewer than two such runners draw nothing.
  */
-function PriceAndBuild({
-  rows,
-  picked,
-}: {
-  readonly rows: ReadonlyArray<BenchRow>;
-  readonly picked: ReadonlyArray<string>;
-}) {
+function PriceAndBuild({ rows, picked }: PriceAndBuildProps) {
   const build = benchColumns.find(({ key }) => key === 'redis');
   const both = rows.flatMap((row) => {
     const seconds = build === undefined ? null : valueIn(row, build);
@@ -283,6 +277,20 @@ function Credit() {
   );
 }
 
+interface BenchCardProps {
+  /** The providers the filters leave. */
+  readonly shown: ReadonlyArray<Runner>;
+  readonly filtered: boolean;
+  readonly system: System;
+  readonly order: BenchOrder;
+  readonly picked: ReadonlyArray<string>;
+  /** What's picked to compare, and what to do with it, on the bar's right. */
+  readonly action: ReactNode;
+  readonly onPick: (id: string, on: boolean) => void;
+  readonly onSystem: (system: System) => void;
+  readonly onOrder: (order: BenchOrder) => void;
+}
+
 /**
  * The Benchmarks tab's card: each runner's price against its Redis build as a dot, then a row each
  * runner runnersbench measured on the system picked, of the providers the filters leave, the
@@ -300,19 +308,7 @@ export function BenchCard({
   onPick,
   onSystem,
   onOrder,
-}: {
-  /** The providers the filters leave. */
-  readonly shown: ReadonlyArray<Runner>;
-  readonly filtered: boolean;
-  readonly system: System;
-  readonly order: BenchOrder;
-  readonly picked: ReadonlyArray<string>;
-  /** What's picked to compare, and what to do with it, on the bar's right. */
-  readonly action: ReactNode;
-  readonly onPick: (id: string, on: boolean) => void;
-  readonly onSystem: (system: System) => void;
-  readonly onOrder: (order: BenchOrder) => void;
-}) {
+}: BenchCardProps) {
   const { rows, unmeasured } = benchRowsOf(system, shown);
   const allRows = benchRowsOf(system, runners).rows;
   const all = allRows.length;

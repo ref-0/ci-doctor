@@ -42,8 +42,12 @@ function Tile({ name, value, note }: Fact) {
   );
 }
 
+interface ReportProps {
+  readonly report: StoredReport;
+}
+
 /** Repo, in the report's side column on a wide screen: its headline figures, then its packages, people, pace, PRs and runs, two across. */
-export function TheRepo({ report }: { readonly report: StoredReport }) {
+export function TheRepo({ report }: ReportProps) {
   return (
     <ReportCard id="the-repo" title="Repo">
       <dl className="grid grid-cols-2 gap-x-6 gap-y-4 sm:grid-cols-3 lg:grid-cols-2">
@@ -61,11 +65,15 @@ export function TheRepo({ report }: { readonly report: StoredReport }) {
 /** A language's colour on the bar: its mark's, or the gray of a part with none. */
 const languageColor = (name: string) => languageMarks.get(name)?.color ?? 'var(--chart-other)';
 
+interface LanguagesProps {
+  readonly languages: ReadonlyArray<StackLanguage>;
+}
+
 /**
  * The repo's languages as one bar, each its share long in its mark's colour, the rest under 1% in
  * gray, then a legend of each language's mark, name and share.
  */
-function Languages({ languages }: { readonly languages: ReadonlyArray<StackLanguage> }) {
+function Languages({ languages }: LanguagesProps) {
   const named = languages.reduce((sum, { share }) => sum + share, 0);
   const rest = Math.max(0, 100 - named);
 
@@ -104,12 +112,16 @@ function Languages({ languages }: { readonly languages: ReadonlyArray<StackLangu
 /** How many items a group holds before it takes the whole row, not a column, and folds the rest. */
 const COLUMN = 8;
 
+interface GroupProps {
+  readonly group: StackGroup;
+}
+
 /**
  * One group of the stack: its name and count, then its items as chips with their marks. A group of
  * more than eight takes the whole row, so its chips wrap across it rather than down a column, and
  * shows its first eight until Show all opens the rest, through `@ref0/ui`'s fold.
  */
-function Group({ group }: { readonly group: StackGroup }) {
+function Group({ group }: GroupProps) {
   const fold = useFold(group.items, {
     show: COLUMN,
     page: group.items.length,
@@ -150,7 +162,7 @@ function Group({ group }: { readonly group: StackGroup }) {
  * each with its mark where it has one, one group under another in the side column, and what the scorer
  * couldn't tell.
  */
-export function TheStack({ report }: { readonly report: StoredReport }) {
+export function TheStack({ report }: ReportProps) {
   const { languages, groups } = stackParts(report);
   const unknown = report.stack?.unknown ?? [];
   if (languages.length === 0 && groups.length === 0) return null;
@@ -179,7 +191,7 @@ const PAGE = 10;
  * The slowest test files the scorer timed from the job logs it read, slowest first, each with its
  * time and the job it ran in, a page of ten at a time; none where it read no logs.
  */
-export function SlowestTests({ report }: { readonly report: StoredReport }) {
+export function SlowestTests({ report }: ReportProps) {
   const [page, setPage] = useState(0);
   const tests = report.tests;
   if (tests === undefined || tests === null || tests.top.length === 0) return null;

@@ -78,6 +78,11 @@ const pools = new WeakMap<Object3D, Pool>();
 /** How a pool's puffs sit and stack unless it says otherwise: held by their middles, drawn with the rest. */
 const plainPool = { foot: [0.5, 0.5], order: 6 } as const;
 
+interface PoolPlacing {
+  readonly foot: readonly [number, number];
+  readonly order: number;
+}
+
 /**
  * A pool of `count` puffs of one picture, each fading on its own, all hidden until sent off. Its
  * anchor draws nothing itself: `puffsOf` draws every pool in a scene in one go.
@@ -87,7 +92,7 @@ export const poolOf = (
   map: Texture,
   blending: Blending,
   tint: Color,
-  { foot, order }: { readonly foot: readonly [number, number]; readonly order: number } = plainPool,
+  { foot, order }: PoolPlacing = plainPool,
 ): Pool => {
   const pool: Pool = {
     anchor: new Object3D(),

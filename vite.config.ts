@@ -42,6 +42,18 @@ export default defineConfig({
           ],
         },
       },
+      {
+        files: ['apps/site/**/*.ts', 'apps/site/**/*.tsx', 'apps/site/**/*.mts'],
+        excludeFiles: [
+          '**/*.test.ts',
+          '**/*.test.tsx',
+          '**/*.test-d.ts',
+          '**/test/**',
+          '**/testing/**',
+          '**/*.gen.ts',
+        ],
+        rules: { 'ref0-generic/no-inline-types': 'error' },
+      },
     ],
   }),
   // `vp fmt` alone, not `base.staged`'s `vp check --fix`: the repo's lint errors that `--fix` can't

@@ -18,8 +18,12 @@ function PlayMark(props: ComponentProps<'svg'>) {
   );
 }
 
+interface SkipMarkProps extends ComponentProps<'svg'> {
+  readonly back?: boolean;
+}
+
 /** A skip mark, a triangle against a bar, pointing right for the next track or flipped for the one before. */
-function SkipMark({ back, ...props }: ComponentProps<'svg'> & { readonly back?: boolean }) {
+function SkipMark({ back, ...props }: SkipMarkProps) {
   return (
     <svg
       viewBox="0 0 16 16"
@@ -95,12 +99,16 @@ export function BrowseSkills() {
   );
 }
 
+interface SkillWorkshopProps {
+  readonly skills: ReadonlyArray<Skill>;
+}
+
 /**
  * The skills as books on a shelf. Only the browser loads the scene, after the page has settled
  * and only while the stage fits. The two views share their book tags, reading panel, fallback
  * grid and pause while the checks dialog is open. Workshop mode also has a floor and a radio.
  */
-export function SkillWorkshop({ skills }: { readonly skills: ReadonlyArray<Skill> }) {
+export function SkillWorkshop({ skills }: SkillWorkshopProps) {
   const [flat, setFlat] = useState(false);
   const [wide, setWide] = useState(false);
   const [workshop, setWorkshop] = useState<Shelf | Workshop | null>(null);

@@ -36,6 +36,18 @@ export function useKeptPick<T extends string>(
   return [picked, pick] as const;
 }
 
+interface PickerProps<T extends string> {
+  /** What the trigger is, for a screen reader: "Agent". */
+  readonly label: string;
+  /** What the list is: "Agents". */
+  readonly listLabel: string;
+  readonly value: T;
+  readonly options: ReadonlyArray<T>;
+  readonly onPick: (value: T | null) => void;
+  /** An option's mark and name. */
+  readonly named: (value: T) => ReactNode;
+}
+
 /**
  * A prompt block's picker: a small Select at the bar's right, each option its mark and name, in the
  * list and in the trigger.
@@ -47,17 +59,7 @@ export function Picker<T extends string>({
   options,
   onPick,
   named,
-}: {
-  /** What the trigger is, for a screen reader: "Agent". */
-  readonly label: string;
-  /** What the list is: "Agents". */
-  readonly listLabel: string;
-  readonly value: T;
-  readonly options: ReadonlyArray<T>;
-  readonly onPick: (value: T | null) => void;
-  /** An option's mark and name. */
-  readonly named: (value: T) => ReactNode;
-}) {
+}: PickerProps<T>) {
   return (
     <Select<T> value={value} onValueChange={onPick}>
       <SelectTrigger size="sm" aria-label={label}>

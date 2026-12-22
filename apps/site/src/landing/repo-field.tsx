@@ -4,12 +4,16 @@ import { useState } from 'react';
 
 import { repoOf } from './repo-input';
 
+interface RepoFieldProps {
+  readonly className?: string;
+}
+
 /**
  * Score your repo's field, on the Scores page: a visitor types or pastes a GitHub repo, as
  * owner/repo or its URL, and Check, in ink, opens its report. Anything that names no repo says what to type
  * instead.
  */
-export function RepoField({ className }: { readonly className?: string } = {}) {
+export function RepoField({ className }: RepoFieldProps = {}) {
   const [typed, setTyped] = useState('');
   const [wrong, setWrong] = useState(false);
 

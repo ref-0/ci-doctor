@@ -10,6 +10,20 @@ import type { ReactNode } from 'react';
 
 import { Info } from '../info';
 
+interface ReportCardProps {
+  /** The heading's id, which names the section for a screen reader. */
+  readonly id: string;
+  readonly title: ReactNode;
+  /** What the section shows, behind the information button, which `about` names for a screen reader. */
+  readonly description?: ReactNode;
+  readonly about?: string;
+  readonly action?: ReactNode;
+  readonly className?: string;
+  /** Whether the section starts open; it does unless a page says otherwise. */
+  readonly defaultOpen?: boolean;
+  readonly children: ReactNode;
+}
+
 /**
  * One section of a report, as a card: a title bar naming it in a few words, an information button
  * beside the title that opens what it shows, an action on the bar's right if it has one, under the
@@ -25,19 +39,7 @@ export function ReportCard({
   className,
   defaultOpen = true,
   children,
-}: {
-  /** The heading's id, which names the section for a screen reader. */
-  readonly id: string;
-  readonly title: ReactNode;
-  /** What the section shows, behind the information button, which `about` names for a screen reader. */
-  readonly description?: ReactNode;
-  readonly about?: string;
-  readonly action?: ReactNode;
-  readonly className?: string;
-  /** Whether the section starts open; it does unless a page says otherwise. */
-  readonly defaultOpen?: boolean;
-  readonly children: ReactNode;
-}) {
+}: ReportCardProps) {
   return (
     <Collapsible
       defaultOpen={defaultOpen}

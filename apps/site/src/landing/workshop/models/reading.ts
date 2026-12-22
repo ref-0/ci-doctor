@@ -9,11 +9,16 @@ export const slideShare = 0.25;
 
 const eased = (share: number) => MathUtils.smoothstep(share, 0, 1);
 
+interface ShelfReader {
+  readonly id: number;
+  readonly amount: number;
+}
+
 /** The two scenes share the same slide off a ledge, hand placement and return to the shelf. */
 export const readingOfShelf = (
   shelfParts: ShelfModel,
   robotModels: ReadonlyArray<RobotModel>,
-  readerOf: (index: number) => { readonly id: number; readonly amount: number } | null,
+  readerOf: (index: number) => ShelfReader | null,
   bookOut: (index: number) => number,
   still: boolean,
 ) => {

@@ -11,8 +11,12 @@ import {
   quickstarts,
 } from './quickstart';
 
+interface MarkProps {
+  readonly mark: Quickstart['mark'];
+}
+
 /** An agent's mark: its harness's own, or one of ref0's icons. Hidden: its name says it. */
-function Mark({ mark }: { readonly mark: Quickstart['mark'] }) {
+function Mark({ mark }: MarkProps) {
   return 'harness' in mark ? (
     <HarnessMark harness={mark.harness} />
   ) : (

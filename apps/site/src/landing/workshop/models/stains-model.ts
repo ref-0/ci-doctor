@@ -164,17 +164,18 @@ const drawScuff = (context: CanvasRenderingContext2D, stain: Marking, radius: nu
   }
 };
 
+interface BenchSize {
+  readonly halfWidth: number;
+  readonly halfDepth: number;
+}
+
 /**
  * Makes the stains' layer: one sheet over the floor of the `bench` given, by its halves, just above it, drawn from two canvases,
  * one for the stains' colour and one for how glossy they are, so oil catches the lamps. It also
  * holds the paths the robots wear walking the floor, darkening where they walk most. It's drawn
  * again only when something on it changes.
  */
-export const stainsModel = (
-  concrete: Surface,
-  slab: BufferGeometry,
-  bench: { readonly halfWidth: number; readonly halfDepth: number },
-): Stains => {
+export const stainsModel = (concrete: Surface, slab: BufferGeometry, bench: BenchSize): Stains => {
   const [wide, deep] = [bench.halfWidth * 2, bench.halfDepth * 2];
   const look = canvasOf(Math.round(wide * pixels), Math.round(deep * pixels));
   const gloss = canvasOf(Math.round((wide * pixels) / 2), Math.round((deep * pixels) / 2));

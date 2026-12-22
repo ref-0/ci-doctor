@@ -45,8 +45,7 @@ const numberIn = (json: string, most: number, whole: boolean) => {
   return number;
 };
 
-/** A provider page's query from what the address holds: anything it can't read is left out. */
-export const providerSearchOf = (search: {
+interface RawProviderSearch {
   readonly system?: unknown;
   readonly size?: unknown;
   readonly vcpus?: unknown;
@@ -54,7 +53,10 @@ export const providerSearchOf = (search: {
   readonly runs?: unknown;
   readonly measured?: unknown;
   readonly vs?: unknown;
-}): ProviderSearch => {
+}
+
+/** A provider page's query from what the address holds: anything it can't read is left out. */
+export const providerSearchOf = (search: RawProviderSearch): ProviderSearch => {
   const system = SYSTEMS.find((each) => each === textIn(JSON.stringify(search.system ?? '')));
   const size = textIn(JSON.stringify(search.size ?? ''));
   const measured = textIn(JSON.stringify(search.measured ?? ''));

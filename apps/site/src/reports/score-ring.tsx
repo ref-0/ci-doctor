@@ -2,8 +2,12 @@ import type { CSSProperties } from 'react';
 
 import { scoreColour } from '../landing/score-colour';
 
+interface ToneStyle extends CSSProperties {
+  readonly '--tone': string;
+}
+
 /** A score's colour on each ground, picked by the page's theme through `light-dark()`. */
-export const toneOf = (score: number): CSSProperties & { readonly '--tone': string } => ({
+export const toneOf = (score: number): ToneStyle => ({
   '--tone': `light-dark(${scoreColour(score, 'light')}, ${scoreColour(score, 'dark')})`,
 });
 
@@ -14,22 +18,19 @@ const STROKE = 9;
 
 const AROUND = 2 * Math.PI * RADIUS;
 
-/**
- * A score out of 100 as a ring filled that far round, in the score's colour, its number in the
- * middle, and what it scores under it. One with no score draws an empty ring and a dash.
- */
-export function ScoreRing({
-  label,
-  score,
-  note,
-  size = 88,
-}: {
+interface ScoreRingProps {
   readonly label: string;
   readonly score: number | null;
   /** A line under the label, such as its share of the whole score. */
   readonly note?: string;
   readonly size?: number;
-}) {
+}
+
+/**
+ * A score out of 100 as a ring filled that far round, in the score's colour, its number in the
+ * middle, and what it scores under it. One with no score draws an empty ring and a dash.
+ */
+export function ScoreRing({ label, score, note, size = 88 }: ScoreRingProps) {
   const filled = score === null ? 0 : Math.min(100, Math.max(0, score)) / 100;
 
   return (

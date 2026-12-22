@@ -33,8 +33,12 @@ import { dateWords, minutesWords, sampleLine, standingWords } from './report-wor
 import { submittedOf } from './submitted';
 import { InsetTile, TileLabel } from '../inset-tile';
 
+interface ScoreStyle extends CSSProperties {
+  readonly '--score': number;
+}
+
 /** The score a counter draws, so CSS can count it up from 0 as the page opens. */
-const counted = (score: number): CSSProperties & { readonly '--score': number } => ({
+const counted = (score: number): ScoreStyle => ({
   '--score': score,
 });
 
@@ -48,20 +52,18 @@ const stickers: Readonly<Record<Sticker, string>> = {
   turtle,
 };
 
+interface ScoreProps {
+  readonly report: StoredReport;
+  readonly score: number;
+  readonly standing: Standing;
+}
+
 /**
  * The score, counting up in its colour, with its grade and the grade's sticker; how long a PR waits and
  * where that stands; then its three parts as rings, beside it on a wide screen and under it on a
  * narrow one.
  */
-function Score({
-  report,
-  score,
-  standing,
-}: {
-  readonly report: StoredReport;
-  readonly score: number;
-  readonly standing: Standing;
-}) {
+function Score({ report, score, standing }: ScoreProps) {
   const stands = standingWords(standing, report.size);
 
   return (
@@ -93,23 +95,19 @@ function Score({
   );
 }
 
-/**
- * One headline figure as a tile: what it is, its number and unit, marked beside them where its
- * measure scored under 75, and a line on what it means.
- */
-function Figure({
-  label,
-  value,
-  unit,
-  about,
-  concern,
-}: {
+interface FigureProps {
   readonly label: string;
   readonly value: string | null;
   readonly unit: string;
   readonly about: string;
   readonly concern: Concern | undefined;
-}) {
+}
+
+/**
+ * One headline figure as a tile: what it is, its number and unit, marked beside them where its
+ * measure scored under 75, and a line on what it means.
+ */
+function Figure({ label, value, unit, about, concern }: FigureProps) {
   return (
     <InsetTile className="flex flex-col gap-1.5 p-3.5">
       <TileLabel>{label}</TileLabel>
@@ -130,11 +128,15 @@ const oneDecimal = (value: number | null) =>
 /** A share as a whole percentage's number, or none. */
 const percentOf = (share: number | null) => (share === null ? null : `${Math.round(share * 100)}%`);
 
+interface ReportProps {
+  readonly report: StoredReport;
+}
+
 /**
  * The run data's headline figures, as tiles: the slowest PRs' wait, CI per merged PR, how often
  * main is red and how often a PR goes green only on a rerun, each marked as its measure scored.
  */
-function KeyNumbers({ report }: { readonly report: StoredReport }) {
+function KeyNumbers({ report }: ReportProps) {
   const minutes = report.efficiency.jobMinutesPerMergedPr;
   const points = new Map(
     partsOf(report).flatMap((part) =>
@@ -181,7 +183,7 @@ function KeyNumbers({ report }: { readonly report: StoredReport }) {
  * Who sent a submitted report and when, their login a mention of them, linked to their GitHub
  * profile; nothing for a report the site measured itself. The login is the file's words only.
  */
-function SubmittedBy({ report }: { readonly report: StoredReport }) {
+function SubmittedBy({ report }: ReportProps) {
   const submitted = submittedOf(report);
   if (submitted === undefined) return null;
 
@@ -199,20 +201,18 @@ function SubmittedBy({ report }: { readonly report: StoredReport }) {
   );
 }
 
+interface HeroProps {
+  readonly report: StoredReport;
+  readonly standing: Standing;
+  readonly peers: Peers;
+}
+
 /**
  * The report's top, one card: the repo's name and link on GitHub, when it was last updated and
  * its history, and who sent it where it was submitted, Share and Copy page on its bar; then the score and its parts, and where the repo's wait
  * stands among repos of its size under them, with the runs it was measured from. An unscored report says why in the score's place.
  */
-function Hero({
-  report,
-  standing,
-  peers,
-}: {
-  readonly report: StoredReport;
-  readonly standing: Standing;
-  readonly peers: Peers;
-}) {
+function Hero({ report, standing, peers }: HeroProps) {
   const { score } = report;
 
   return (
@@ -273,7 +273,7 @@ function Hero({
  * page's, then this report's `<ci-report>` block, so the agent starts from these numbers, its first
  * lines shown and the rest a press away. An unscored report has no block to give.
  */
-function ReportPrompt({ report }: { readonly report: StoredReport }) {
+function ReportPrompt({ report }: ReportProps) {
   const [agent, pick] = useKeptPick('ci-doctor.agent', defaultAgent, agentNamed);
   const prompt =
     report.score === null
@@ -315,7 +315,7 @@ function ReportPrompt({ report }: { readonly report: StoredReport }) {
  * page that says more; and how many practices the scorer couldn't check. Nothing where there are
  * neither.
  */
-function Notes({ report }: { readonly report: StoredReport }) {
+function Notes({ report }: ReportProps) {
   const notes = report.notes ?? [];
   const unknown = practicesOf(report.practices)?.unknown ?? 0;
   if (notes.length === 0 && unknown === 0) return null;
@@ -337,6 +337,13 @@ function Notes({ report }: { readonly report: StoredReport }) {
   );
 }
 
+interface ReportPageProps {
+  readonly report: StoredReport;
+  readonly standing: Standing;
+  readonly peers: Peers;
+  readonly cost: CostRead;
+}
+
 /**
  * A repo's report page, in cards, in two columns from 1024 px. The main one: the top, with its
  * name, Share and Copy page, the score and its parts, and where its wait stands; a card for each
@@ -346,17 +353,7 @@ function Notes({ report }: { readonly report: StoredReport }) {
  * beside it: the repo and its stack, which follow the rest on a narrower screen. A card whose data
  * an older report lacks shows nothing. The report as JSON is linked at its foot.
  */
-export function ReportPage({
-  report,
-  standing,
-  peers,
-  cost,
-}: {
-  readonly report: StoredReport;
-  readonly standing: Standing;
-  readonly peers: Peers;
-  readonly cost: CostRead;
-}) {
+export function ReportPage({ report, standing, peers, cost }: ReportPageProps) {
   const { score } = report;
 
   return (
@@ -391,12 +388,16 @@ export function ReportPage({
   );
 }
 
+interface NoReportProps {
+  readonly repo: string;
+}
+
 /**
  * A repo with no stored report: says so, and gives the command that scores it on the visitor's own
  * machine, which reads its runs with their own `gh` sign-in, then the same command with `--submit`,
  * which sends a public repo's report to ci-doctor-db, where this site's reports come from.
  */
-export function NoReport({ repo }: { readonly repo: string }) {
+export function NoReport({ repo }: NoReportProps) {
   return (
     <SitePage>
       <div className="flex flex-col items-start gap-4 pt-16">

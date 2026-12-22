@@ -114,8 +114,12 @@ const meaningOf: ReadonlyMap<FeatureKey, { readonly name: string; readonly means
     FEATURE_MEANINGS.map(({ key, name, means }) => [key, { name, means: means.replace(/`/g, '') }]),
   );
 
+interface GroupMeaningProps {
+  readonly group: NeedGroup;
+}
+
 /** What a group's columns claim, behind its head's information button. */
-function GroupMeaning({ group }: { readonly group: NeedGroup }) {
+function GroupMeaning({ group }: GroupMeaningProps) {
   if (group === 'bills')
     return (
       <>
@@ -184,17 +188,16 @@ function Box() {
   );
 }
 
+interface NeedsProps {
+  readonly asked: ReadonlyArray<Need>;
+  readonly onAsk: (asked: ReadonlyArray<Need>) => void;
+}
+
 /**
  * The needs a visitor can ask of a provider, as toggles in the table's groups. Each says how many
  * providers would be left with it asked too, and one that would leave none can't be pressed.
  */
-function Needs({
-  asked,
-  onAsk,
-}: {
-  readonly asked: ReadonlyArray<Need>;
-  readonly onAsk: (asked: ReadonlyArray<Need>) => void;
-}) {
+function Needs({ asked, onAsk }: NeedsProps) {
   const left = leftWith(asked);
 
   return (
@@ -263,8 +266,12 @@ const sortsBy = (sort: Sort, by: 'price' | 'repos' | 'name', onSort: (sort: Sort
   rowSpan: by === 'price' ? 1 : 2,
 });
 
+interface BilledProps {
+  readonly runner: Runner;
+}
+
 /** How a provider bills a job's time: by the second in ink, the good answer, or by the minute. */
-function Billed({ runner }: { readonly runner: Runner }) {
+function Billed({ runner }: BilledProps) {
   if (runner.billedBy === undefined) return <AnswerMark answer="unknown" />;
 
   return (
@@ -277,22 +284,7 @@ function Billed({ runner }: { readonly runner: Runner }) {
 /** The highest price in the catalogue, the scale every price's bar is drawn against. */
 const dearest = Math.max(...runners.map((runner) => runner.usdAt4 ?? 0));
 
-/**
- * One provider's row: a box that picks it to compare; its mark and name, leading to its page, and
- * GitHub's own named as what the others are set against; its price over a bar against the
- * dearest, and how it bills; a mark for each answer; and the scored repos on it. A column a
- * filter asks for is tinted down the table. The lowest price and the most repos among the rows
- * shown are drawn as selected cells.
- */
-function RunnerLine({
-  runner,
-  repos,
-  asked,
-  best,
-  picked,
-  full,
-  onPick,
-}: {
+interface RunnerLineProps {
   readonly runner: Runner;
   readonly repos: number;
   readonly asked: ReadonlyArray<Need>;
@@ -302,7 +294,16 @@ function RunnerLine({
   /** True once as many are picked as go side by side, so no more can be. */
   readonly full: boolean;
   readonly onPick: (picked: boolean) => void;
-}) {
+}
+
+/**
+ * One provider's row: a box that picks it to compare; its mark and name, leading to its page, and
+ * GitHub's own named as what the others are set against; its price over a bar against the
+ * dearest, and how it bills; a mark for each answer; and the scored repos on it. A column a
+ * filter asks for is tinted down the table. The lowest price and the most repos among the rows
+ * shown are drawn as selected cells.
+ */
+function RunnerLine({ runner, repos, asked, best, picked, full, onPick }: RunnerLineProps) {
   return (
     <TableRow className="group/row">
       <ProviderCell runner={runner} picked={picked} full={full} onPick={onPick} />
@@ -367,8 +368,13 @@ function RunnerLine({
   );
 }
 
+interface GroupHeadProps {
+  readonly span: number;
+  readonly group: NeedGroup;
+}
+
 /** A group's name over its columns, in the words' sans, with what its columns claim a press away. */
-function GroupHead({ span, group }: { readonly span: number; readonly group: NeedGroup }) {
+function GroupHead({ span, group }: GroupHeadProps) {
   return (
     <th
       colSpan={span}
@@ -402,14 +408,13 @@ function Sources() {
   );
 }
 
-/** The table's bar: how many providers it shows, and what's picked to compare. */
-function TableAction({
-  view,
-  onView,
-}: {
+interface TableActionProps {
   readonly view: View;
   readonly onView: (view: View) => void;
-}) {
+}
+
+/** The table's bar: how many providers it shows, and what's picked to compare. */
+function TableAction({ view, onView }: TableActionProps) {
   const { asked, picked } = view;
 
   return (
@@ -449,6 +454,12 @@ function TableAction({
 const underlined =
   'relative after:absolute after:inset-x-0 after:-bottom-px after:h-[1.5px] after:bg-foreground after:opacity-0 after:transition-opacity data-active:after:opacity-100';
 
+interface RunnersPageProps {
+  readonly counts: RunnersRead['counts'];
+  readonly view: View;
+  readonly onView: (view: View) => void;
+}
+
 /**
  * The Runners page: every provider ci-doctor knows, in two tabs. Pricing & features, the usual
  * one, is a table in a card, a row each and a tick a feature, the cheapest at 4 vCPUs of Linux
@@ -459,15 +470,7 @@ const underlined =
  * provider's name leads to its own page. Everything but the repos on each and the medians comes
  * from the scorer's catalogue, so the table and a report's cost can't disagree.
  */
-export function RunnersPage({
-  counts,
-  view,
-  onView,
-}: {
-  readonly counts: RunnersRead['counts'];
-  readonly view: View;
-  readonly onView: (view: View) => void;
-}) {
+export function RunnersPage({ counts, view, onView }: RunnersPageProps) {
   const { tab, asked, sort, picked, side } = view;
   const left = meeting(asked);
   const shown = inOrder(left, sort, counts);

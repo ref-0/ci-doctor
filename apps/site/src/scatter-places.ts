@@ -56,6 +56,10 @@ const nameBox = ({ cx, cy }: Spot, width: number, side: Placed): Box => {
   return { ...over, top: cy + NAME_LIFT, bottom: cy + NAME_LIFT + NAME_HEIGHT };
 };
 
+interface DotBox extends Box {
+  readonly key: string;
+}
+
 /**
  * Where each shown name goes, in `spots`' order, the first placed first: on the side it prefers,
  * else the other, else below or above it, so long as it stays inside the plot's `width` and
@@ -67,7 +71,7 @@ export const placeNames = (
   width: number,
   height: number,
 ): ReadonlyMap<string, Side> => {
-  const dots = spots.map((spot): Box & { readonly key: string } => ({
+  const dots = spots.map((spot): DotBox => ({
     key: spot.key,
     left: spot.cx - DOT_REACH,
     right: spot.cx + DOT_REACH,

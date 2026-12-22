@@ -31,17 +31,21 @@ export type CompareRead =
   | { readonly kind: 'compare'; readonly entries: ReadonlyArray<CompareEntry> }
   | { readonly kind: 'invalid' };
 
+interface NamedRepos {
+  readonly kind: 'repos';
+  readonly repos: ReadonlyArray<string>;
+}
+
+interface InvalidRepos {
+  readonly kind: 'invalid';
+}
+
 /**
  * The repos `/compare/<owner>/<repo>/<owner>/<repo>[/<owner>/<repo>]` names: undefined for a path
  * outside `/compare`, and invalid for an odd count of segments, fewer than 2 repos or more than
  * 3, or one repo named twice in any case.
  */
-export const compareRepos = (
-  pathname: string,
-):
-  | { readonly kind: 'repos'; readonly repos: ReadonlyArray<string> }
-  | { readonly kind: 'invalid' }
-  | undefined => {
+export const compareRepos = (pathname: string): NamedRepos | InvalidRepos | undefined => {
   if (pathname !== '/compare' && !pathname.startsWith('/compare/')) return undefined;
 
   const segments = pathname.slice('/compare/'.length).split('/');

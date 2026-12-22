@@ -14,21 +14,19 @@ const TALLEST = 112;
 /** The sentence a chart's title is, with its first letter capital. */
 const capital = (words: string) => `${words.charAt(0).toUpperCase()}${words.slice(1)}`;
 
+interface WhereYouStandProps {
+  readonly report: StoredReport;
+  readonly standing: Standing;
+  readonly peers: Peers;
+}
+
 /**
  * Where you stand: its title says how this repo's PR wait p50 ranks among the scored repos of its
  * size, then those repos as a histogram of their waits, slowest on the left and fastest on the
  * right, each bar counted, the
  * bar this repo falls in drawn in its score's colour and marked "you". A repo with no wait, or among too few of its size, draws nothing.
  */
-export function WhereYouStand({
-  report,
-  standing,
-  peers,
-}: {
-  readonly report: StoredReport;
-  readonly standing: Standing;
-  readonly peers: Peers;
-}) {
+export function WhereYouStand({ report, standing, peers }: WhereYouStandProps) {
   const { score, wait } = report;
   const stands = standingWords(standing, report.size);
   if (score === null || wait.p50 === null || stands === undefined || peers.waits.length < FEWEST)

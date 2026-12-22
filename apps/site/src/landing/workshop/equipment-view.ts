@@ -15,13 +15,23 @@ export interface EquipmentFrame {
   readonly wide?: number;
 }
 
+interface Lens {
+  readonly aspect: number;
+  readonly fov: number;
+}
+
+interface RestView {
+  readonly position: Vector3;
+  readonly target: Vector3;
+}
+
 /** Shoot along the machine's own axes, leaving the visitor's drag free to orbit it.
  * The hauler hands off its box beyond the wide shot. Ease back there as it leaves. */
 export const equipmentEye = (
   frame: EquipmentFrame,
-  { aspect, fov }: { readonly aspect: number; readonly fov: number },
+  { aspect, fov }: Lens,
   orbit: number,
-  rest: { readonly position: Vector3; readonly target: Vector3 },
+  rest: RestView,
 ) => {
   const { at, pitch, turn } = frame;
   const distance =

@@ -75,8 +75,12 @@ const tableMinutes = (minutes: number | null) => (minutes === null ? '–' : min
 /** A part's points for the table, or a dash for none. */
 const tablePoints = (points: number | null) => (points === null ? '–' : `${points}`);
 
+interface TrendWordsProps {
+  readonly trend: Trend | undefined;
+}
+
 /** A row's wait trend: its change and since when, or a dash for a repo with one report. */
-function TrendWords({ trend }: { readonly trend: Trend | undefined }) {
+function TrendWords({ trend }: TrendWordsProps) {
   if (trend === undefined)
     return (
       <span className="text-muted-foreground">
@@ -93,23 +97,20 @@ function TrendWords({ trend }: { readonly trend: Trend | undefined }) {
   );
 }
 
-/**
- * One ranked repo: its rank, its name linking to its report and to GitHub, its main language, its
- * score in its colour, and, on a wide screen, a column each for its wait, parts, lines and trend.
- * On a narrower one, its wait, parts and trend go on lines under its name.
- */
-function BoardLine({
-  row,
-  sort,
-  trends,
-  linkRef,
-}: {
+interface BoardLineProps {
   readonly row: RankedRow;
   readonly sort: SortKey;
   readonly trends: boolean;
   /** The fold's ref for this row, on its link, where focus lands when a press shows it. */
   readonly linkRef: RefCallback<HTMLElement> | undefined;
-}) {
+}
+
+/**
+ * One ranked repo: its rank, its name linking to its report and to GitHub, its main language, its
+ * score in its colour, and, on a wide screen, a column each for its wait, parts, lines and trend.
+ * On a narrower one, its wait, parts and trend go on lines under its name.
+ */
+function BoardLine({ row, sort, trends, linkRef }: BoardLineProps) {
   const trend = trendOf(row);
   const part = sort === 'score' || sort === 'wait' ? undefined : sort;
 
@@ -209,14 +210,13 @@ const columns: ReadonlyArray<{
   { key: 'efficiency', order: 'descending' },
 ];
 
-/** The board's table: its first rows, then the rest a press away, through `@ref0/ui`'s fold. */
-function BoardTable({
-  ranked,
-  sort,
-}: {
+interface BoardTableProps {
   readonly ranked: ReadonlyArray<RankedRow>;
   readonly sort: SortKey;
-}) {
+}
+
+/** The board's table: its first rows, then the rest a press away, through `@ref0/ui`'s fold. */
+function BoardTable({ ranked, sort }: BoardTableProps) {
   const fold = useFold(ranked, { show: FIRST_ROWS, page: ranked.length, noun: 'repos' });
   const trends = ranked.some((row) => trendOf(row) !== undefined);
   const sorted = (key: SortKey, order: 'descending' | 'ascending') =>
@@ -273,14 +273,13 @@ function BoardTable({
   );
 }
 
-/** A language's mark and name, and how many repos it is, as the filter lists it. */
-function LanguageChoice({
-  language,
-  count,
-}: {
+interface LanguageChoiceProps {
   readonly language: string;
   readonly count?: number;
-}) {
+}
+
+/** A language's mark and name, and how many repos it is, as the filter lists it. */
+function LanguageChoice({ language, count }: LanguageChoiceProps) {
   return (
     <span className="flex items-center gap-1.5">
       <LanguageIcon language={language} />
@@ -292,25 +291,20 @@ function LanguageChoice({
   );
 }
 
-/**
- * The board's three controls, each a small Select: its size class, with how many repos each
- * ranks, its main language and its order.
- */
-function Controls({
-  rows,
-  counts,
-  size,
-  sort,
-  language,
-  onView,
-}: {
+interface ControlsProps {
   readonly rows: ReadonlyArray<BoardRow>;
   readonly counts: ReadonlyMap<Size, number>;
   readonly size: Size;
   readonly sort: SortKey;
   readonly language: string | undefined;
   readonly onView: (view: BoardView) => void;
-}) {
+}
+
+/**
+ * The board's three controls, each a small Select: its size class, with how many repos each
+ * ranks, its main language and its order.
+ */
+function Controls({ rows, counts, size, sort, language, onView }: ControlsProps) {
   const languages = languagesOf(rows, size, language);
 
   return (
@@ -398,8 +392,13 @@ function Controls({
   );
 }
 
+interface BoardNotesProps {
+  readonly board: Board;
+  readonly cohort: string;
+}
+
 /** What the board leaves out, and what its trend counts, in a line each. */
-function BoardNotes({ board, cohort }: { readonly board: Board; readonly cohort: string }) {
+function BoardNotes({ board, cohort }: BoardNotesProps) {
   const { ranked, unscored } = board;
   const before = ranked.filter((row) => trendOf(row) !== undefined).length;
 
@@ -422,16 +421,14 @@ function BoardNotes({ board, cohort }: { readonly board: Board; readonly cohort:
   );
 }
 
-/** A board with no ranked repo: what belongs here, and the way to every language where one is asked. */
-function NoneRanked({
-  cohort,
-  language,
-  onEvery,
-}: {
+interface NoneRankedProps {
   readonly cohort: string;
   readonly language: string | undefined;
   readonly onEvery: () => void;
-}) {
+}
+
+/** A board with no ranked repo: what belongs here, and the way to every language where one is asked. */
+function NoneRanked({ cohort, language, onEvery }: NoneRankedProps) {
   return (
     <div className="flex flex-col items-start gap-3 py-6">
       <p className="text-body-m">No {cohort} repos ranked yet.</p>
@@ -447,6 +444,13 @@ function NoneRanked({
   );
 }
 
+interface LeaderboardPageProps {
+  readonly rows: ReadonlyArray<BoardRow>;
+  readonly tiles: TileStats | null;
+  readonly view: BoardView;
+  readonly onView: (view: BoardView) => void;
+}
+
 /**
  * The Scores page: its header, then one panel with a field that opens any public repo's report,
  * or the CLI command that scores one on the visitor's machine; then How it works, its words and Learn more
@@ -455,17 +459,7 @@ function NoneRanked({
  * score, filtered by main language and ordered as the page's address asks, a Select for each,
  * the size's listing how many repos each class ranks, with how many it leaves out and why.
  */
-export function LeaderboardPage({
-  rows,
-  tiles,
-  view,
-  onView,
-}: {
-  readonly rows: ReadonlyArray<BoardRow>;
-  readonly tiles: TileStats | null;
-  readonly view: BoardView;
-  readonly onView: (view: BoardView) => void;
-}) {
+export function LeaderboardPage({ rows, tiles, view, onView }: LeaderboardPageProps) {
   const counts = classCounts(rows);
   const size = view.size ?? openingSize(rows);
   const sort = view.sort ?? 'score';

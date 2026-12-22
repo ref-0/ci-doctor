@@ -2,6 +2,11 @@ import { env } from 'cloudflare:workers';
 
 import type { Adoption, HistoryRead, HistoryReport } from './history';
 
+interface RepoRow {
+  repo: string;
+  language: string | null;
+}
+
 /** `repo`'s own name and newest report's language, named in any case, or none stored. */
 const repoRow = async (repo: string) =>
   await env.DB.prepare(
@@ -10,7 +15,7 @@ const repoRow = async (repo: string) =>
      WHERE repos.repo = ?1 COLLATE NOCASE`,
   )
     .bind(repo)
-    .first<{ repo: string; language: string | null }>();
+    .first<RepoRow>();
 
 /** Every stored report of `repo`, by its own name, oldest first: what its history is drawn from. */
 const reportRows = async (repo: string) =>

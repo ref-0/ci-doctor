@@ -35,8 +35,12 @@ export const findingsWords = ({ scored, findings }: FindingsRead) =>
     ? 'What the stored CI reports show, once there are scored repos to count.'
     : `${countOf(findings.length, 'claim', 'claims')} about CI, counted from ${countOf(scored, 'scored repo', 'scored repos')}' newest reports, each with the SQL that reads it.`;
 
+interface CountedProps {
+  readonly finding: Finding;
+}
+
 /** How a finding was counted: the SQL over D1's tables that read its rows, folded until asked. */
-function Counted({ finding }: { readonly finding: Finding }) {
+function Counted({ finding }: CountedProps) {
   return (
     <Collapsible className="flex flex-col gap-3">
       <CollapsibleTrigger className="-mx-1 flex w-fit items-center gap-2 rounded-sm px-1 text-body-s text-muted-foreground outline-none hover:text-foreground focus-visible:outline-[1.5px] focus-visible:outline-ring focus-visible:outline-solid">
@@ -50,11 +54,16 @@ function Counted({ finding }: { readonly finding: Finding }) {
   );
 }
 
+interface FindingCardProps {
+  readonly finding: Finding;
+  readonly read: string;
+}
+
 /**
  * One finding as a card: its claim as the title, what the figure shows, the figure, a note where
  * there's one, its count and when it was read, then its SQL, folded.
  */
-function FindingCard({ finding, read }: { readonly finding: Finding; readonly read: string }) {
+function FindingCard({ finding, read }: FindingCardProps) {
   return (
     <ReportCard
       id={finding.id}
@@ -82,18 +91,17 @@ function FindingCard({ finding, read }: { readonly finding: Finding; readonly re
   );
 }
 
+interface FindingsPageProps {
+  readonly read: FindingsRead;
+  readonly tiles: TileStats | null;
+}
+
 /**
  * The Scores page's Findings tab: what the stored reports show, led by each measure's tile, then each claim
  * computed from D1 as the page is asked for, its heading the claim, its figure, its count and
  * cohort, the date read, and the SQL that read it. With no scored repos yet, it says so.
  */
-export function FindingsPage({
-  read,
-  tiles,
-}: {
-  readonly read: FindingsRead;
-  readonly tiles: TileStats | null;
-}) {
+export function FindingsPage({ read, tiles }: FindingsPageProps) {
   const span = spanWords(read.from, read.to);
 
   return (

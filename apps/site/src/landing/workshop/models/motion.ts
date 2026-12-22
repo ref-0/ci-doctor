@@ -1034,6 +1034,19 @@ const glance = (
   look.y = battery ? 0 : ease(look.y, MathUtils.clamp(y, -0.78, 0.78), 27, seconds);
 };
 
+interface PoseFrame {
+  readonly now: number;
+  readonly seconds: number;
+  readonly still: boolean;
+  readonly glanceAt: Vector3 | null;
+  readonly beats: number | null;
+  readonly aside?: Aside | null;
+  readonly capture?: CatchPose | null;
+  readonly partner?: Vec | null;
+  readonly halt?: Halt | null;
+  readonly aloft?: Aloft | null;
+}
+
 /**
  * Poses a robot's model for this frame: where it stands or flies, which way it faces or tumbles,
  * its limbs and head for its motion, its glance, its antenna's swing, its hop and squash, and the
@@ -1058,18 +1071,7 @@ export const poseRobot = (
     partner = null,
     halt = null,
     aloft = null,
-  }: {
-    readonly now: number;
-    readonly seconds: number;
-    readonly still: boolean;
-    readonly glanceAt: Vector3 | null;
-    readonly beats: number | null;
-    readonly aside?: Aside | null;
-    readonly capture?: CatchPose | null;
-    readonly partner?: Vec | null;
-    readonly halt?: Halt | null;
-    readonly aloft?: Aloft | null;
-  },
+  }: PoseFrame,
 ) => {
   const { position } = robot.body;
   model.root.position.set(position.x, position.y, position.z);

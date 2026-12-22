@@ -35,15 +35,18 @@ const code = (text: string): Piece => ({ text, code: true });
 const graphsChapter =
   'https://github.com/ref-0/ci-doctor/blob/main/docs/pages/21-optimize-all-of-your-graphs.md';
 
+interface GraphName {
+  readonly name: string;
+  readonly about: string;
+  readonly anchor: string;
+}
+
 /**
  * Each graph the page shows, most telling first: its title, what to look at in it, and the heading
  * of the guide's chapter on graphs that says how to fix it. Layers aren't here: they can't be read
  * from outside the repo, so they'd only say to run a script.
  */
-export const graphNames = new Map<
-  GraphKey,
-  { readonly name: string; readonly about: string; readonly anchor: string }
->([
+export const graphNames = new Map<GraphKey, GraphName>([
   [
     'jobs',
     {
@@ -409,15 +412,14 @@ const jobsSummary = ({ jobs }: Graphs) => {
   };
 };
 
+interface GraphSummary {
+  readonly meta?: string;
+  readonly empty?: ReadonlyArray<Piece>;
+  readonly line?: ReadonlyArray<Piece>;
+}
+
 /** The summaries, by graph. */
-const summaries = new Map<
-  GraphKey,
-  (graphs: Graphs) => {
-    readonly meta?: string;
-    readonly empty?: ReadonlyArray<Piece>;
-    readonly line?: ReadonlyArray<Piece>;
-  }
->([
+const summaries = new Map<GraphKey, (graphs: Graphs) => GraphSummary>([
   ['packages', packagesSummary],
   ['exports', exportsSummary],
   ['tasks', tasksSummary],

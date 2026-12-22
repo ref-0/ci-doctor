@@ -1,18 +1,17 @@
 import { Button, Tooltip, TooltipContent, TooltipTrigger } from '@ref0/ui';
 import { MutedIcon, SoundIcon } from '@ref0/ui/icons';
 
+interface SoundButtonProps {
+  readonly on: boolean;
+  readonly turn: (on: boolean) => void;
+}
+
 /**
  * The workshop's sound, `on` or off, as an ink button at the bottom right of the workshop's stage,
  * where it stays as the page scrolls, level with Enter the workshop at its middle. `turn` turns it
  * on or off.
  */
-export function SoundButton({
-  on,
-  turn,
-}: {
-  readonly on: boolean;
-  readonly turn: (on: boolean) => void;
-}) {
+export function SoundButton({ on, turn }: SoundButtonProps) {
   return (
     <Tooltip>
       <TooltipTrigger

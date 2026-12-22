@@ -176,6 +176,26 @@ const varied = () => 1 + (Math.random() - 0.5) * 0.17;
 /** A note's frequency, from its number of semitones above A4. */
 const note = (semitones: number) => 440 * 2 ** (semitones / 12);
 
+interface Tone {
+  readonly type?: OscillatorType;
+  readonly from: number;
+  readonly to?: number;
+  readonly seconds: number;
+  readonly level: number;
+  readonly after?: number;
+  readonly filter?: number;
+  readonly wobble?: number;
+}
+
+interface Hiss {
+  readonly filter: BiquadFilterType;
+  readonly frequency: number;
+  readonly seconds: number;
+  readonly level: number;
+  readonly after?: number;
+  readonly q?: number;
+}
+
 /**
  * The workshop's sounds, not yet made: they start the first time the visitor turns them on.
  * `radioAt` is how far across the bench the radio stands, its music panned from there.
@@ -319,25 +339,7 @@ export const soundsOf = (radioAt: number): Sounds => {
    */
   const blip = (
     x: number,
-    {
-      type = 'sine',
-      from,
-      to = from,
-      seconds,
-      level,
-      after = 0,
-      filter = 6000,
-      wobble = 0,
-    }: {
-      readonly type?: OscillatorType;
-      readonly from: number;
-      readonly to?: number;
-      readonly seconds: number;
-      readonly level: number;
-      readonly after?: number;
-      readonly filter?: number;
-      readonly wobble?: number;
-    },
+    { type = 'sine', from, to = from, seconds, level, after = 0, filter = 6000, wobble = 0 }: Tone,
   ) => {
     const into = out(x);
     if (context === null || into === null) return;
@@ -372,24 +374,7 @@ export const soundsOf = (radioAt: number): Sounds => {
   };
 
   /** A burst of noise through a filter, rising quickly and dying away, starting `after` seconds from now. */
-  const hiss = (
-    x: number,
-    {
-      filter,
-      frequency,
-      seconds,
-      level,
-      after = 0,
-      q = 0.8,
-    }: {
-      readonly filter: BiquadFilterType;
-      readonly frequency: number;
-      readonly seconds: number;
-      readonly level: number;
-      readonly after?: number;
-      readonly q?: number;
-    },
-  ) => {
+  const hiss = (x: number, { filter, frequency, seconds, level, after = 0, q = 0.8 }: Hiss) => {
     const into = out(x);
     if (context === null || noise === null || into === null) return;
 
