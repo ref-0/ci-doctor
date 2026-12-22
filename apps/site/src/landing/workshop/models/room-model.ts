@@ -362,11 +362,17 @@ const windowOf = (materials: Materials, x: number, glass: Material, { wall }: Ro
   ]);
 };
 
+interface PipeRun {
+  readonly y: number;
+  readonly radius: number;
+  readonly out: number;
+}
+
 /** A pipe along the back wall, across its whole width, with flanges at its joints and brackets holding it off the wall. */
 const pipeOf = (
   materials: Materials,
   paint: Material,
-  { y, radius, out }: { readonly y: number; readonly radius: number; readonly out: number },
+  { y, radius, out }: PipeRun,
   places: RoomPlaces,
 ) => {
   const { wall } = places;
@@ -454,11 +460,15 @@ const hatchOf = (materials: Materials, stripes: Material, { wall, belt, hatch }:
   ]);
 };
 
+interface RoomSides {
+  readonly x: number;
+}
+
 /** Paints the room's canvases in the given inks: the back wall's face, and its pipe. */
 const paintRoom = (
   room: Pick<Room, 'face' | 'paint'>,
   inks: Inks,
-  sides: { readonly x: number },
+  sides: RoomSides,
   coating: CanvasTexture,
 ) => {
   drawWall(room.face.context, inks, coating, {
@@ -472,6 +482,11 @@ const paintRoom = (
   room.paint.color.set(inks.primary);
 };
 
+interface RoomLight {
+  readonly day: number;
+  readonly wall: number;
+}
+
 /**
  * Lights the room for the time of day, `day` 1 at noon and 0 at night, and its work lamps' `wall`
  * circuit, 0 off to 1 on: by day, warm sunlight falls through the windows in long shafts, dust
@@ -479,10 +494,7 @@ const paintRoom = (
  * lights, a faint cool moonlight falls through them, and the work lamps, when on, light the wall
  * round them.
  */
-export const lightRoom = (
-  room: Room,
-  { day, wall }: { readonly day: number; readonly wall: number },
-) => {
+export const lightRoom = (room: Room, { day, wall }: RoomLight) => {
   const tint: unknown = room.light.uniforms['tint']?.value;
   if (tint instanceof Color) tint.copy(moonlight).lerp(sunlight, day);
   shine(room.light, 0.05 + day * 0.2);

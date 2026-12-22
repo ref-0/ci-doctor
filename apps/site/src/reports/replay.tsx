@@ -53,16 +53,14 @@ const shownBy = (part: Stretch | null, now: number | null): Stretch | null => {
   return { from: part.from, to: Math.min(part.to, now) };
 };
 
-/** One bar's part, placed on its track. */
-function Part({
-  part,
-  span,
-  className,
-}: {
+interface PartProps {
   readonly part: Stretch | null;
   readonly span: number;
   readonly className: string;
-}) {
+}
+
+/** One bar's part, placed on its track. */
+function Part({ part, span, className }: PartProps) {
   if (part === null) return null;
 
   return (
@@ -116,16 +114,14 @@ const placeStyle = (place: Place, row: ReplayRow, span: number) => {
   return { right: `calc(${at(span - row.ends, span)} + 4px)` };
 };
 
-/** A path row's duration, beside its bar where there's room for it. */
-function Duration({
-  row,
-  span,
-  track,
-}: {
+interface DurationProps {
   readonly row: ReplayRow;
   readonly span: number;
   readonly track: number;
-}) {
+}
+
+/** A path row's duration, beside its bar where there's room for it. */
+function Duration({ row, span, track }: DurationProps) {
   const { words, place } = durationPlace(row, span, track);
 
   return (
@@ -141,16 +137,7 @@ function Duration({
   );
 }
 
-/** One job's row: its name, and its bar's parts on the minutes axis as far as `now`. */
-function Row({
-  row,
-  span,
-  now,
-  ticks,
-  track,
-  pointed,
-  onPoint,
-}: {
+interface RowProps {
   readonly row: ReplayRow;
   readonly span: number;
   readonly now: number | null;
@@ -158,7 +145,10 @@ function Row({
   readonly track: number;
   readonly pointed: boolean;
   readonly onPoint: () => void;
-}) {
+}
+
+/** One job's row: its name, and its bar's parts on the minutes axis as far as `now`. */
+function Row({ row, span, now, ticks, track, pointed, onPoint }: RowProps) {
   const waiting = shownBy(row.waiting, now);
   const ended = now === null || now >= row.ends;
 
@@ -219,20 +209,16 @@ function Row({
   );
 }
 
-/** The minutes axis: its ticks, the last saying its unit, and while it plays, the time. */
-function Axis({
-  span,
-  ticks,
-  now,
-  jobs,
-  axis,
-}: {
+interface AxisProps {
   readonly span: number;
   readonly ticks: ReadonlyArray<number>;
   readonly now: number | null;
   readonly jobs: number;
   readonly axis: RefObject<HTMLSpanElement | null>;
-}) {
+}
+
+/** The minutes axis: its ticks, the last saying its unit, and while it plays, the time. */
+function Axis({ span, ticks, now, jobs, axis }: AxisProps) {
   return (
     <div
       aria-hidden
@@ -267,8 +253,12 @@ function Axis({
   );
 }
 
+interface ReplayDataProps {
+  readonly replay: ReplayData;
+}
+
 /** The legend: each part the run's bars hold, the wait on a slowest leg, and the path's mark. */
-function Legend({ replay }: { readonly replay: ReplayData }) {
+function Legend({ replay }: ReplayDataProps) {
   const keys = partKeys.filter((key) => replay.rows.some((row) => row[key] !== null));
 
   return (
@@ -348,15 +338,19 @@ const actWords = (playing: boolean, now: number | null) => {
   return now === null ? 'Replay' : 'Play';
 };
 
+interface ReplayProps {
+  readonly report: StoredReport;
+}
+
 /** Replay a PR run: one sampled run's jobs on a timeline, played back. */
-export function Replay({ report }: { readonly report: StoredReport }) {
+export function Replay({ report }: ReplayProps) {
   const replay = useMemo(() => replayOf(report.jobGraph), [report.jobGraph]);
   if (replay === undefined) return null;
 
   return <ReplayRun replay={replay} />;
 }
 
-function ReplayRun({ replay }: { readonly replay: ReplayData }) {
+function ReplayRun({ replay }: ReplayDataProps) {
   const span = Math.max(replay.spanMin, 0.1);
   const ticks = useMemo(() => ticksOf(span), [span]);
   const { now, playing, speed, setSpeed, press } = usePlayback(span);

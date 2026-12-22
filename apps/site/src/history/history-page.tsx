@@ -37,14 +37,13 @@ const signalWords = new Map([
   ['mention', 'commit or PR mentioning ci-doctor'],
 ]);
 
-/** A score in its colour, mono, or a dash for an unscored report. */
-function ScoreFigure({
-  score,
-  className,
-}: {
+interface ScoreFigureProps {
   readonly score: number | null;
   readonly className?: string;
-}) {
+}
+
+/** A score in its colour, mono, or a dash for an unscored report. */
+function ScoreFigure({ score, className }: ScoreFigureProps) {
   if (score === null) return <span className="font-mono text-muted-foreground">–</span>;
 
   return (
@@ -61,8 +60,12 @@ function ScoreFigure({
 const minutesFigure = (minutes: number | null) =>
   minutes === null ? '–' : `${Math.round(minutes * 10) / 10}`;
 
+interface AdoptionMarkProps {
+  readonly adoption: ReadonlyArray<Adoption>;
+}
+
 /** The first adoption sign, flagged, with when it was first seen and its evidence; nothing without one. */
-function AdoptionMark({ adoption }: { readonly adoption: ReadonlyArray<Adoption> }) {
+function AdoptionMark({ adoption }: AdoptionMarkProps) {
   const first = adoption[0];
   if (first === undefined) return null;
 
@@ -77,8 +80,13 @@ function AdoptionMark({ adoption }: { readonly adoption: ReadonlyArray<Adoption>
   );
 }
 
+interface SideProps {
+  readonly label: string;
+  readonly report: HistoryReport;
+}
+
 /** One side of the before and after: its date, score and PR wait p50. */
-function Side({ label, report }: { readonly label: string; readonly report: HistoryReport }) {
+function Side({ label, report }: SideProps) {
   return (
     <InsetTile className="flex flex-1 flex-col gap-3 p-4">
       <span className="flex items-baseline justify-between gap-2">
@@ -103,8 +111,12 @@ function Side({ label, report }: { readonly label: string; readonly report: Hist
   );
 }
 
+interface ChangeProps {
+  readonly change: BeforeAfter;
+}
+
 /** What the before and after comes to, on its pill: "**4.1×** faster", or about the same. */
-function Verdict({ change }: { readonly change: BeforeAfter }) {
+function Verdict({ change }: ChangeProps) {
   return (
     <span className="rounded-sm bg-card px-2.5 py-1 text-body-s whitespace-nowrap inset-ring inset-ring-border">
       {change.kind === 'same' ? (
@@ -118,8 +130,12 @@ function Verdict({ change }: { readonly change: BeforeAfter }) {
   );
 }
 
+interface SavedProps {
+  readonly saved: number;
+}
+
 /** The minutes a PR waits less, or more, in words with its figure in ink, or that it waits the same. */
-function Saved({ saved }: { readonly saved: number }) {
+function Saved({ saved }: SavedProps) {
   const shown = Math.round(Math.abs(saved) * 10) / 10;
   if (shown === 0) return <span>No change in PR wait p50</span>;
 
@@ -135,7 +151,7 @@ function Saved({ saved }: { readonly saved: number }) {
  * The first measured date against the latest, the history card's words: both sides, the pill
  * saying how many times faster, then the days between and the PR wait p50 saved per PR.
  */
-function BeforeAndAfter({ change }: { readonly change: BeforeAfter }) {
+function BeforeAndAfter({ change }: ChangeProps) {
   return (
     <ReportCard
       id="before-after"
@@ -160,8 +176,12 @@ function BeforeAndAfter({ change }: { readonly change: BeforeAfter }) {
   );
 }
 
+interface ReportListProps {
+  readonly reports: ReadonlyArray<HistoryReport>;
+}
+
 /** Every stored report, oldest first: its date, score, waits and runs, and what it changed. */
-function ReportList({ reports }: { readonly reports: ReadonlyArray<HistoryReport> }) {
+function ReportList({ reports }: ReportListProps) {
   return (
     <ReportCard
       id="reports"
@@ -211,11 +231,15 @@ function ReportList({ reports }: { readonly reports: ReadonlyArray<HistoryReport
   );
 }
 
+interface CheckedOnceProps {
+  readonly point: HistoryReport;
+}
+
 /**
  * A repo measured on one day: that check, its score and wait, and what draws the chart and the
  * before and after.
  */
-function CheckedOnce({ point }: { readonly point: HistoryReport }) {
+function CheckedOnce({ point }: CheckedOnceProps) {
   return (
     <Card className="gap-2 px-(--card-spacing)">
       <h2 className="text-h4">Measured once so far</h2>
@@ -235,23 +259,20 @@ function CheckedOnce({ point }: { readonly point: HistoryReport }) {
   );
 }
 
+interface HistoryPageProps {
+  readonly repo: string;
+  readonly language: string | null;
+  readonly reports: ReadonlyArray<HistoryReport>;
+  readonly adoption: ReadonlyArray<Adoption>;
+}
+
 /**
  * A repo's history: its name, then, measured on two days or more, its first against its latest
  * and its score and PR wait over time; measured on one, that check alone. Then every stored
  * report, with what each changed. Where the store has a sign it adopted ci-doctor, it's flagged
  * by the name, and dashed on the chart.
  */
-export function HistoryPage({
-  repo,
-  language,
-  reports,
-  adoption,
-}: {
-  readonly repo: string;
-  readonly language: string | null;
-  readonly reports: ReadonlyArray<HistoryReport>;
-  readonly adoption: ReadonlyArray<Adoption>;
-}) {
+export function HistoryPage({ repo, language, reports, adoption }: HistoryPageProps) {
   const points = pointsOf(reports);
   const change = beforeAfterOf(reports);
   const first = points[0];

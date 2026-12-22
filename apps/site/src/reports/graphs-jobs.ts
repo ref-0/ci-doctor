@@ -103,6 +103,11 @@ const siblingsOf = (key: string, job: JobNode | undefined, jobs: ReadonlyArray<J
   });
 };
 
+interface MatchedJobs {
+  readonly ids: ReadonlyArray<string>;
+  readonly guess: boolean;
+}
+
 /**
  * Each job's needs, as the jobs they are: a workflow's `needs` names job keys, not the names its
  * runs show, so each key is matched to jobs by name, then by the chain (a chain's job waits on the
@@ -111,10 +116,7 @@ const siblingsOf = (key: string, job: JobNode | undefined, jobs: ReadonlyArray<J
 export const needsOf = (jobs: ReadonlyArray<JobNode>, chain: ReadonlyArray<string>) => {
   const byId = new Map(jobs.map((job) => [job.id, job]));
   const keys = [...new Set(jobs.flatMap((job) => job.needs ?? []))];
-  const matched = new Map<
-    string,
-    { readonly ids: ReadonlyArray<string>; readonly guess: boolean }
-  >();
+  const matched = new Map<string, MatchedJobs>();
 
   for (const key of keys) {
     const named = namedBy(key, jobs);

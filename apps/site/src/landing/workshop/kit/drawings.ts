@@ -186,6 +186,11 @@ const drawBolt = (
   context.restore();
 };
 
+interface Look {
+  readonly x: number;
+  readonly y: number;
+}
+
 /**
  * Draws a robot's face on its visor's canvas: two big eyes, shaped by its face, half shut while it
  * blinks, glancing by `look` across and up, each from −1 to 1. A flat battery flashes, and
@@ -195,7 +200,7 @@ export const drawFace = (
   context: CanvasRenderingContext2D,
   face: Face,
   blink: number,
-  look: { readonly x: number; readonly y: number },
+  look: Look,
   eyes: Eyes,
   beat = 0,
 ) => {
@@ -443,11 +448,16 @@ export const drawHash = (context: CanvasRenderingContext2D, inks: Inks, hash: st
   context.restore();
 };
 
+interface Nameplate {
+  readonly words: string;
+  readonly ink: string;
+}
+
 /** A machine's name plate: its words and a thin edge in one ink, on near-black, as a lit sign. */
 export const drawNameplate = (
   context: CanvasRenderingContext2D,
   inks: Inks,
-  { words, ink }: { readonly words: string; readonly ink: string },
+  { words, ink }: Nameplate,
 ) => {
   const { width, height } = context.canvas;
   const edge = Math.round(height * 0.07);
@@ -1248,6 +1258,11 @@ export const drawFloor = (
   sealSlabs(grid);
 };
 
+interface WallLettering {
+  readonly span: number;
+  readonly words: ReadonlyArray<readonly [string, number, number, number]>;
+}
+
 /**
  * A wall's painted steel face, `span` units wide: tall panels with seams and
  * rivets, a dark kick plate at the foot topped by a hazard band, and, given `words`, stencilled
@@ -1257,13 +1272,7 @@ export const drawWall = (
   context: CanvasRenderingContext2D,
   inks: Inks,
   coating: CanvasTexture,
-  {
-    span,
-    words,
-  }: {
-    readonly span: number;
-    readonly words: ReadonlyArray<readonly [string, number, number, number]>;
-  },
+  { span, words }: WallLettering,
 ) => {
   const { width, height } = context.canvas;
   const unit = width / span;

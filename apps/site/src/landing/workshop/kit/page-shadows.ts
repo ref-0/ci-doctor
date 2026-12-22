@@ -28,6 +28,12 @@ const offBench = (bench: BenchEnds, x: number) => {
   return Math.min(1, Math.max(0, share));
 };
 
+interface CastPoint {
+  readonly x: number;
+  readonly y: number;
+  readonly z: number;
+}
+
 /**
  * Soft round shadows on the page off the bench's ends, where no lamp's shadow reaches, so a robot,
  * a drone or a thing out there stands on the page rather than floating over it. Each frame,
@@ -77,7 +83,7 @@ export const pageShadowsOf = (scene: Scene, bench: BenchEnds) => {
     begin: () => {
       used = 0;
     },
-    cast: (at: { readonly x: number; readonly y: number; readonly z: number }, radius: number) => {
+    cast: (at: CastPoint, radius: number) => {
       const off = offBench(bench, at.x);
       if (off === 0) return;
 

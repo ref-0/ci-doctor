@@ -101,15 +101,17 @@ export interface BoardView {
   readonly language?: string | undefined;
 }
 
+interface RawBoardSearch {
+  readonly size?: unknown;
+  readonly sort?: unknown;
+  readonly language?: unknown;
+}
+
 /**
  * The view a query names, keeping what names a class, an order other than the score, or a language
  * the site has a mark for, which is every main language the reports name.
  */
-export const viewOf = (search: {
-  readonly size?: unknown;
-  readonly sort?: unknown;
-  readonly language?: unknown;
-}): BoardView => {
+export const viewOf = (search: RawBoardSearch): BoardView => {
   return {
     size: sizes.find((name) => name === search.size),
     sort: sortKeys.find((key) => key !== 'score' && key === search.sort),

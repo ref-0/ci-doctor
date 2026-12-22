@@ -25,17 +25,16 @@ export const concernFill: Readonly<Record<Concern, string>> = {
   problem: 'bg-conflict',
 };
 
+interface ConcernMarkProps {
+  readonly concern: Concern;
+  readonly className?: string;
+}
+
 /**
  * A concern's mark: an amber warning for one worth watching, a red down arrow for a problem, so the
  * two differ by shape as well as colour. A screen reader hears its words.
  */
-export function ConcernMark({
-  concern,
-  className,
-}: {
-  readonly concern: Concern;
-  readonly className?: string;
-}) {
+export function ConcernMark({ concern, className }: ConcernMarkProps) {
   const Icon = concern === 'watch' ? WarnIcon : DownIcon;
 
   return (

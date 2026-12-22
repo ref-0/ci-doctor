@@ -19,6 +19,10 @@ const more = [
   { href: '/llms.txt', words: 'llms.txt for agents' },
 ] as const;
 
+interface LandingPageProps {
+  readonly play?: boolean | undefined;
+}
+
 /**
  * ci-doctor.ref0.dev's home, led by its skills: the time and money CI costs, "See it in action",
  * which plays ci-doctor fixing a slow run, open on load with `play`, and "Browse skills", which
@@ -35,7 +39,7 @@ const more = [
  * Quickstart prompt, marked `data-sill`. The headline, the subtitle and the buttons stand in front of
  * the workshop's canvas, so the burning money's smoke climbs behind them.
  */
-export function LandingPage({ play }: { readonly play?: boolean | undefined }) {
+export function LandingPage({ play }: LandingPageProps) {
   return (
     <SitePage width="wide">
       <div className="landing flex flex-col gap-20 pt-12 sm:gap-32 sm:pt-20 md:pt-[clamp(1.5rem,16svh_-_6rem,5rem)]">

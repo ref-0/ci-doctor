@@ -14,13 +14,17 @@ import { compareHref, MOST_COMPARED, swapped, typedRepo } from './compare';
 /** Where the typed repo goes: added after the rest, or in place of the repo at a place. */
 type Slot = 'add' | `${number}`;
 
+interface CompareFormProps {
+  readonly repos: ReadonlyArray<string>;
+}
+
 /**
  * Add a repo to the comparison, or swap one: a repo typed as `owner/name` or its GitHub address,
  * and where it goes, added while there's room for a third, or in place of one. Comparing opens the
  * new comparison's page; a repo already compared leaves it as it is, and anything else typed says
  * what it takes, beside the field.
  */
-export function CompareForm({ repos }: { readonly repos: ReadonlyArray<string> }) {
+export function CompareForm({ repos }: CompareFormProps) {
   const room = repos.length < MOST_COMPARED;
   const [slot, setSlot] = useState<Slot>(room ? 'add' : `${repos.length - 1}`);
   const [typed, setTyped] = useState('');

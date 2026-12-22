@@ -18,8 +18,12 @@ export function BuildAbout() {
   );
 }
 
+interface MetricAboutProps {
+  readonly metric: Metric;
+}
+
 /** What a measure is, behind the information button beside its name: Build's own words, or its meaning. */
-export function MetricAbout({ metric }: { readonly metric: Metric }) {
+export function MetricAbout({ metric }: MetricAboutProps) {
   if (metric.key === 'redisBuildSec') return <BuildAbout />;
 
   return (

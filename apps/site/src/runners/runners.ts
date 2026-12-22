@@ -457,17 +457,19 @@ export interface RunnersSearch {
 /** The string a query's value is, from JSON's text of it, or none for a list, an object or a number. */
 export const textIn = (json: string) => (/^"[^"\\]*"$/.test(json) ? json.slice(1, -1) : '');
 
+interface RawRunnersSearch {
+  readonly need?: unknown;
+  readonly sort?: unknown;
+  readonly with?: unknown;
+  readonly side?: unknown;
+}
+
 /**
  * The page's view from its query: the needs asked, the order, the providers picked, and whether
  * they're side by side, which takes two. Each is left out when it's the usual one. Anything
  * but a string names nothing, a list of strings too.
  */
-export const viewOf = (search: {
-  readonly need?: unknown;
-  readonly sort?: unknown;
-  readonly with?: unknown;
-  readonly side?: unknown;
-}): RunnersSearch => {
+export const viewOf = (search: RawRunnersSearch): RunnersSearch => {
   const need = needsOf(textIn(JSON.stringify(search.need ?? ''))).join(',');
   const sort = sortOf(textIn(JSON.stringify(search.sort ?? '')));
   const picked = picksOf(textIn(JSON.stringify(search.with ?? '')));

@@ -51,23 +51,19 @@ const choiceWords = ({ line, perVcpu }: SizeChoice) =>
 /** Minutes in words: "2.5 min", "1 min". */
 const minutesWords = (minutes: number) => `${Number(minutes.toFixed(2))} min`;
 
-/**
- * A number field whose words the visitor owns while they type, which tells the page each number
- * it reads, so "2." doesn't snap back to "2".
- */
-function NumberField({
-  label,
-  value,
-  step,
-  whole,
-  onValue,
-}: {
+interface NumberFieldProps {
   readonly label: string;
   readonly value: number;
   readonly step: number;
   readonly whole: boolean;
   readonly onValue: (value: number) => void;
-}) {
+}
+
+/**
+ * A number field whose words the visitor owns while they type, which tells the page each number
+ * it reads, so "2." doesn't snap back to "2".
+ */
+function NumberField({ label, value, step, whole, onValue }: NumberFieldProps) {
   const [words, setWords] = useState(String(value));
 
   return (
@@ -95,23 +91,19 @@ interface Theirs {
   readonly usd: number;
 }
 
-/**
- * One worked-out amount: what it's of, the provider's, and each compared provider's beside it, one
- * in words, several by where it places.
- */
-function Amount({
-  label,
-  ours,
-  theirs,
-  runner,
-  detail,
-}: {
+interface AmountProps {
   readonly label: string;
   readonly ours: number;
   readonly theirs: ReadonlyArray<Theirs>;
   readonly runner: Runner;
   readonly detail?: string | undefined;
-}) {
+}
+
+/**
+ * One worked-out amount: what it's of, the provider's, and each compared provider's beside it, one
+ * in words, several by where it places.
+ */
+function Amount({ label, ours, theirs, runner, detail }: AmountProps) {
   const [only] = theirs;
   const words =
     theirs.length > 1
@@ -142,11 +134,15 @@ function Amount({
   );
 }
 
+interface EveryPriceProps {
+  readonly runner: Runner;
+}
+
 /**
  * Every list price the catalogue holds for the provider, a row each. Past five, it's held to its
  * first rows, the last fading under a scrim with Show more, as a long prompt is.
  */
-function EveryPrice({ runner }: { readonly runner: Runner }) {
+function EveryPrice({ runner }: EveryPriceProps) {
   return (
     <section aria-labelledby="every-price" className="flex flex-col gap-2">
       <h3 id="every-price" className="flex items-center gap-2 text-body-s font-medium">
@@ -197,18 +193,15 @@ function EveryPrice({ runner }: { readonly runner: Runner }) {
   );
 }
 
-/** The pickers: a system, a size of it, and the vCPUs where the size is a price a vCPU. */
-function Pickers({
-  runner,
-  priced,
-  search,
-  onSearch,
-}: {
+interface PickersProps {
   readonly runner: Runner;
   readonly priced: Priced;
   readonly search: ProviderSearch;
   readonly onSearch: (search: ProviderSearch) => void;
-}) {
+}
+
+/** The pickers: a system, a size of it, and the vCPUs where the size is a price a vCPU. */
+function Pickers({ runner, priced, search, onSearch }: PickersProps) {
   const systems = pricedSystems(runner);
   const choices = choicesOn(runner, priced.system);
 
@@ -286,23 +279,20 @@ function Pickers({
   );
 }
 
+interface PriceCardProps {
+  readonly runner: Runner;
+  readonly compared: ReadonlyArray<Runner>;
+  readonly search: ProviderSearch;
+  readonly onSearch: (search: ProviderSearch) => void;
+}
+
 /**
  * The provider's price, worked out for the visitor: they pick a system and a size, and put in a
  * job's minutes and its runs a month; the card gives the price a minute, a job and a month, each
  * beside every compared provider's for the same size, or its nearest, billed as each bills. Every list price is
  * under it, past five held under a scrim with Show more. The picks are the page's query, so a price can be shared.
  */
-export function PriceCard({
-  runner,
-  compared,
-  search,
-  onSearch,
-}: {
-  readonly runner: Runner;
-  readonly compared: ReadonlyArray<Runner>;
-  readonly search: ProviderSearch;
-  readonly onSearch: (search: ProviderSearch) => void;
-}) {
+export function PriceCard({ runner, compared, search, onSearch }: PriceCardProps) {
   const priced = pricedOf(runner, search);
   const minutes = search.minutes ?? USUAL_MINUTES;
   const runs = search.runs ?? USUAL_RUNS;

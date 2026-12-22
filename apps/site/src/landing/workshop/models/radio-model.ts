@@ -83,6 +83,10 @@ const tunerOf = () => {
   return crisp(dial);
 };
 
+interface RadioPlace extends Spot {
+  readonly turn: number;
+}
+
 /**
  * Builds the radio where it stands, at `radio`: a gunmetal boombox with walnut cheeks on sprung
  * rubber feet, a dark face with a speaker each side in its aluminium ring, a dial's window between
@@ -91,10 +95,7 @@ const tunerOf = () => {
  * slant on a coiled lead. The meter follows the speakers' thump while it plays. What stays still
  * is baked; the cones are left to thump.
  */
-export const radioModel = (
-  materials: Materials,
-  radio: Spot & { readonly turn: number },
-): RadioModel => {
+export const radioModel = (materials: Materials, radio: RadioPlace): RadioModel => {
   const shell = new MeshPhysicalMaterial({
     ...materials.surfaces.enamel,
     color: '#293a4d',

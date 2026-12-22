@@ -34,8 +34,12 @@ const shareParts = (count: number, of: number) => [
   `${count} of ${of}`,
 ];
 
+interface CaptionProps {
+  readonly children: ReactNode;
+}
+
 /** The readout under a figure: what's pointed at, or what the figure holds. */
-function Caption({ children }: { readonly children: ReactNode }) {
+function Caption({ children }: CaptionProps) {
   return (
     <figcaption className="min-h-5 font-mono text-mono-s text-muted-foreground tabular-nums">
       {children}
@@ -46,19 +50,17 @@ function Caption({ children }: { readonly children: ReactNode }) {
 /** Where `minutes` sits across a plot, slowest on the left and fastest on the right. */
 const fromSlow = (axis: LogAxis, minutes: number) => 1 - placeOn(axis, minutes);
 
+interface MinuteTicksProps {
+  readonly axis: LogAxis;
+  readonly every?: boolean;
+  readonly className?: string;
+}
+
 /**
  * A log axis's round minutes, under a plot, the most on the left: the first reads on from its mark, the last up to it.
  * A phone keeps only the decades unless `every` says to keep them all.
  */
-function MinuteTicks({
-  axis,
-  every = false,
-  className,
-}: {
-  readonly axis: LogAxis;
-  readonly every?: boolean;
-  readonly className?: string;
-}) {
+function MinuteTicks({ axis, every = false, className }: MinuteTicksProps) {
   return (
     <div
       aria-hidden
@@ -87,11 +89,15 @@ const bands = [
   { name: '75 and up', from: 75, to: 100 },
 ] as const;
 
+interface ScoresProps {
+  readonly bins: ReadonlyArray<ScoreBin>;
+}
+
 /**
  * Scores in bars of 5 points, each in its score's colour, the bands under them with their counts.
  * Pointing at a bar names its scores and count.
  */
-function Scores({ bins }: { readonly bins: ReadonlyArray<ScoreBin> }) {
+function Scores({ bins }: ScoresProps) {
   const [pointed, setPointed] = useState<ScoreBin | undefined>(undefined);
   const most = Math.max(1, ...bins.map((bin) => bin.repos));
   const n = bins.reduce((sum, bin) => sum + bin.repos, 0);
@@ -158,8 +164,12 @@ function Scores({ bins }: { readonly bins: ReadonlyArray<ScoreBin> }) {
   );
 }
 
+interface SizeNameProps {
+  readonly range: Range;
+}
+
 /** A size class's name and count, and on a phone its median, which a wider screen sets at the row's end. */
-function SizeName({ range }: { readonly range: Range }) {
+function SizeName({ range }: SizeNameProps) {
   return (
     <span className="flex flex-col font-mono text-mono-s tabular-nums">
       <span>{range.size}</span>
@@ -169,17 +179,16 @@ function SizeName({ range }: { readonly range: Range }) {
   );
 }
 
+interface RangesProps {
+  readonly ranges: ReadonlyArray<Range>;
+  readonly thin: ReadonlyArray<{ readonly size: string; readonly n: number }>;
+}
+
 /**
  * Each size class's PR wait on one log axis of minutes, slower to faster: the middle half of its repos as a grey line, its
  * median as a blue dot and in words. A class of too few repos is named under it, not drawn.
  */
-function Ranges({
-  ranges,
-  thin,
-}: {
-  readonly ranges: ReadonlyArray<Range>;
-  readonly thin: ReadonlyArray<{ readonly size: string; readonly n: number }>;
-}) {
+function Ranges({ ranges, thin }: RangesProps) {
   const axis = minutesAxis(ranges.flatMap((range) => [range.p25, range.p75]));
 
   return (
@@ -238,20 +247,18 @@ const DOTS_HEIGHT = 320;
 /** Where a score sits up the scatter, from 0 at its foot to 1 at 100. */
 const up = (score: number) => Math.min(1, Math.max(0, score / 100));
 
+interface DotsProps {
+  readonly dots: ReadonlyArray<Dot>;
+  readonly fast: number;
+  readonly slow: number;
+}
+
 /**
  * Every repo as a dot, its PR wait p50 across on a log axis, faster to the right, and its score up, in its score's
  * colour; the fast and slow waits shaded, and the score's turns at 50 and 75 as dashed lines.
  * Pointing at a dot names its repo.
  */
-function Dots({
-  dots,
-  fast,
-  slow,
-}: {
-  readonly dots: ReadonlyArray<Dot>;
-  readonly fast: number;
-  readonly slow: number;
-}) {
+function Dots({ dots, fast, slow }: DotsProps) {
   const [pointed, setPointed] = useState<Dot | undefined>(undefined);
   const axis = minutesAxis(dots.map((dot) => dot.wait));
   const fastAt = fromSlow(axis, fast);
@@ -355,18 +362,17 @@ const ratioAxis = (pairs: ReadonlyArray<Pair>) => {
 /** A gap in words: "18% less", "17% more". */
 const gapWords = (gap: number) => (gap >= 0 ? `${percent(gap)} less` : `${percent(-gap)} more`);
 
+interface PairsProps {
+  readonly pairs: ReadonlyArray<Pair>;
+  readonly enough: number;
+}
+
 /**
  * Each practice as a row: its repos' median wait for their size with it, a blue dot, and without
  * it, a ring, on one axis with 1× marked, longer waits on the left and shorter on the right, and the gap between in words. A practice with too few
  * repos on a side is faint; a gap under `SMALL` is muted.
  */
-function Pairs({
-  pairs,
-  enough,
-}: {
-  readonly pairs: ReadonlyArray<Pair>;
-  readonly enough: number;
-}) {
+function Pairs({ pairs, enough }: PairsProps) {
   const { low, high } = ratioAxis(pairs);
   const at = (ratio: number) => (high - ratio) / (high - low);
   const ticks = Array.from(
@@ -464,8 +470,12 @@ function Pairs({
   );
 }
 
+interface SharesProps {
+  readonly shares: ReadonlyArray<Share>;
+}
+
 /** Each practice as a bar as long as the share of repos it was found in, most common first. */
-function Shares({ shares }: { readonly shares: ReadonlyArray<Share> }) {
+function Shares({ shares }: SharesProps) {
   return (
     <ul className="m-0 list-none gap-x-8 p-0 lg:columns-2">
       {shares.map((share) => (
@@ -490,11 +500,16 @@ function Shares({ shares }: { readonly shares: ReadonlyArray<Share> }) {
 /** A marked bar's ink, the site's blue, stronger than the rest's grey: the bars the claim counts. */
 const MARKED_OPACITY = 0.32;
 
+interface BinsProps {
+  readonly bins: ReadonlyArray<Bin>;
+  readonly marked: number;
+}
+
 /**
  * Repos by a share, a bar a range in order, the bars the claim counts blue and the rest grey, each
  * with its count and share of the repos.
  */
-function Bins({ bins, marked }: { readonly bins: ReadonlyArray<Bin>; readonly marked: number }) {
+function Bins({ bins, marked }: BinsProps) {
   const n = bins.reduce((sum, bin) => sum + bin.repos, 0);
   const most = Math.max(1, ...bins.map((bin) => bin.repos));
   const counted = bins.slice(marked).reduce((sum, bin) => sum + bin.repos, 0);
@@ -529,8 +544,12 @@ function Bins({ bins, marked }: { readonly bins: ReadonlyArray<Bin>; readonly ma
   );
 }
 
+interface FindingFigureProps {
+  readonly figure: Figure;
+}
+
 /** A finding's figure, by its kind. */
-export function FindingFigure({ figure }: { readonly figure: Figure }) {
+export function FindingFigure({ figure }: FindingFigureProps) {
   switch (figure.kind) {
     case 'scores':
       return <Scores bins={figure.bins} />;

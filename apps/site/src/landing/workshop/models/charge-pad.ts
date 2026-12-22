@@ -112,14 +112,13 @@ const insertOf = (m: Materials, inks: Inks, anisotropy: number) => {
   });
 };
 
+interface PadPlace extends Spot {
+  readonly radius: number;
+}
+
 /** A low induction pad with an armoured rim, sprung contacts, and a clockwise gauge.
  * The floor at the worker's feet stays just three centimetres high. */
-export const chargePad = (
-  m: Materials,
-  inks: Inks,
-  anisotropy: number,
-  pad: Spot & { readonly radius: number },
-) => {
+export const chargePad = (m: Materials, inks: Inks, anisotropy: number, pad: PadPlace) => {
   const pitch = turn / cells;
   const gauge = indicators(
     Array.from(

@@ -391,16 +391,18 @@ const trapOf = (m: Materials, warm: MeshBasicMaterial) => {
   return { group, swing };
 };
 
+interface ShaftStop {
+  readonly at: Vec;
+  readonly ceiling: number;
+  readonly chute: { readonly x: number; readonly z: number; readonly floor: number };
+}
+
 /** The stamped bulkheads pass at the same rate even if streaming pauses the rider part way down. */
 export const shaftModel = (
   materials: Materials,
   inks: Inks,
   anisotropy: number,
-  stop: {
-    readonly at: Vec;
-    readonly ceiling: number;
-    readonly chute: { readonly x: number; readonly z: number; readonly floor: number };
-  },
+  stop: ShaftStop,
   feet: number,
 ): ShaftModel => {
   // Continue the guides above floor level for the cutaway inside the lift.

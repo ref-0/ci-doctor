@@ -6,6 +6,17 @@ import { type ReactNode, useEffect, useRef, useState } from 'react';
 /** How far past its last whole row a fold held to rows reaches, under the scrim: about a row's height. */
 const PEEK_PX = 96;
 
+interface FoldProps {
+  /** The height it's held to, as a `max-h-*` class. */
+  readonly height?: string;
+  /** The table rows it shows whole, in place of `height`. */
+  readonly rows?: number;
+  /** The scrim's colour, as a `from-*` class: the ground it fades into. */
+  readonly scrim?: string;
+  readonly className?: string;
+  readonly children: ReactNode;
+}
+
 /**
  * Content held to a height: past it, its first lines show under a scrim with Show more, centred at
  * its foot, and Show less once it's open. Content that fits shows whole, with neither. Held to
@@ -17,16 +28,7 @@ export function Fold({
   scrim = 'from-card',
   className,
   children,
-}: {
-  /** The height it's held to, as a `max-h-*` class. */
-  readonly height?: string;
-  /** The table rows it shows whole, in place of `height`. */
-  readonly rows?: number;
-  /** The scrim's colour, as a `from-*` class: the ground it fades into. */
-  readonly scrim?: string;
-  readonly className?: string;
-  readonly children: ReactNode;
-}) {
+}: FoldProps) {
   const [open, setOpen] = useState(false);
   const [overflows, setOverflows] = useState(true);
   const [heldPx, setHeldPx] = useState<number>();

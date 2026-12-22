@@ -3,7 +3,7 @@ import { costLines } from './cost';
 import { ciReport, gradeOf, movesWords, type Standing, type StoredReport } from './report';
 import { measuredLine, minutesWords, repoLine, standingWords } from './report-words';
 import { submittedLine, submittedOf } from './submitted';
-import { repoFacts, stackFacts } from './repo-facts';
+import { type Fact, repoFacts, stackFacts } from './repo-facts';
 import { partsOf, practicesOf } from './score-parts';
 
 /** A table cell's text, its pipes escaped so they don't end the cell. */
@@ -76,10 +76,7 @@ const fixLines = (report: StoredReport) => [
 ];
 
 /** A panel's facts as a list, a fact a line. */
-const factLines = (
-  title: string,
-  facts: ReadonlyArray<{ readonly name: string; readonly value: string; readonly note?: string }>,
-) =>
+const factLines = (title: string, facts: ReadonlyArray<Fact>) =>
   facts.length === 0
     ? []
     : [

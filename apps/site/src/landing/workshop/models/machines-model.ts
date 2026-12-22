@@ -195,6 +195,14 @@ export const armModel = (materials: Materials, base: Spot): ArmModel => {
   };
 };
 
+interface ArmTask {
+  readonly target: Vector3;
+  readonly follow: number | null;
+  readonly holding: boolean;
+  readonly size: number;
+  readonly seconds: number;
+}
+
 /**
  * Poses an arm to hold a build at `target`, the build's middle, or to hover there ready to: it
  * eases its aim toward the target at the `follow` rate, or keeps right on it, given none, as while
@@ -205,19 +213,7 @@ export const armModel = (materials: Materials, base: Spot): ArmModel => {
 export const poseArm = (
   arm: ArmModel,
   base: Spot,
-  {
-    target,
-    follow,
-    holding,
-    size,
-    seconds,
-  }: {
-    readonly target: Vector3;
-    readonly follow: number | null;
-    readonly holding: boolean;
-    readonly size: number;
-    readonly seconds: number;
-  },
+  { target, follow, holding, size, seconds }: ArmTask,
 ) => {
   arm.aim.lerp(target, follow === null ? 1 : 1 - Math.exp(-follow * seconds));
   arm.closed += ((holding ? 1 : 0) - arm.closed) * (1 - Math.exp(-16 * seconds));
@@ -255,6 +251,12 @@ export interface KickerModel {
   readonly lamp: MeshStandardMaterial;
 }
 
+interface KickerPlace {
+  readonly x: number;
+  readonly y: number;
+  readonly back: number;
+}
+
 /**
  * Builds the kicker behind the belt at `x`, its plate's face `back` deep behind the belt's middle:
  * a dark pneumatic cylinder on a bracket, banded in aluminium and lit along its top, with a
@@ -262,10 +264,7 @@ export interface KickerModel {
  * that sweeps across the belt to push a failed build off its front. Its body and its ram are
  * each baked on their own.
  */
-export const kickerModel = (
-  materials: Materials,
-  { x, y, back }: { readonly x: number; readonly y: number; readonly back: number },
-): KickerModel => {
+export const kickerModel = (materials: Materials, { x, y, back }: KickerPlace): KickerModel => {
   const lamp = lampOf();
   const ram = groupOf([
     part(cylinder(0.018, 0.018, 1.1, 12), materials.steel, [0, 0, -0.55], [Math.PI / 2, 0, 0]),

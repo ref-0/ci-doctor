@@ -55,14 +55,17 @@ export const pageHead = ({ title, description, url, type, image }: PageHead) => 
   };
 };
 
+interface MatchState {
+  readonly status: string;
+  readonly _notFound?: boolean | undefined;
+}
+
 /**
  * The title every page starts with, which its own route's replaces: "Not found" on a path with no
  * page, and the site's name on any other. A not-found the root draws, as every one here is, leaves
  * the root's match "success" and marks it `_notFound`, TanStack's flag for that boundary.
  */
-export const rootTitle = (
-  matches: ReadonlyArray<{ readonly status: string; readonly _notFound?: boolean | undefined }>,
-) =>
+export const rootTitle = (matches: ReadonlyArray<MatchState>) =>
   titled(
     matches.some((match) => match.status === 'notFound' || match._notFound === true)
       ? 'Not found'

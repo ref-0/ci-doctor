@@ -19,13 +19,22 @@ const before: Side = { score: 31, minutes: 24.1 };
 
 const after: Side = { score: 92, minutes: 3.2 };
 
+interface ToneStyle extends CSSProperties {
+  readonly '--tone': string;
+}
+
 /** The score's colour on each ground, picked by the page's theme through `light-dark()`. */
-const tone = (score: number): CSSProperties & { readonly '--tone': string } => ({
+const tone = (score: number): ToneStyle => ({
   '--tone': `light-dark(${scoreColour(score, 'light')}, ${scoreColour(score, 'dark')})`,
 });
 
+interface ScoreCardProps {
+  readonly side: Side;
+  readonly live: boolean;
+}
+
 /** One score card: the wait at its top right, the score at its bottom left, and its sticker. */
-function ScoreCard({ side, live }: { readonly side: Side; readonly live: boolean }) {
+function ScoreCard({ side, live }: ScoreCardProps) {
   return (
     <div className="score-card squircle" data-live={live || undefined} style={tone(side.score)}>
       <p className="score-card-wait">

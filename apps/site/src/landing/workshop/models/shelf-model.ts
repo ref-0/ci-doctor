@@ -171,6 +171,12 @@ const tinted = (mark: HTMLImageElement, size: number, ink: string) => {
   return canvas;
 };
 
+interface CoverArt {
+  readonly name: string;
+  readonly mark: HTMLImageElement | null;
+  readonly index: number;
+}
+
 /**
  * A book's cover: its colour, printed with its pattern, its number and the series' name across the
  * top, the skill's icon large in a dark medallion ringed in the accent, and the skill's name in
@@ -180,11 +186,7 @@ const drawCover = (
   context: CanvasRenderingContext2D,
   inks: Inks,
   cloth: Surface,
-  {
-    name,
-    mark,
-    index,
-  }: { readonly name: string; readonly mark: HTMLImageElement | null; readonly index: number },
+  { name, mark, index }: CoverArt,
 ) => {
   const [width, height] = [context.canvas.width, context.canvas.height];
   const [base, accent] = coverColours(index);
@@ -366,6 +368,11 @@ export interface ShelfModel {
   readonly poke: () => void;
 }
 
+interface ShelfBook {
+  readonly name: string;
+  readonly mark: HTMLImageElement | null;
+}
+
 /**
  * Builds the skills bookcase, facing out along its own front, which the scene turns: a
  * graphite case on a plinth, walnut behind its two tiers, each tier a ledge with an aluminium lip
@@ -377,7 +384,7 @@ export const shelfModel = (
   materials: Materials,
   inks: Inks,
   anisotropy: number,
-  books: ReadonlyArray<{ readonly name: string; readonly mark: HTMLImageElement | null }>,
+  books: ReadonlyArray<ShelfBook>,
 ): ShelfModel => {
   const { width, height, thick, gap, lean, foot } = book;
   const { surfaces } = materials;

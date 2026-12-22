@@ -36,8 +36,13 @@ const marks: ReadonlyMap<string, string> = new Map(
 /** The tile under a mark with no ground of its own. */
 const grounds = { own: 'transparent', light: '#ffffff', dark: '#0a0a0a' } as const;
 
+interface MarkProps {
+  readonly id: string;
+  readonly size: number;
+}
+
 /** A provider's mark on its square tile, as the pages draw it. */
-function Mark({ id, size }: { readonly id: string; readonly size: number }) {
+function Mark({ id, size }: MarkProps) {
   const src = marks.get(id);
   const ground = logos.get(id)?.ground ?? 'own';
   const inner = ground === 'own' ? size : Math.round(size * 0.72);
@@ -125,8 +130,12 @@ const tick =
     `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="${C.ink}" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5"/></svg>`,
   );
 
+interface HasProps {
+  readonly children: ReactNode;
+}
+
 /** One thing a provider has: a tick and its words, in a tile. */
-function Has({ children }: { readonly children: ReactNode }) {
+function Has({ children }: HasProps) {
   return (
     <Box
       style={{
@@ -155,8 +164,13 @@ const buildTimes = (runner: Runner) => {
   return againstGithub(first, redis);
 };
 
+interface FigureProps {
+  readonly value: string;
+  readonly words: string;
+}
+
 /** A number set large over what it's of. */
-function Figure({ value, words }: { readonly value: string; readonly words: string }) {
+function Figure({ value, words }: FigureProps) {
   return (
     <Box style={{ flexDirection: 'column', gap: 6 }}>
       <Box style={{ fontFamily: MONO, fontSize: 68, letterSpacing: -2 }}>{value}</Box>
@@ -165,8 +179,12 @@ function Figure({ value, words }: { readonly value: string; readonly words: stri
   );
 }
 
+interface RunnerCardProps {
+  readonly runner: Runner;
+}
+
 /** One provider's card: its mark and name, its price and how its runner measured, and what it has. */
-export function RunnerCard({ runner }: { readonly runner: Runner }) {
+export function RunnerCard({ runner }: RunnerCardProps) {
   const has = named
     .filter((need) => answerTo(runner, need) === 'yes')
     .slice(0, NAMED)
@@ -222,8 +240,12 @@ export function RunnerCard({ runner }: { readonly runner: Runner }) {
   );
 }
 
+interface BarProps {
+  readonly share: number;
+}
+
 /** A measured build as a bar: the quickest of those compared is full, the rest as much shorter as they're slower. */
-function Bar({ share }: { readonly share: number }) {
+function Bar({ share }: BarProps) {
   return (
     <Box style={{ width: '100%', height: 10, borderRadius: 5, background: C.line }}>
       <Box
@@ -238,8 +260,12 @@ function Bar({ share }: { readonly share: number }) {
   );
 }
 
+interface ComparedCardProps {
+  readonly picked: ReadonlyArray<Runner>;
+}
+
 /** Two to four providers side by side: each one's mark, name, price and how long its runner took a build. */
-export function ComparedCard({ picked }: { readonly picked: ReadonlyArray<Runner> }) {
+export function ComparedCard({ picked }: ComparedCardProps) {
   const builds = picked.map((runner) => {
     const [first] = measuredOf(runner.id);
 

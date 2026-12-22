@@ -3,12 +3,17 @@ import { MeshStandardMaterial } from 'three';
 import { canvasOf, printGrain, textureOf } from '../kit/drawings';
 import type { Surface } from '../kit/surfaces';
 
+interface SurfaceFinish {
+  readonly roughness: number;
+  readonly metalness: number;
+}
+
 /** A bench top's canvas: drawn by `draw` on a canvas `width` by `height`, as a material. */
 export const surfaceOf = (
   surface: Surface,
   [width, height]: readonly [number, number],
   draw: (context: CanvasRenderingContext2D, width: number, height: number) => void,
-  options: { readonly roughness: number; readonly metalness: number },
+  options: SurfaceFinish,
 ) => {
   const { canvas, context } = canvasOf(width, height);
   draw(context, width, height);

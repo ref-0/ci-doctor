@@ -130,18 +130,26 @@ const bulbOf = () =>
     roughness: 0.3,
   });
 
+interface SpotBeam {
+  readonly angle: number;
+  readonly distance: number;
+}
+
 /** A spotlight that casts no shadow, at a point, aimed at another. */
-const spotOf = (
-  from: Vector3,
-  to: Vector3,
-  { angle, distance }: { readonly angle: number; readonly distance: number },
-) => {
+const spotOf = (from: Vector3, to: Vector3, { angle, distance }: SpotBeam) => {
   const spot = new SpotLight('#ffe9c9', 0, distance, angle, 0.75, 1.3);
   spot.position.copy(from);
   spot.target.position.copy(to);
 
   return spot;
 };
+
+interface PendantParts {
+  readonly bulbs: MeshStandardMaterial;
+  readonly beam: Mesh;
+  readonly enamel: MeshStandardMaterial;
+  readonly wall: LampPlaces['wall'];
+}
 
 /**
  * A lamp hung over the line: a rod down from the beam, a cap, a deep dark shade, white enamel
@@ -150,17 +158,7 @@ const spotOf = (
 const pendantOf = (
   materials: Materials,
   x: number,
-  {
-    bulbs,
-    beam,
-    enamel,
-    wall,
-  }: {
-    readonly bulbs: MeshStandardMaterial;
-    readonly beam: Mesh;
-    readonly enamel: MeshStandardMaterial;
-    readonly wall: LampPlaces['wall'];
-  },
+  { bulbs, beam, enamel, wall }: PendantParts,
 ) => {
   const z = wall.z + overhead.out;
   const shade = new CylinderGeometry(0.05, 0.19, 0.16, 28, 1, true);

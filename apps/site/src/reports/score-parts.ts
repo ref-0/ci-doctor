@@ -288,11 +288,13 @@ const graphKinds = new Map([
   ['task-cycle', 'task cycle'],
 ]);
 
+interface FlaggedGraph {
+  readonly flags?: ReadonlyArray<{ readonly kind: string }>;
+}
+
 /** The words of each kind of `kinds` the graphs flag, once each, in `kinds`' order, as `flagCounts` counts them. */
 const flaggedKinds = (
-  graphs: ReadonlyArray<
-    { readonly flags?: ReadonlyArray<{ readonly kind: string }> } | null | undefined
-  >,
+  graphs: ReadonlyArray<FlaggedGraph | null | undefined>,
   kinds: ReadonlyMap<string, string>,
 ) => {
   const found = new Set(graphs.flatMap((graph) => graph?.flags ?? []).map((flag) => flag.kind));

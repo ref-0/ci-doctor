@@ -977,6 +977,11 @@ const shade = (root: Object3D, casters: ReadonlyArray<Casters>) => {
   });
 };
 
+interface JoinedPieces {
+  readonly cast: Array<Piece>;
+  readonly bare: Array<Piece>;
+}
+
 /**
  * Bakes the still parts under `root` into one mesh for each material and each way they take
  * light, in the root's own space, so a model built from many pieces costs a draw for each of its
@@ -1037,7 +1042,7 @@ export const bake = <Kind extends Object3D>(root: Kind, keep: ReadonlyArray<Obje
 
   visit(root);
 
-  const joined = new Map<string, { readonly cast: Array<Piece>; readonly bare: Array<Piece> }>();
+  const joined = new Map<string, JoinedPieces>();
   buckets.forEach((pieces, key) => {
     const base = key.slice(0, key.lastIndexOf('|'));
     const found = joined.get(base) ?? { cast: [], bare: [] };

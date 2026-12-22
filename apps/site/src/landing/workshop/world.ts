@@ -783,6 +783,14 @@ const armAt = (base: Spot): Arm => ({
 /** A body hidden under the bench, as a parked crate or an upgrade not made yet. */
 const hidden = (radius: number, mass: number) => bodyAt(bin.x, -4, bin.z, radius, mass, 0.3);
 
+interface WorldStart {
+  readonly lively: boolean;
+  readonly random: () => number;
+  readonly opening: Opening;
+  readonly night?: boolean;
+  readonly prelude?: boolean;
+}
+
 /**
  * A new workshop for the given skills: the stations, a book for each skill on the shelf, the tools
  * on their hooks, the crates, each skill's upgrade, and five workers and ci-doctor standing in the
@@ -795,19 +803,7 @@ const hidden = (radius: number, mass: number) => bodyAt(bin.x, -4, bin.z, radius
  */
 export const worldOf = (
   names: ReadonlyArray<string>,
-  {
-    lively,
-    random,
-    opening,
-    night = false,
-    prelude = false,
-  }: {
-    readonly lively: boolean;
-    readonly random: () => number;
-    readonly opening: Opening;
-    readonly night?: boolean;
-    readonly prelude?: boolean;
-  },
+  { lively, random, opening, night = false, prelude = false }: WorldStart,
 ): World => {
   const fixed = opening === 'fixed';
   const stations = layoutStations.map(({ kind, station }, index) => ({
@@ -2163,6 +2159,11 @@ export interface Stain {
  */
 export const staining = { join: 0.4, most: 24, widest: 3, waits: 25, sweeps: 3.5 } as const;
 
+interface StainMark {
+  readonly size: number;
+  readonly strength: number;
+}
+
 /**
  * Leaves a stain on the floor: into one of its kind already within a join's reach, which shows
  * stronger and grows a little with it, else a new one, the faintest going when the floor holds the most.
@@ -2172,7 +2173,7 @@ export const stain = (
   world: World,
   kind: StainKind,
   at: Spot,
-  { size, strength }: { readonly size: number; readonly strength: number },
+  { size, strength }: StainMark,
 ): void => {
   const off =
     Math.abs(at.x) > bench.halfWidth - bench.rim || Math.abs(at.z) > bench.halfDepth - bench.rim;

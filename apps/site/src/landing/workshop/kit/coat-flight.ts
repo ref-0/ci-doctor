@@ -284,6 +284,15 @@ const descent = (over: Vec, foot: Vec, heading: number, pitch: number): Readonly
   ];
 };
 
+interface FlightStart {
+  readonly grounds: Grounds;
+  readonly from: Vec;
+  readonly velocity: Vec;
+  readonly heading: number;
+  readonly edge: number;
+  readonly free: (spot: Spot) => boolean;
+}
+
 /**
  * Plans the coated robot's flight as the visitor lets it go `from` a point at a speed, facing
  * `heading`: a drop below `floating.throwsFrom`, else a throw. `edge` is how far either way of the
@@ -297,14 +306,7 @@ export const flightOf = ({
   heading,
   edge,
   free,
-}: {
-  readonly grounds: Grounds;
-  readonly from: Vec;
-  readonly velocity: Vec;
-  readonly heading: number;
-  readonly edge: number;
-  readonly free: (spot: Spot) => boolean;
-}): CoatFlight => {
+}: FlightStart): CoatFlight => {
   const speed = Math.hypot(velocity.x, velocity.y, velocity.z);
 
   return speed < floating.throwsFrom

@@ -39,8 +39,13 @@ import bronze from './medals/bronze.svg?url';
 import gold from './medals/gold.svg?url';
 import silver from './medals/silver.svg?url';
 
+interface MedalArt {
+  readonly src: string;
+  readonly words: string;
+}
+
 /** Each medal's picture and what a screen reader hears of it. */
-const medalArt = new Map<Medal, { readonly src: string; readonly words: string }>([
+const medalArt = new Map<Medal, MedalArt>([
   ['gold', { src: gold, words: '1st by score' }],
   ['silver', { src: silver, words: '2nd by score' }],
   ['bronze', { src: bronze, words: '3rd by score' }],
@@ -52,8 +57,12 @@ const columns = new Map([
   [3, 'md:grid-cols-3'],
 ]);
 
+interface HeadlineWordsProps {
+  readonly headline: Headline;
+}
+
 /** The headline, its claim in ink: "oxc finishes PR checks **4.1× faster** than biome". */
-function HeadlineWords({ headline }: { readonly headline: Headline }) {
+function HeadlineWords({ headline }: HeadlineWordsProps) {
   if (headline.kind === 'same')
     return (
       <>
@@ -70,22 +79,25 @@ function HeadlineWords({ headline }: { readonly headline: Headline }) {
   );
 }
 
+interface MedalMarkProps {
+  readonly medal: Medal | undefined;
+}
+
 /** A repo's medal, sized to its name, or nothing for a repo without a score. */
-function MedalMark({ medal }: { readonly medal: Medal | undefined }) {
+function MedalMark({ medal }: MedalMarkProps) {
   const art = medal === undefined ? undefined : medalArt.get(medal);
   if (art === undefined) return null;
 
   return <img src={art.src} alt={art.words} className="size-6 shrink-0" />;
 }
 
-/** A repo's name, linked to its report where it has one, its language's mark before it, and GitHub after. */
-function RepoName({
-  entry,
-  medal,
-}: {
+interface RepoEntryProps {
   readonly entry: CompareEntry;
   readonly medal: Medal | undefined;
-}) {
+}
+
+/** A repo's name, linked to its report where it has one, its language's mark before it, and GitHub after. */
+function RepoName({ entry, medal }: RepoEntryProps) {
   const language = entry.kind === 'missing' ? null : entry.language;
 
   return (
@@ -120,13 +132,7 @@ function RepoName({
  * score as a ring and the three parts under it. A repo with no stored report says so and gives the
  * command that scores it; an unscored one says why.
  */
-function RepoColumn({
-  entry,
-  medal,
-}: {
-  readonly entry: CompareEntry;
-  readonly medal: Medal | undefined;
-}) {
+function RepoColumn({ entry, medal }: RepoEntryProps) {
   if (entry.kind === 'missing')
     return (
       <Card className="min-w-0 gap-4 px-(--card-spacing)">
@@ -203,16 +209,14 @@ const unitWords = new Map([
   ['queue', 's'],
 ]);
 
-/** The repos' short names as a table's column heads, each with its medal. */
-function RepoHeads({
-  entries,
-  names,
-  medals,
-}: {
+interface ComparedReposProps {
   readonly entries: ReadonlyArray<CompareEntry>;
   readonly names: ReadonlyArray<string>;
   readonly medals: ReadonlyMap<string, Medal>;
-}) {
+}
+
+/** The repos' short names as a table's column heads, each with its medal. */
+function RepoHeads({ entries, names, medals }: ComparedReposProps) {
   return entries.map((entry, i) => (
     <TableHead key={entry.repo} className="text-right">
       <span className="inline-flex flex-col items-end gap-1 sm:flex-row sm:items-center sm:gap-1.5">
@@ -227,15 +231,7 @@ function RepoHeads({
  * The repos' measures side by side, a row each: what it counts, then each repo's value, the best
  * flagged; a repo with no stored report shows dashes.
  */
-function Measures({
-  entries,
-  names,
-  medals,
-}: {
-  readonly entries: ReadonlyArray<CompareEntry>;
-  readonly names: ReadonlyArray<string>;
-  readonly medals: ReadonlyMap<string, Medal>;
-}) {
+function Measures({ entries, names, medals }: ComparedReposProps) {
   return (
     <ReportCard
       id="measures"
@@ -288,8 +284,13 @@ function Measures({
   );
 }
 
+interface FoundMark {
+  readonly mark: ReactNode;
+  readonly words: string;
+}
+
 /** Each way a practice can be found: its mark and words. */
-const foundMarks = new Map<Found, { readonly mark: ReactNode; readonly words: string }>([
+const foundMarks = new Map<Found, FoundMark>([
   ['yes', { mark: <UpIcon aria-hidden="true" className="size-5 text-done" />, words: 'In place' }],
   [
     'no',
@@ -305,15 +306,7 @@ const foundMarks = new Map<Found, { readonly mark: ReactNode; readonly words: st
 ]);
 
 /** The practices the scorer looks for, a row each, and whether each repo has it in place. */
-function PracticesTable({
-  entries,
-  names,
-  medals,
-}: {
-  readonly entries: ReadonlyArray<CompareEntry>;
-  readonly names: ReadonlyArray<string>;
-  readonly medals: ReadonlyMap<string, Medal>;
-}) {
+function PracticesTable({ entries, names, medals }: ComparedReposProps) {
   return (
     <ReportCard
       id="practices"
@@ -358,13 +351,17 @@ function PracticesTable({
   );
 }
 
+interface ComparePageProps {
+  readonly entries: ReadonlyArray<CompareEntry>;
+}
+
 /**
  * A comparison of 2 or 3 repos, by their newest stored reports: the headline from their PR waits,
  * fastest against slowest; each repo's column, gold to bronze, with its medal by score, lines and wait, score and
  * parts; their measures side by side, the best of each flagged; their practices; and a form to add
  * or swap a repo. A repo with no stored or no scored report says so in its column.
  */
-export function ComparePage({ entries: named }: { readonly entries: ReadonlyArray<CompareEntry> }) {
+export function ComparePage({ entries: named }: ComparePageProps) {
   const medals = medalsOf(named);
   const entries = byPlace(named, medals);
   const repos = entries.map((entry) => entry.repo);

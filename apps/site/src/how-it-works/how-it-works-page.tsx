@@ -18,7 +18,7 @@ import {
 } from '../reports/similar';
 import { ScoresPageHeader } from '../leaderboard/scores-header';
 import { SitePage } from '../site-page';
-import type { HowItWorksRead, Measured } from './how-it-works';
+import type { HowItWorksRead } from './how-it-works';
 import { sizeBounds } from './size-classes';
 import { InsetTile } from '../inset-tile';
 
@@ -39,12 +39,16 @@ const points = (weight: number) => `${Math.round(weight * 10) / 10}`;
 export const howItWorksWords =
   "How ci-doctor scores a repo's CI from 0 to 100: the three parts and their measures, the grades, what it reads from GitHub and what it can't see.";
 
+interface PointsBarProps {
+  readonly labels?: boolean;
+}
+
 /**
  * The score's 100 points as one bar, a segment for each measure as wide as its share, in its
  * part's colour: speed's 60, then reliability's 20 and efficiency's 20; under it, unless `labels`
  * is false, each part's name and points.
  */
-export function PointsBar({ labels = true }: { readonly labels?: boolean }) {
+export function PointsBar({ labels = true }: PointsBarProps) {
   return (
     <figure
       className="m-0 flex flex-col gap-2"
@@ -122,8 +126,12 @@ export function PartsOverview() {
   );
 }
 
+interface PartMeasuresProps {
+  readonly part: (typeof scoreScale)[number];
+}
+
 /** One part's measures: each one's name and points, what it measures and what full marks take. */
-function PartMeasures({ part }: { readonly part: (typeof scoreScale)[number] }) {
+function PartMeasures({ part }: PartMeasuresProps) {
   return (
     <section aria-labelledby={`part-${part.key}`} className="flex flex-col gap-4">
       <h3 id={`part-${part.key}`} className="flex items-center gap-2 text-body-m font-medium">
@@ -350,7 +358,7 @@ const ofWords = (count: number, of: number) =>
  * Where the numbers come from: what the scorer reads from GitHub, the window of PR runs, the logs
  * it times tests from, and what it can't see, each with the stored reports' own counts.
  */
-function SourcesCard({ measured }: { readonly measured: Measured | undefined }) {
+function SourcesCard({ measured }: HowItWorksRead) {
   const rows = [
     {
       name: 'GitHub’s API',
@@ -417,7 +425,7 @@ function SourcesCard({ measured }: { readonly measured: Measured | undefined }) 
  * Size classes, by PR pushes a week and lines of code, the larger winning, with how many scored
  * repos each holds; then how Where you stand and Similar repos pick a repo's peers.
  */
-function SizesCard({ measured }: { readonly measured: Measured | undefined }) {
+function SizesCard({ measured }: HowItWorksRead) {
   const counts = new Map(measured?.sizes.map((row) => [row.size, row.repos]));
 
   return (
@@ -474,12 +482,16 @@ function SizesCard({ measured }: { readonly measured: Measured | undefined }) {
   );
 }
 
+interface HowItWorksPageProps {
+  readonly read: HowItWorksRead;
+}
+
 /**
  * How the score is measured: its parts and measures, its grades and colour, the practices it reads
  * without scoring, where its numbers come from, and how repos are sized and compared, with the
  * stored reports' counts where D1 has them.
  */
-export function HowItWorksPage({ read }: { readonly read: HowItWorksRead }) {
+export function HowItWorksPage({ read }: HowItWorksPageProps) {
   const { measured } = read;
 
   return (

@@ -32,7 +32,11 @@ export const Route = createRootRoute({
   notFoundComponent: NotFound,
 });
 
-function Document({ children }: { readonly children: ReactNode }) {
+interface DocumentProps {
+  readonly children: ReactNode;
+}
+
+function Document({ children }: DocumentProps) {
   // Layout as text for an agent working on a screen, `window.__layout`, in development only. An
   // effect runs only in the browser, never while the server renders.
   useEffect(() => {

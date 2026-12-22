@@ -43,6 +43,14 @@ export const reportPageRepo = (pathname: string) => {
     : `${match[1]}/${match[2]}`;
 };
 
+interface LatestRow {
+  repo: string;
+  path: string;
+  size: string | null;
+  wait_p50: number | null;
+  score: number | null;
+}
+
 /** The newest stored report of `repo`, named in any case: its row's file, size and PR wait. */
 const latestRow = async (repo: string) =>
   await env.DB.prepare(
@@ -51,13 +59,7 @@ const latestRow = async (repo: string) =>
      WHERE repos.repo = ?1 COLLATE NOCASE`,
   )
     .bind(repo)
-    .first<{
-      repo: string;
-      path: string;
-      size: string | null;
-      wait_p50: number | null;
-      score: number | null;
-    }>();
+    .first<LatestRow>();
 
 /** The newest stored report of `repo`, named in any case, as R2 holds it, or undefined if none. */
 const readLatest = async (repo: string) => {
@@ -65,6 +67,10 @@ const readLatest = async (repo: string) => {
 
   return row === null ? undefined : ((await env.REPORTS.get(row.path)) ?? undefined);
 };
+
+interface StoredPeerRow extends Omit<PeerRow, 'stack'> {
+  readonly stack: string;
+}
 
 /**
  * The scored repos of `size`, `repo` aside, each by its newest report: what a report page sets
@@ -79,7 +85,7 @@ const peerRows = async (repo: string, size: string): Promise<ReadonlyArray<PeerR
      WHERE reports.score IS NOT NULL AND reports.size = ?2 AND repos.repo <> ?1`,
   )
     .bind(repo, size)
-    .all<Omit<PeerRow, 'stack'> & { readonly stack: string }>();
+    .all<StoredPeerRow>();
 
   return await Promise.all(
     results.map(async (row) => ({ ...row, stack: await new Response(row.stack).json<Stack>() })),

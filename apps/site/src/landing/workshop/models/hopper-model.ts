@@ -22,13 +22,17 @@ interface WaitingBuild {
   readonly body: { readonly position: { readonly y: number; readonly z: number } };
 }
 
+interface HopperPlace extends Spot {
+  readonly third: number;
+}
+
 /** Open at the back for the incoming roller bed. The two sliding reader heads
  * bracket a selected build on its way up the magazine. */
 export const hopperModel = (
   m: Materials,
   inks: Inks,
   anisotropy: number,
-  hopper: Spot & { readonly third: number },
+  hopper: HopperPlace,
   top: number,
 ) => {
   const art = hatchArt(m, inks, anisotropy);

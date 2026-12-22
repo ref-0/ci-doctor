@@ -110,18 +110,15 @@ const scanOf = (across: number, anisotropy: number) => {
   return curtain;
 };
 
+interface BeltPlace {
+  readonly z: number;
+  readonly halfDepth: number;
+  readonly gate: number;
+  readonly top: number;
+}
+
 /** A bridge over the check station, with an optical carriage travelling along its two rails. */
-export const inspectionModel = (
-  m: Materials,
-  inks: Inks,
-  anisotropy: number,
-  belt: {
-    readonly z: number;
-    readonly halfDepth: number;
-    readonly gate: number;
-    readonly top: number;
-  },
-) => {
+export const inspectionModel = (m: Materials, inks: Inks, anisotropy: number, belt: BeltPlace) => {
   const front = belt.halfDepth + 0.101;
   const span = front * 2;
   const edge = lampOf();

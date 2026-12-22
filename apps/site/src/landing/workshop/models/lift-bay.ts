@@ -11,10 +11,15 @@ export interface Bay extends Spot {
   readonly slot: number;
 }
 
+interface SlabSize {
+  readonly halfWidth: number;
+  readonly halfDepth: number;
+}
+
 /** Lay the slab flat in XY before the floor turns it onto XZ. Keep the drawing continuous
  * across the cutouts so every stain and every joint meets the lip in the same place. */
 export const slabOf = (
-  { halfWidth: w, halfDepth: d }: { readonly halfWidth: number; readonly halfDepth: number },
+  { halfWidth: w, halfDepth: d }: SlabSize,
   bays: ReadonlyArray<Omit<Bay, 'slot'>>,
 ) => {
   const outline = new three.Shape([

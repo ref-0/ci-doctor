@@ -17,11 +17,15 @@ export function ScoresHeader() {
   );
 }
 
+interface ScoresPageHeaderProps {
+  readonly title: string;
+}
+
 /**
  * The top of a page about scores, How it works or Findings, which the Scores page leads to: the
  * way back to Scores, then the page's title, marked experimental.
  */
-export function ScoresPageHeader({ title }: { readonly title: string }) {
+export function ScoresPageHeader({ title }: ScoresPageHeaderProps) {
   return (
     <header className="flex flex-col gap-2">
       <a

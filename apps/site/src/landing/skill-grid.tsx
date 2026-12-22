@@ -3,12 +3,16 @@ import { cn } from '@ref0/ui/lib';
 
 import type { Skill } from './skills';
 
+interface SkillGridProps {
+  readonly skills: ReadonlyArray<Skill>;
+}
+
 /**
  * Every skill as a card in a grid, each its mark, name and line, linked to its `SKILL.md` on
  * GitHub: one column on a phone, two from 640 px and three from 768 px, where the first, the hub,
  * is two wide, so fourteen skills fill five rows.
  */
-export function SkillGrid({ skills }: { readonly skills: ReadonlyArray<Skill> }) {
+export function SkillGrid({ skills }: SkillGridProps) {
   return (
     <ul className="grid gap-3 sm:grid-cols-2 md:grid-cols-3">
       {skills.map(({ name, icon: Mark, words, page }, index) => (

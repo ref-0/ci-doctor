@@ -105,6 +105,11 @@ export const boxRoom: PickRoom = { perRow: gridColumns, limit: 16 };
 /** How many characters of a name fit a box's line, on the narrowest screen that draws the grid. */
 const lineChars = 16;
 
+interface BoxContent {
+  readonly bar: boolean;
+  readonly words: (id: string) => string;
+}
+
 /**
  * A grid that fits its names: a row's height is a box's padding, its name on one line or on two
  * where any box's drawn name, as `words` gives it, runs past a line, its minutes or count, and a
@@ -113,7 +118,7 @@ const lineChars = 16;
 const fittedGrid = (
   nodes: ReadonlyArray<GridNode>,
   links: ReadonlyArray<GridLink>,
-  { bar, words }: { readonly bar: boolean; readonly words: (id: string) => string },
+  { bar, words }: BoxContent,
 ) => {
   const rowHeight = (lines: number) => lines * 18 + (bar ? 54 : 42);
   const once = gridOf(nodes, links, { columns: gridColumns, rowHeight: rowHeight(1) });
@@ -216,6 +221,11 @@ interface PickedOptions {
   readonly label?: (node: Candidate) => string;
 }
 
+interface GraphEdge {
+  readonly from: string;
+  readonly to: string;
+}
+
 /**
  * A graph of packages or tasks as boxes on a grid, top down by depth, what's needed on top: the
  * chain, the flagged nodes and the heaviest. Lines join the chain, the flagged boxes, and boxes a
@@ -224,7 +234,7 @@ interface PickedOptions {
  */
 export const pickedFigure = (
   candidates: ReadonlyArray<Candidate>,
-  edges: ReadonlyArray<{ readonly from: string; readonly to: string }>,
+  edges: ReadonlyArray<GraphEdge>,
   chain: ReadonlyArray<string>,
   room: PickRoom,
   { of = candidates.length, label = (node: Candidate) => node.label }: PickedOptions = {},

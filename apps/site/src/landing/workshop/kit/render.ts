@@ -50,6 +50,7 @@ import { SMAAPass } from 'three/addons/postprocessing/SMAAPass.js';
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
 import { CopyShader } from 'three/addons/shaders/CopyShader.js';
 
+import type { Spot } from './physics';
 import { type Batches, batchesOf, stagedLayer } from './batches';
 import { beforeFrame, meshIn, shadeLayer } from './parts';
 import { type Puffs, puffsOf } from './sprites';
@@ -660,11 +661,7 @@ const tints = {
  * dimmer at night. `ease` halves the shadows' detail, for when frames run slow. `corner` is where
  * the switch box stands, its lamp over it.
  */
-export const lightsOf = (
-  renderer: WebGLRenderer,
-  scene: Scene,
-  corner: { readonly x: number; readonly z: number },
-) => {
+export const lightsOf = (renderer: WebGLRenderer, scene: Scene, corner: Spot) => {
   const environment = new PMREMGenerator(renderer);
   const studio = studioOf();
   scene.environment = environment.fromScene(studio, 0.03).texture;

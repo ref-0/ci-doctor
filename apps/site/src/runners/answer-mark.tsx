@@ -14,12 +14,16 @@ export const answerWords: Readonly<Record<Answer, string>> = {
   unknown: 'Unknown',
 };
 
+interface AnswerMarkProps {
+  readonly answer: Answer;
+}
+
 /**
  * One answer in a cell: a tick for yes, in the done green, and a cross for no, in the conflict
  * red, so the two differ by shape as well as colour; a faint dot where the provider's pages don't
  * say, which isn't a no; and the word for the rest, in the system's mono.
  */
-export function AnswerMark({ answer }: { readonly answer: Answer }) {
+export function AnswerMark({ answer }: AnswerMarkProps) {
   const word = <span className="sr-only">{answerWords[answer]}</span>;
   if (answer === 'yes')
     return (
@@ -57,11 +61,15 @@ export function AnswerMark({ answer }: { readonly answer: Answer }) {
   );
 }
 
+interface AnswerLegendProps {
+  readonly arm?: boolean;
+}
+
 /**
  * What each mark in the table means, as a key at its foot: a mark a cell, in a column of its own so
  * the marks line up, and its meaning beside it. `arm` adds the star an arm64-only price wears.
  */
-export function AnswerLegend({ arm = false }: { readonly arm?: boolean }) {
+export function AnswerLegend({ arm = false }: AnswerLegendProps) {
   const marks: ReadonlyArray<readonly [ReactNode, string]> = [
     ...(
       [

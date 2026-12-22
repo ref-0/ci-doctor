@@ -512,12 +512,16 @@ function ChecksCard() {
   );
 }
 
+interface WatchFixProps {
+  readonly open?: boolean | undefined;
+}
+
 /**
  * "See it in action": the hero's one action, a rounded outline button, as the Scores page's Learn more is, that opens the checks card in a
  * dialog, the card's width or, on a phone, a sheet the screen's width at its foot. `open` opens it on load, for `/?play`.
  * While it's open the workshop behind it rests, and the page behind is blurred, so nothing moves or shows through but the card.
  */
-export function WatchFix({ open }: { readonly open?: boolean | undefined }) {
+export function WatchFix({ open }: WatchFixProps) {
   useEffect(() => {
     if (open === true) restWorkshop(true);
 

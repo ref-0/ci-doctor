@@ -26,11 +26,16 @@ const SHOWN = 5;
 
 const glance = glanceOf(SHOWN);
 
+interface FastLineProps {
+  readonly each: Fastest;
+  readonly quiet?: boolean;
+}
+
 /**
  * One runner's row: its provider and size, its Redis build and its list price a minute. `quiet`
  * draws it in the muted ink, named the Baseline: GitHub's own, under the fastest.
  */
-function FastLine({ each, quiet = false }: { readonly each: Fastest; readonly quiet?: boolean }) {
+function FastLine({ each, quiet = false }: FastLineProps) {
   const { row, seconds } = each;
 
   return (

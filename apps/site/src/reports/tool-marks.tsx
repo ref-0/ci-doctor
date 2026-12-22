@@ -536,31 +536,29 @@ export const toolMark = (name: string): Icon | undefined => {
   );
 };
 
-/** A tool's mark, sized to the text beside it, or nothing for a tool with none. */
-export function ToolMark({
-  name,
-  className,
-}: {
+interface ToolMarkProps {
   readonly name: string;
   readonly className?: string;
-}) {
+}
+
+/** A tool's mark, sized to the text beside it, or nothing for a tool with none. */
+export function ToolMark({ name, className }: ToolMarkProps) {
   const Mark = toolMark(name);
   if (Mark === undefined) return null;
 
   return <Mark className={cn('shrink-0', className)} />;
 }
 
+interface ToolChipProps {
+  readonly name: string;
+  readonly note?: string | undefined;
+}
+
 /**
  * A tool as a chip: its mark, its name in mono, wrapped anywhere where it's long, and an optional
  * note after it, such as a count of jobs, kept whole.
  */
-export function ToolChip({
-  name,
-  note,
-}: {
-  readonly name: string;
-  readonly note?: string | undefined;
-}) {
+export function ToolChip({ name, note }: ToolChipProps) {
   return (
     <span className="inline-flex min-w-0 items-center gap-1.5 rounded-sm bg-well px-1.5 py-0.5 font-mono text-mono-s text-foreground">
       <ToolMark name={name} />

@@ -61,17 +61,16 @@ export const badgeMarkdown = (repo: string) =>
 const askWords = (repo: string) =>
   `Read ${origin}/${repo}.md (ci-doctor report for ${repo}) and help me fix the top issues.`;
 
+interface ReportActionsProps {
+  readonly report: StoredReport;
+  readonly standing: Standing;
+}
+
 /**
  * Copy page, a split button: the page as Markdown at one press, and in its menu, the report as
  * JSON, its Markdown address, and the report opened in Claude or ChatGPT.
  */
-function CopyPage({
-  report,
-  standing,
-}: {
-  readonly report: StoredReport;
-  readonly standing: Standing;
-}) {
+function CopyPage({ report, standing }: ReportActionsProps) {
   const { said, copy } = useSaid();
   const ask = encodeURIComponent(askWords(report.repo));
 
@@ -136,13 +135,7 @@ function CopyPage({
  * Share: a menu that posts the report on X or LinkedIn, copies its link, or copies the README
  * badge. The link alone unfurls as the report's card, so this only makes posting one press.
  */
-function Share({
-  report,
-  standing,
-}: {
-  readonly report: StoredReport;
-  readonly standing: Standing;
-}) {
+function Share({ report, standing }: ReportActionsProps) {
   const { said, copy } = useSaid();
   const url = `${origin}/${report.repo}`;
   const post = new URLSearchParams({ text: postWords(report, standing), url });
@@ -181,13 +174,7 @@ function Share({
 }
 
 /** The report's actions, on its title's row: Share, then Copy page. */
-export function ReportActions({
-  report,
-  standing,
-}: {
-  readonly report: StoredReport;
-  readonly standing: Standing;
-}) {
+export function ReportActions({ report, standing }: ReportActionsProps) {
   return (
     <div className="flex shrink-0 items-center gap-2">
       <Share report={report} standing={standing} />

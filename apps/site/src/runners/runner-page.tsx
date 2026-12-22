@@ -61,8 +61,12 @@ export const runnerWords = (runner: Runner) => {
     : `${runner.name} runners for GitHub Actions: ${details.join(', ')}, plus features and scored repos.`;
 };
 
+interface RunnerProps {
+  readonly runner: Runner;
+}
+
 /** The provider's own pages, each a link: its site, its prices, its docs and its `llms.txt`. */
-function Pages({ runner }: { readonly runner: Runner }) {
+function Pages({ runner }: RunnerProps) {
   const pages = [
     { words: 'Site', href: runner.site },
     { words: 'Pricing', href: runner.pricePage },
@@ -81,16 +85,7 @@ function Pages({ runner }: { readonly runner: Runner }) {
   );
 }
 
-/** A lead fact as a tile: what it's of, the fact large, a line on what it means, and what proves it. */
-function Fact({
-  label,
-  value,
-  unit,
-  line,
-  more,
-  info,
-  children,
-}: {
+interface FactProps {
   readonly label: string;
   readonly value: string;
   readonly unit?: string | undefined;
@@ -100,7 +95,10 @@ function Fact({
   /** What the fact is and where it's from, behind an information button beside its label. */
   readonly info?: ReactNode;
   readonly children?: ReactNode;
-}) {
+}
+
+/** A lead fact as a tile: what it's of, the fact large, a line on what it means, and what proves it. */
+function Fact({ label, value, unit, line, more, info, children }: FactProps) {
   return (
     <Card render={<li />} size="sm" className="gap-3 px-(--card-spacing)">
       <div className="flex items-center gap-1">
@@ -127,17 +125,16 @@ function Fact({
   );
 }
 
+interface ComparedRunnerProps {
+  readonly runner: Runner;
+  readonly compared: ReadonlyArray<Runner>;
+}
+
 /**
  * What 4 vCPUs of Linux cost per minute, against each provider it's compared with: one in words,
  * several by where it places.
  */
-function PriceFact({
-  runner,
-  compared,
-}: {
-  readonly runner: Runner;
-  readonly compared: ReadonlyArray<Runner>;
-}) {
+function PriceFact({ runner, compared }: ComparedRunnerProps) {
   const system = runner.armOnly ? 'linuxArm' : 'linux';
   const label = `${COMPARED_VCPUS}-vCPU Linux${runner.armOnly ? ' arm64' : ''}`;
   const more = { href: '#price', words: 'Price calculator' };
@@ -178,7 +175,7 @@ function PriceFact({
 }
 
 /** How a job's time is billed, and what that does to a short job. */
-function BillingFact({ runner }: { readonly runner: Runner }) {
+function BillingFact({ runner }: RunnerProps) {
   if (runner.billedBy === undefined)
     return <Fact label="Billing" value="–" line="Billing increment unknown." />;
 
@@ -208,13 +205,7 @@ const buildInfo = <BuildAbout />;
  * compared provider's nearest runner of the same system: one as times faster, several by where it
  * places.
  */
-function MeasuredFact({
-  runner,
-  compared,
-}: {
-  readonly runner: Runner;
-  readonly compared: ReadonlyArray<Runner>;
-}) {
+function MeasuredFact({ runner, compared }: ComparedRunnerProps) {
   const [first] = measuredOf(runner.id);
   const label = 'Build';
   const more = { href: '#measured', words: 'All benchmarks' };
@@ -297,7 +288,7 @@ function MeasuredFact({
 }
 
 /** The systems it runs, a mark each. */
-function SystemsFact({ runner }: { readonly runner: Runner }) {
+function SystemsFact({ runner }: RunnerProps) {
   const ran = (runs: boolean | undefined): Answer => {
     if (runs === undefined) return 'unknown';
 
@@ -345,8 +336,12 @@ function SystemsFact({ runner }: { readonly runner: Runner }) {
 const orDash = (value: number | null, words: (value: number) => string) =>
   value === null ? <span className="text-muted-foreground">–</span> : words(value);
 
+interface RepoRowProps {
+  readonly on: RepoOn;
+}
+
 /** One scored repo on the provider: its report, its score, and how its jobs ran there. */
-function RepoRow({ on }: { readonly on: RepoOn }) {
+function RepoRow({ on }: RepoRowProps) {
   return (
     <TableRow>
       <TableCell className="pl-0 whitespace-normal">
@@ -377,8 +372,13 @@ function RepoRow({ on }: { readonly on: RepoOn }) {
   );
 }
 
+interface ReposProps {
+  readonly runner: Runner;
+  readonly read: RunnerRead;
+}
+
 /** The scored repos whose PR jobs ran on the provider, the ones with the most of their minutes there first. */
-function Repos({ runner, read }: { readonly runner: Runner; readonly read: RunnerRead }) {
+function Repos({ runner, read }: ReposProps) {
   return (
     <ReportCard
       id="repos"
@@ -431,20 +431,18 @@ const choices = runners.toSorted(
   (a, b) => Number(b.name === GITHUB) - Number(a.name === GITHUB) || a.name.localeCompare(b.name),
 );
 
+interface ComparePickerProps {
+  readonly runner: Runner;
+  readonly compared: ReadonlyArray<Runner>;
+  readonly onCompared: (ids: ReadonlyArray<string>) => void;
+}
+
 /**
  * Who the page compares with: each a chip with its mark and a button that drops it, then a menu of
  * every other provider to tick, up to three at once. GitHub is the usual one, and the facts, the
  * Price card and Benchmarks each set the provider against every one ticked.
  */
-function ComparePicker({
-  runner,
-  compared,
-  onCompared,
-}: {
-  readonly runner: Runner;
-  readonly compared: ReadonlyArray<Runner>;
-  readonly onCompared: (ids: ReadonlyArray<string>) => void;
-}) {
+function ComparePicker({ runner, compared, onCompared }: ComparePickerProps) {
   const ids = compared.map(({ id }) => id);
   const full = ids.length >= MOST_COMPARED;
 
@@ -504,6 +502,13 @@ function ComparePicker({
   );
 }
 
+interface RunnerPageProps {
+  readonly runner: Runner;
+  readonly read: RunnerRead;
+  readonly search: ProviderSearch;
+  readonly onSearch: (search: ProviderSearch) => void;
+}
+
 /**
  * One provider's page. Under its name, who it's compared with: GitHub unless the visitor picks
  * others, up to three. It leads with the four facts someone choosing a runner wants: what 4 vCPUs
@@ -514,17 +519,7 @@ function ComparePicker({
  * the compared providers'; and the scored repos on it close. Everything but the repos comes from
  * the scorer's catalogue, and all of it is in `/runners.json` and `/runners.md`.
  */
-export function RunnerPage({
-  runner,
-  read,
-  search,
-  onSearch,
-}: {
-  readonly runner: Runner;
-  readonly read: RunnerRead;
-  readonly search: ProviderSearch;
-  readonly onSearch: (search: ProviderSearch) => void;
-}) {
+export function RunnerPage({ runner, read, search, onSearch }: RunnerPageProps) {
   const compared = comparedOf(runner, search.vs);
 
   return (

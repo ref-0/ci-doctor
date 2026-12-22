@@ -121,6 +121,16 @@ const columnsFor = (wants: ReadonlyArray<number>, columns: number) => {
   return wants.map((_, i) => placed.get(i) ?? 0);
 };
 
+interface GridSize {
+  readonly columns: number;
+  readonly rowHeight: number;
+}
+
+interface WeightedEnd {
+  id: string;
+  weight: number;
+}
+
 /**
  * A graph laid out on a grid of `columns`, top down: each box a row under what it needs, a row of
  * more boxes than columns keeping the ones that matter most and folding the rest into one, and a
@@ -134,7 +144,7 @@ const columnsFor = (wants: ReadonlyArray<number>, columns: number) => {
 export const gridOf = (
   nodes: ReadonlyArray<GridNode>,
   links: ReadonlyArray<GridLink>,
-  { columns, rowHeight }: { readonly columns: number; readonly rowHeight: number },
+  { columns, rowHeight }: GridSize,
 ): Grid => {
   const ids = new Set(nodes.map((node) => node.id));
   const real = links.filter(
@@ -217,10 +227,7 @@ export const gridOf = (
   const drawn = [...down, ...back];
 
   const column = new Map<string, number>();
-  const place = (
-    r: number,
-    toward: (id: string) => ReadonlyArray<{ id: string; weight: number }>,
-  ) => {
+  const place = (r: number, toward: (id: string) => ReadonlyArray<WeightedEnd>) => {
     const here = folded.filter((cell) => cell.row === r);
     const wants = here.map((cell) => {
       const ends = toward(cell.id).flatMap(({ id, weight }) => {

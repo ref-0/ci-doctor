@@ -134,9 +134,14 @@ FROM scored
 GROUP BY from_score
 ORDER BY from_score`;
 
+interface ScoreRow {
+  readonly from_score: number;
+  readonly repos: number;
+}
+
 /** Scores by 5 points: how many score 75 or more, and how many under 50, where the colour turns. */
 const scoreSpread = async (query: Query): Promise<Finding | undefined> => {
-  const rows = await query<{ readonly from_score: number; readonly repos: number }>(scoreSql);
+  const rows = await query<ScoreRow>(scoreSql);
   const counted = new Map(rows.map((row) => [row.from_score, row.repos]));
   const bins = Array.from({ length: 20 }, (_, step) => ({
     from: step * 5,
@@ -307,13 +312,15 @@ SELECT practice, SUM(has) AS found, COUNT(has) AS read
 FROM sides
 GROUP BY practice`;
 
+interface ShareRow {
+  readonly practice: string;
+  readonly found: number | null;
+  readonly read: number;
+}
+
 /** How common each practice is, among the repos whose files said: the most and least common. */
 const practiceShares = async (query: Query): Promise<Finding | undefined> => {
-  const rows = await query<{
-    readonly practice: string;
-    readonly found: number | null;
-    readonly read: number;
-  }>(sharesSql);
+  const rows = await query<ShareRow>(sharesSql);
   const shares = rows
     .flatMap((row) =>
       row.read === 0 ? [] : [{ column: row.practice, found: numberOf(row.found), read: row.read }],
@@ -378,18 +385,20 @@ const backwardsWords = (count: number) => {
   return ` ${which} repos wait longer for their size. The repos that take up a practice may be the slow ones, not slowed by it.`;
 };
 
+interface PairRow {
+  readonly practice: string;
+  readonly has: number;
+  readonly n: number;
+  readonly median: number;
+}
+
 /**
  * Wait for size with each practice and without it, each side's median: the practice whose repos
  * wait the least for their size against the rest, among those with enough repos on both sides,
  * or that none comes with a gap past `SMALL`; and how many go the other way.
  */
 const practicePairs = async (query: Query): Promise<Finding | undefined> => {
-  const rows = await query<{
-    readonly practice: string;
-    readonly has: number;
-    readonly n: number;
-    readonly median: number;
-  }>(pairsSql);
+  const rows = await query<PairRow>(pairsSql);
   const sides = new Map(rows.map((row) => [`${row.practice}/${row.has}`, row]));
   const pairs = columns
     .flatMap(({ column }) => {
@@ -470,12 +479,17 @@ interface Histogram {
   readonly cohort: string;
 }
 
+interface BinRow {
+  readonly bin: number;
+  readonly repos: number;
+}
+
 /** Repos by a share, in bars; the share of them from the marked bar on, as the claim says. */
 const histogram =
   ({ id, column, edges, rest, from, claim, about, cohort }: Histogram) =>
   async (query: Query): Promise<Finding | undefined> => {
     const sql = binsSql(column, edges);
-    const rows = await query<{ readonly bin: number; readonly repos: number }>(sql);
+    const rows = await query<BinRow>(sql);
     const counted = new Map(rows.map((row) => [row.bin, row.repos]));
     const bins = [...edges.map((edge) => edge.label), rest].map((label, index) => ({
       label,
@@ -568,15 +582,19 @@ export const cohortSql = `${SCORED}
 SELECT COUNT(*) AS scored, MIN(date) AS first, MAX(date) AS last
 FROM scored`;
 
+interface CohortRow {
+  readonly scored: number;
+  readonly first: string | null;
+  readonly last: string | null;
+}
+
 /**
  * Every finding the stored reports support, read through `query` on `read`, YYYY-MM-DD: each one's
  * claim from its rows, and none where the rows are too few to say it.
  */
 export const findingsOf = async (query: Query, read: string): Promise<FindingsRead> => {
   const [cohort, found] = await Promise.all([
-    query<{ readonly scored: number; readonly first: string | null; readonly last: string | null }>(
-      cohortSql,
-    ),
+    query<CohortRow>(cohortSql),
     Promise.all(finders.map(async (finder) => await finder(query))),
   ]);
 

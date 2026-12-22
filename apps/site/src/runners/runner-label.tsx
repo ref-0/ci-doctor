@@ -3,18 +3,17 @@ import { useCopyFeedback } from '@ref0/ui/hooks';
 import { cn } from '@ref0/ui/lib';
 import { Fragment } from 'react';
 
+interface RunnerLabelProps {
+  readonly label: string;
+  readonly className?: string;
+}
+
 /**
  * A runner's `runs-on` label, such as `blacksmith-4vcpu-ubuntu-2404`, as the system's words: mono,
  * on the inset well, breaking only after a hyphen, so a narrow column never splits `2404`. A press
  * on its button copies it.
  */
-export function RunnerLabel({
-  label,
-  className,
-}: {
-  readonly label: string;
-  readonly className?: string;
-}) {
+export function RunnerLabel({ label, className }: RunnerLabelProps) {
   const { copied, runCopy } = useCopyFeedback(1500);
   const parts = label.split('-');
 

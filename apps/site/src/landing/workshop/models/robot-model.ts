@@ -649,27 +649,21 @@ const foremanKit = (materials: Materials, safety: string, lens: Material): Kit =
   };
 };
 
+interface KitSpec {
+  readonly anisotropy: number;
+  readonly serial: string;
+  readonly mono: string;
+  readonly safety: string;
+  readonly enamel: Material;
+  readonly lens: Material;
+  readonly feet: number;
+}
+
 /** A trade's kit, in the given colours. */
 const kitOf = (
   trade: Trade,
   materials: Materials,
-  {
-    anisotropy,
-    serial,
-    mono,
-    safety,
-    enamel,
-    lens,
-    feet,
-  }: {
-    readonly anisotropy: number;
-    readonly serial: string;
-    readonly mono: string;
-    readonly safety: string;
-    readonly enamel: Material;
-    readonly lens: Material;
-    readonly feet: number;
-  },
+  { anisotropy, serial, mono, safety, enamel, lens, feet }: KitSpec,
 ): Kit => {
   switch (trade) {
     case 'welder':
@@ -685,6 +679,18 @@ const kitOf = (
   }
 };
 
+interface RobotSpec {
+  readonly serial: string;
+  readonly mono: string;
+  readonly trade: Trade;
+  readonly doctor: string;
+  readonly safety: string;
+  /** How high a standing robot's feet sit below its body's middle, which rests at its radius off the floor. */
+  readonly feet: number;
+  /** The marks its sticker may show, by harness. */
+  readonly marks: StickerMarks;
+}
+
 /**
  * Builds a robot: a glossy enamel body on two big boots, an oversized head with a dark glass visor
  * that shows its face, ear caps in the site's blue, a charging socket on its back, an antenna with
@@ -699,25 +705,7 @@ export const robotModel = (
   materials: Materials,
   anisotropy: number,
   spriteOf: (glyph: 'star') => Texture | null,
-  {
-    serial,
-    mono,
-    trade,
-    doctor,
-    safety,
-    feet,
-    marks,
-  }: {
-    readonly serial: string;
-    readonly mono: string;
-    readonly trade: Trade;
-    readonly doctor: string;
-    readonly safety: string;
-    /** How high a standing robot's feet sit below its body's middle, which rests at its radius off the floor. */
-    readonly feet: number;
-    /** The marks its sticker may show, by harness. */
-    readonly marks: StickerMarks;
-  },
+  { serial, mono, trade, doctor, safety, feet, marks }: RobotSpec,
 ): RobotModel => {
   const { canvas, context } = canvasOf(256, 160);
   const texture = textureOf(canvas, anisotropy);
@@ -1046,12 +1034,17 @@ export const showFoam = (model: RobotModel, amount: number, now: number) => {
   });
 };
 
+interface Look {
+  readonly x: number;
+  readonly y: number;
+}
+
 /** Redraws a robot's visor when its face, blink, glance or battery's beat changed enough to show. */
 export const showFace = (
   model: RobotModel,
   face: Face,
   blink: number,
-  look: { readonly x: number; readonly y: number },
+  look: Look,
   beat: number,
 ) => {
   const key = `${face}:${blink.toFixed(1)}:${look.x.toFixed(1)}:${look.y.toFixed(1)}:${beat.toFixed(2)}`;

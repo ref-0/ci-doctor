@@ -27,22 +27,17 @@ export interface Series {
   readonly toned?: boolean;
 }
 
-/** One plot, the history page's and the report's Cost card's: its gridlines and ticks, each series' line and dots, the adoption marked, and the dates under it. */
-export function Plot({
-  label,
-  scale,
-  series,
-  dates,
-  adoption,
-  tick,
-}: {
+interface PlotProps {
   readonly label: string;
   readonly scale: Scale;
   readonly series: ReadonlyArray<Series>;
   readonly dates: ReadonlyArray<string>;
   readonly adoption: ReadonlyArray<Adoption>;
   readonly tick: (value: number) => string;
-}) {
+}
+
+/** One plot, the history page's and the report's Cost card's: its gridlines and ticks, each series' line and dots, the adoption marked, and the dates under it. */
+export function Plot({ label, scale, series, dates, adoption, tick }: PlotProps) {
   const xs = datePlaces(dates);
   const up = (value: number) => 1 - value / scale.top;
   const first = dates[0];
@@ -139,8 +134,12 @@ export function Plot({
   );
 }
 
+interface KeyProps {
+  readonly series: ReadonlyArray<Series>;
+}
+
 /** A series' name in its key, beside its mark. */
-function Key({ series }: { readonly series: ReadonlyArray<Series> }) {
+function Key({ series }: KeyProps) {
   return (
     <ul className="flex flex-wrap gap-x-4 gap-y-1 text-body-s text-muted-foreground">
       {series.map((each) => (
@@ -153,17 +152,16 @@ function Key({ series }: { readonly series: ReadonlyArray<Series> }) {
   );
 }
 
+interface HistoryChartProps {
+  readonly points: ReadonlyArray<HistoryReport>;
+  readonly adoption: ReadonlyArray<Adoption>;
+}
+
 /**
  * The repo's score and PR wait over time, one point a date: its score, 0 to 100, each dot in its
  * score's colour, and its wait's p50 and p90 in minutes, the adoption dashed where it's known.
  */
-export function HistoryChart({
-  points,
-  adoption,
-}: {
-  readonly points: ReadonlyArray<HistoryReport>;
-  readonly adoption: ReadonlyArray<Adoption>;
-}) {
+export function HistoryChart({ points, adoption }: HistoryChartProps) {
   const dates = points.map((point) => point.date);
   const scores: Series = {
     name: 'Score',

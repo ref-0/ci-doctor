@@ -33,6 +33,11 @@ const columnTint = 'color-mix(in oklab, var(--color-accent) 60%, transparent)';
 /** The same tint on a head, laid on the card's ground, so rows don't show through a sticky head. */
 const columnHeadTint = 'color-mix(in oklab, var(--color-accent) 60%, var(--color-card))';
 
+interface ColumnHoverProps {
+  readonly scope: string;
+  readonly keys: ReadonlyArray<string>;
+}
+
 /**
  * Tints a column down the table, its head and every cell, while the pointer is on any of them, as
  * the row under it is tinted, and like the row only where there's a pointer to hover. Each cell of
@@ -40,13 +45,7 @@ const columnHeadTint = 'color-mix(in oklab, var(--color-accent) 60%, var(--color
  * `scope`. It's CSS alone, a rule a key through `:has`, so the page doesn't render again as the
  * pointer moves. A cell drawn as the best keeps its own ground.
  */
-export function ColumnHover({
-  scope,
-  keys,
-}: {
-  readonly scope: string;
-  readonly keys: ReadonlyArray<string>;
-}) {
+export function ColumnHover({ scope, keys }: ColumnHoverProps) {
   const of = (cell: string) =>
     keys
       .map(
@@ -60,8 +59,13 @@ export function ColumnHover({
   );
 }
 
+interface SortArrowProps {
+  readonly on: boolean;
+  readonly ascending: boolean;
+}
+
 /** The arrow on a column's head: which way it's in order, or that it can be. */
-function SortArrow({ on, ascending }: { readonly on: boolean; readonly ascending: boolean }) {
+function SortArrow({ on, ascending }: SortArrowProps) {
   if (!on) return <SortIcon aria-hidden="true" className="size-3.5 opacity-60" />;
 
   return ascending ? (
@@ -73,6 +77,22 @@ function SortArrow({ on, ascending }: { readonly on: boolean; readonly ascending
 
 const sortButton =
   '-mx-1 inline-flex h-9 items-center gap-1 rounded-sm px-1 uppercase outline-none hover:text-foreground focus-visible:outline-solid focus-visible:outline-[1.5px] focus-visible:outline-ring';
+
+interface SortHeadProps {
+  readonly on: boolean;
+  readonly ascending: boolean;
+  readonly onSort: () => void;
+  readonly rowSpan?: number;
+  readonly className?: string;
+  /** The column's key, which `ColumnHover` tints it by. */
+  readonly col?: string | undefined;
+  /** What the column claims, behind an information button beside its name. */
+  readonly info?: ReactNode;
+  /** Its name, which the information button is named by too. */
+  readonly name: string;
+  /** Its unit, on a line under the name, in the words' case. */
+  readonly unit?: string | undefined;
+}
 
 /**
  * A head the table can be put in order by: pressing it asks for its order, and again for the
@@ -90,21 +110,7 @@ export function SortHead({
   info,
   name,
   unit,
-}: {
-  readonly on: boolean;
-  readonly ascending: boolean;
-  readonly onSort: () => void;
-  readonly rowSpan?: number;
-  readonly className?: string;
-  /** The column's key, which `ColumnHover` tints it by. */
-  readonly col?: string | undefined;
-  /** What the column claims, behind an information button beside its name. */
-  readonly info?: ReactNode;
-  /** Its name, which the information button is named by too. */
-  readonly name: string;
-  /** Its unit, on a line under the name, in the words' case. */
-  readonly unit?: string | undefined;
-}) {
+}: SortHeadProps) {
   return (
     <TableHead
       rowSpan={rowSpan}
@@ -130,19 +136,7 @@ export function SortHead({
   );
 }
 
-/**
- * A table as the Scores page draws one: inside a card, under a bar that names it, with what it
- * holds or what to do on the bar's right and a line of notes at its foot. It clips rather than
- * hides what spills, so a sticky head inside still holds against the window.
- */
-export function TableCard({
-  id,
-  title,
-  controls,
-  action,
-  footer,
-  children,
-}: {
+interface TableCardProps {
   /** The heading's id, which names the section for a screen reader. */
   readonly id: string;
   readonly title: ReactNode;
@@ -151,7 +145,14 @@ export function TableCard({
   readonly action?: ReactNode;
   readonly footer?: ReactNode;
   readonly children: ReactNode;
-}) {
+}
+
+/**
+ * A table as the Scores page draws one: inside a card, under a bar that names it, with what it
+ * holds or what to do on the bar's right and a line of notes at its foot. It clips rather than
+ * hides what spills, so a sticky head inside still holds against the window.
+ */
+export function TableCard({ id, title, controls, action, footer, children }: TableCardProps) {
   return (
     <Card render={<section aria-labelledby={id} />} className="min-w-0 gap-0 overflow-clip py-0">
       <div className="flex min-h-14 flex-col gap-2 border-b bg-muted/60 px-(--card-spacing) py-3 sm:flex-row sm:items-center">
@@ -171,16 +172,14 @@ export function TableCard({
   );
 }
 
-/** The way back to a page this one is part of, set apart from the title under it. */
-export function BackLink({
-  href,
-  onClick,
-  children,
-}: {
+interface BackLinkProps {
   readonly href: string;
   readonly onClick?: () => void;
   readonly children: ReactNode;
-}) {
+}
+
+/** The way back to a page this one is part of, set apart from the title under it. */
+export function BackLink({ href, onClick, children }: BackLinkProps) {
   return (
     <a
       href={href}

@@ -3,6 +3,13 @@ import { env } from 'cloudflare:workers';
 import type { StoredReport } from '../reports/report';
 import type { CompareEntry, CompareRead } from './compare';
 
+interface LatestRow {
+  repo: string;
+  path: string;
+  score: number | null;
+  language: string | null;
+}
+
 /** `repo`'s newest stored report's row, named in any case: its own name, file, score and language. */
 const latestRow = async (repo: string) =>
   await env.DB.prepare(
@@ -11,7 +18,7 @@ const latestRow = async (repo: string) =>
      WHERE repos.repo = ?1 COLLATE NOCASE`,
   )
     .bind(repo)
-    .first<{ repo: string; path: string; score: number | null; language: string | null }>();
+    .first<LatestRow>();
 
 /** One repo of a comparison, by its newest stored report: scored, unscored, or none stored. */
 const readEntry = async (repo: string): Promise<CompareEntry> => {

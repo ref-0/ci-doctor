@@ -22,20 +22,18 @@ const grounds: Readonly<Record<Logo['ground'], string>> = {
 const edge =
   'relative after:absolute after:inset-0 after:rounded-[inherit] after:inset-ring after:inset-ring-foreground/15';
 
+interface RunnerMarkProps {
+  readonly id: string;
+  readonly size?: keyof typeof sizes;
+  readonly className?: string;
+}
+
 /**
  * A provider's own mark on a small square tile, which says who a row or a page is about. It's
  * beside the provider's name wherever it's drawn, so it says nothing to a screen reader. A provider
  * with no mark gets the empty tile, so names still line up.
  */
-export function RunnerMark({
-  id,
-  size = 'row',
-  className,
-}: {
-  readonly id: string;
-  readonly size?: keyof typeof sizes;
-  readonly className?: string;
-}) {
+export function RunnerMark({ id, size = 'row', className }: RunnerMarkProps) {
   const logo = logos.get(id);
 
   return (

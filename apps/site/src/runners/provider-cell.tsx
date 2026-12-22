@@ -11,6 +11,18 @@ export const heldCell = cn(
   'bg-card group-hover/row:bg-[color-mix(in_oklab,var(--color-accent)_60%,var(--color-card))]',
 );
 
+interface ProviderCellProps {
+  readonly runner: Runner;
+  readonly picked?: boolean;
+  /** True once as many are picked as go side by side, so no more can be. */
+  readonly full?: boolean;
+  /** Where a row can be picked to compare, what a press on its box does; without it, no box. */
+  readonly onPick?: ((picked: boolean) => void) | undefined;
+  readonly quiet?: boolean;
+  readonly beside?: ReactNode;
+  readonly detail?: ReactNode;
+}
+
 /**
  * A row's provider, held at the table's left: a box that picks it to compare, where it can be,
  * then its mark and name, leading to its page, GitHub's own named as what the others are set
@@ -26,17 +38,7 @@ export function ProviderCell({
   quiet = false,
   beside,
   detail,
-}: {
-  readonly runner: Runner;
-  readonly picked?: boolean;
-  /** True once as many are picked as go side by side, so no more can be. */
-  readonly full?: boolean;
-  /** Where a row can be picked to compare, what a press on its box does; without it, no box. */
-  readonly onPick?: ((picked: boolean) => void) | undefined;
-  readonly quiet?: boolean;
-  readonly beside?: ReactNode;
-  readonly detail?: ReactNode;
-}) {
+}: ProviderCellProps) {
   const link = (
     <a
       href={`/runners/${runner.id}`}

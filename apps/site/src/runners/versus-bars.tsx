@@ -30,6 +30,12 @@ export const ordinalWords = (place: number) => {
   return `${place}${suffix}`;
 };
 
+interface VersusBarsProps {
+  readonly ours: Side;
+  readonly theirs: ReadonlyArray<Side>;
+  readonly better?: Better;
+}
+
 /**
  * Amounts as bars on one scale, the largest the full width: the provider's in the site's blue and
  * each it's compared with in gray, each named on its left and given in words on its right, on one
@@ -38,15 +44,7 @@ export const ordinalWords = (place: number) => {
  * order reads at a glance; without it the provider's comes first. For the eye only: the words
  * around it say the same for a screen reader.
  */
-export function VersusBars({
-  ours,
-  theirs,
-  better,
-}: {
-  readonly ours: Side;
-  readonly theirs: ReadonlyArray<Side>;
-  readonly better?: Better;
-}) {
+export function VersusBars({ ours, theirs, better }: VersusBarsProps) {
   const sides = [ours, ...theirs].map((side, at) => ({ side, ours: at === 0 }));
   const most = Math.max(...sides.map(({ side }) => side.value));
   const places =
@@ -121,6 +119,12 @@ export const priceRatioWords = (ours: number, theirs: number) => {
 /** A place's words before a superlative, the first needing none: "", "2nd ", "3rd ", "4th ". */
 const ORDINALS = ['', '2nd ', '3rd ', '4th '];
 
+interface RankNames {
+  readonly best: string;
+  readonly worst: string;
+  readonly lower: boolean;
+}
+
 /**
  * Where an amount places among those it's compared with, best first: "Cheapest of 3", "2nd
  * fastest of 4", and last as its own word, "Priciest of 3", even when tied with others.
@@ -128,11 +132,7 @@ const ORDINALS = ['', '2nd ', '3rd ', '4th '];
 export const rankWords = (
   ours: number,
   theirs: ReadonlyArray<number>,
-  {
-    best,
-    worst,
-    lower,
-  }: { readonly best: string; readonly worst: string; readonly lower: boolean },
+  { best, worst, lower }: RankNames,
 ) => {
   const place = 1 + theirs.filter((each) => (lower ? each < ours : each > ours)).length;
   const last = theirs.every((each) => (lower ? each <= ours : each >= ours));
