@@ -15,7 +15,7 @@ Before every push, from the root. The pre-push hook runs these, as the root `pac
 3. Type coverage: none.
 4. Docs budget: `pnpm run check`, which is `node scripts/check.ts`; its step 7 checks it. `pnpm run test:docs-budget` holds that copyable script to `@ref0/workspace`'s own `docs-budget` on the cases in `scripts/docs-budget-parity.test.ts`, whose tests named "differs" list the known differences. It needs the root's install, so `check` doesn't run it; the pre-push hook does.
 5. The changed tests: `pnpm run check`; its step 10 runs every test file under `skills/`, `scorer/test/` and `scripts/`. When the push touches `scorer/`, also `pnpm run test:scorer`, the scorer's build and tests. When it touches `apps/site/`, `pnpm run test:site`, the site's Vitest files, and `pnpm run build:site`, whose `scenesStayLazy` fails a build that loads the 3D workshop with the home page. One site test: `pnpm exec vp test run apps/site/src/<file>`.
-6. Lint and size tests: none. When the push touches `.github/workflows/`, run `node --test scripts/budgets/` by hand, as `ci-budgets.test.ts` asks.
+6. Lint and size tests: none. When the push touches `.github/workflows/`, run `node --test 'scripts/budgets/**/*.test.ts'` by hand, as `ci-budgets.test.ts` asks.
 
 Report the commands and their results with the head SHA they ran on. `REF0_SKIP_PUSH_CHECKS=1` skips the push checks, and says so.
 

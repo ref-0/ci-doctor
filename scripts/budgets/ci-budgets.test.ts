@@ -2,8 +2,8 @@
  * ci-budgets.test.ts: every job a ready pull request can run has a budget, on a runner its budget
  * allows, and no budget names a job that's gone.
  *
- * Runs: `node --test scripts/budgets/` (or move it into your test runner). Keep it in the tests
- * every pull request that touches `.github/workflows/` runs.
+ * Runs: `node --test scripts/budgets/ci-budgets.test.ts` (or move it into your test runner). Keep it
+ * in the tests every pull request that touches `.github/workflows/` runs.
  * Configure: `workflowsDirectory` below, if your workflows aren't at the repo root.
  * Reference implementation from a production monorepo; adapt to your repo.
  */
