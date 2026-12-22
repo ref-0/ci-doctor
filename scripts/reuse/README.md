@@ -4,14 +4,14 @@ A compiled component, a Rust crate in the repo this comes from, is slow to build
 
 ## Files
 
-| File | What it does | Where it runs |
-| --- | --- | --- |
-| `pass-key.ts` | The **pass key** hashes git object ids of every input: the component's folder (not root Markdown), files it reads outside it, and what its toolchain reads above it. It also hashes the text of the workflow jobs that build, test and check it, plus the workflow's `env` and `defaults`. Each platform manifest's `version` is blanked, so a release merge keeps the pass. The **binary key** (`--with-versions`) keeps the versions: the binaries' cache uses it, since each binary names its release. A missing job throws, so a rename can't drop what it runs from the key. | CI's plan job |
-| `pass-key.test.ts` | What moves the key, what holds it, the versionless rules, and `sourceAt` on a throwaway repo. | Anywhere |
-| `merge-pass.ts` | On a push to main, looks for the merged pull request's proven pass. It takes the PR's last `pull_request` run on its final head, from a branch in this repo. It requires the listed jobs and steps to have succeeded (skipped doesn't count). It reads the tested merge commit from the plan record, fetches it, and checks its **second parent** is the PR's head. Then the tested commit's key must equal the merge's. Prints that run's id, or nothing and why. | CI's plan job, on main |
-| `merge-pass.test.ts` | Tests for the PR lookup, the last run, the job and step check, the plan record, and the parents. | Anywhere |
-| `outside-reads.ts` | Lists the files a Rust component names outside its folder: quoted relative paths in `include_str!`, `include_bytes!` and `#[path]`, and those after `CARGO_MANIFEST_DIR`. Fails on any outside the component and `outsidePrefixes`. Can't see a path built at run time. | A test in your repo |
-| `outside-reads.test.ts` | Tests for the patterns, the allowed folders, and that an allowed folder is a key input. | Anywhere |
+| File                    | What it does                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                      | Where it runs          |
+| ----------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------- |
+| `pass-key.ts`           | The **pass key** hashes git object ids of every input: the component's folder (not root Markdown), files it reads outside it, and what its toolchain reads above it. It also hashes the text of the workflow jobs that build, test and check it, plus the workflow's `env` and `defaults`. Each platform manifest's `version` is blanked, so a release merge keeps the pass. The **binary key** (`--with-versions`) keeps the versions: the binaries' cache uses it, since each binary names its release. A missing job throws, so a rename can't drop what it runs from the key. | CI's plan job          |
+| `pass-key.test.ts`      | What moves the key, what holds it, the versionless rules, and `sourceAt` on a throwaway repo.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                     | Anywhere               |
+| `merge-pass.ts`         | On a push to main, looks for the merged pull request's proven pass. It takes the PR's last `pull_request` run on its final head, from a branch in this repo. It requires the listed jobs and steps to have succeeded (skipped doesn't count). It reads the tested merge commit from the plan record, fetches it, and checks its **second parent** is the PR's head. Then the tested commit's key must equal the merge's. Prints that run's id, or nothing and why.                                                                                                                | CI's plan job, on main |
+| `merge-pass.test.ts`    | Tests for the PR lookup, the last run, the job and step check, the plan record, and the parents.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                  | Anywhere               |
+| `outside-reads.ts`      | Lists the files a Rust component names outside its folder: quoted relative paths in `include_str!`, `include_bytes!` and `#[path]`, and those after `CARGO_MANIFEST_DIR`. Fails on any outside the component and `outsidePrefixes`. Can't see a path built at run time.                                                                                                                                                                                                                                                                                                           | A test in your repo    |
+| `outside-reads.test.ts` | Tests for the patterns, the allowed folders, and that an allowed folder is a key input.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                           | Anywhere               |
 
 ## Wire it in
 
@@ -24,7 +24,7 @@ The plan job computes the key and looks for a pass. The component's jobs then ru
 - name: The component's key, and main's pass
   id: pass
   env:
-    GH_TOKEN: ${{ github.token }}   # actions: read, pull-requests: read
+    GH_TOKEN: ${{ github.token }} # actions: read, pull-requests: read
   run: |
     key=$(node scripts/reuse/pass-key.ts || true)
     echo "key=$key" >> "$GITHUB_OUTPUT"
@@ -86,7 +86,7 @@ A sweep and a merge renew a pass older than 20 hours (the `age` above), so the n
   run: |
     jq -n --arg key "$KEY" --arg sha "$SHA" --arg run "$GITHUB_RUN_ID" --arg tested "${TESTED:-$GITHUB_RUN_ID}" \
       '{key: $key, sha: $sha, run: ($run | tonumber), tested: ($tested | tonumber)}' | tee "$RUNNER_TEMP/pass.json"
-- uses: actions/upload-artifact@v4
+- uses: actions/upload-artifact@v7
   if: always() && steps.record-pass.outcome == 'success'
   with:
     name: rust-pass-${{ needs.plan.outputs.key }}
@@ -114,8 +114,8 @@ The plan record that `merge-pass.ts` reads is the `plan` line [`../flakes/record
 
 ## Placeholders
 
-| Placeholder | Where | What to put |
-| --- | --- | --- |
-| `<org>`, `<repo>` | `merge-pass.ts` fallback, the note above | Your GitHub owner and repo |
-| `<component>` | `config` in `pass-key.ts` | Your component's folder name and its job ids |
-| `<Component>` | `passingJobs` in `merge-pass.ts` | Its jobs' names as a run's page shows them |
+| Placeholder       | Where                                    | What to put                                  |
+| ----------------- | ---------------------------------------- | -------------------------------------------- |
+| `<org>`, `<repo>` | `merge-pass.ts` fallback, the note above | Your GitHub owner and repo                   |
+| `<component>`     | `config` in `pass-key.ts`                | Your component's folder name and its job ids |
+| `<Component>`     | `passingJobs` in `merge-pass.ts`         | Its jobs' names as a run's page shows them   |

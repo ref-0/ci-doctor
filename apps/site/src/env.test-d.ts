@@ -1,9 +1,13 @@
+import type { InferEnv, UnwrapConfig } from 'cf/config';
+
+import type config from '../cloudflare.config';
+
 /**
- * `Cloudflare.Env`, as `env.d.ts` writes it, held to `WranglerEnv`, what `wrangler types` reads
- * from `wrangler.jsonc`, in `wrangler-env.gen.d.ts`. `pnpm types:env --check` fails when that
- * file is older than the config, and the type check fails here, by the key's name, when the two
- * disagree. After changing the config, run `pnpm types:env`.
+ * `Cloudflare.Env`, as `env.d.ts` writes it, held to `ConfigEnv`, the bindings `cf` infers from
+ * `cloudflare.config.ts`. The type check fails here, by the key's name, when the two disagree.
  */
+
+type ConfigEnv = InferEnv<UnwrapConfig<UnwrapConfig<typeof config>['worker']>>;
 
 /** Whether two types are the same, not just each assignable to the other. */
 type Same<A, B> =
@@ -12,14 +16,12 @@ type Same<A, B> =
 /** Compiles only when `K` is `never`; otherwise its error names each key in `K`. */
 type None<K extends never> = K;
 
-/** A binding or var Wrangler reads that `env.d.ts` types apart from it. */
+/** A binding or var the config declares that `env.d.ts` types apart from it. */
 type Drifted = {
-  [K in keyof WranglerEnv]: Same<Required<Cloudflare.Env>[K], WranglerEnv[K]> extends true
-    ? never
-    : K;
-}[keyof WranglerEnv];
+  [K in keyof ConfigEnv]: Same<Required<Cloudflare.Env>[K], ConfigEnv[K]> extends true ? never : K;
+}[keyof ConfigEnv];
 
-/** A key `env.d.ts` adds that Wrangler never sets. */
-type Unread = Exclude<keyof Cloudflare.Env, keyof WranglerEnv>;
+/** A key `env.d.ts` adds that the config never sets. */
+type Unread = Exclude<keyof Cloudflare.Env, keyof ConfigEnv>;
 
-export type EnvMatchesWrangler = [None<Drifted>, None<Unread>];
+export type EnvMatchesConfig = [None<Drifted>, None<Unread>];

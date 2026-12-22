@@ -31,8 +31,8 @@
 # If you don't use Vite+, don't use this action. Keep your existing setup, or start from this, with
 # your repo's pinned pnpm and Node and its existing lifecycle scripts:
 #
-#   - uses: pnpm/action-setup@v4          # reads packageManager from package.json
-#   - uses: actions/setup-node@v5
+#   - uses: pnpm/action-setup@v6          # reads packageManager from package.json
+#   - uses: actions/setup-node@v7
 #     with: { node-version-file: .node-version, cache: pnpm }
 #   - run: pnpm install --frozen-lockfile
 #
@@ -91,7 +91,7 @@ runs:
     - name: The dependencies' disk
       id: mount
       if: runner.os == 'Linux' && inputs.sticky-disk == 'true' && (inputs.check != 'true' || (github.ref == 'refs/heads/main' && github.event_name != 'pull_request' && !github.event.inputs.ref))
-      uses: useblacksmith/stickydisk@3f6be1451e3cad893b778bc93495c80452a5da26 # v1.7.2
+      uses: useblacksmith/stickydisk@61dac6a8aa5927f7d3343d9dbdc8153787d08a1c # v1.8.0
       with:
         key: ${{ github.repository }}-dependencies-v3-${{ runner.os }}-${{ runner.arch }}
         path: ${{ inputs.disk-path }}
@@ -144,7 +144,7 @@ runs:
         echo "Dependencies from the disk."
     - if: steps.disk.outputs.warm != 'true'
       id: vite-plus
-      uses: voidzero-dev/setup-vp@v1.22.0
+      uses: voidzero-dev/setup-vp@v1.23.1
       with:
         cache: true
         node-version-file: ${{ inputs.node-version-file }}

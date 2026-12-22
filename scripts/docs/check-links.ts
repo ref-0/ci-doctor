@@ -23,7 +23,7 @@ import { dirname, join, normalize, relative, resolve, sep } from 'node:path';
 // CONFIG: adapt to your repo.
 export const CONFIG = {
   /** Folders never checked: vendored code and installs. */
-  skip: ['node_modules', 'vendor', '.git', 'dist', '.wrangler'],
+  skip: ['node_modules', 'vendor', '.git', 'dist', '.wrangler', '.cloudflare'],
   /** Top-level folders whose bare path mentions `--mentions` checks. Empty turns mentions off. */
   mentionRoots: ['docs', 'skills', 'scripts', 'templates', 'tools', 'cache', 'checks'],
   /** File types `--mentions` reads. */
@@ -93,7 +93,9 @@ const external = /^(?:[a-z][a-z0-9+.-]*:|\/\/)/i;
 /** The link targets on one prose line: inline links and reference-style definitions. */
 export const linkTargets = (line: string): string[] => [
   ...[...line.matchAll(/\]\(\s*<?([^)\s>]+)>?(?:\s+"[^"]*")?\s*\)/g)].flatMap((m) => m[1] ?? []),
-  ...[...line.matchAll(/^\s*\[[^\]]+\]:\s*<?(\S+?)>?(?:\s+"[^"]*")?\s*$/g)].flatMap((m) => m[1] ?? []),
+  ...[...line.matchAll(/^\s*\[[^\]]+\]:\s*<?(\S+?)>?(?:\s+"[^"]*")?\s*$/g)].flatMap(
+    (m) => m[1] ?? [],
+  ),
 ];
 
 /** Every broken link in one Markdown file. */
@@ -114,7 +116,12 @@ export const checkFile = (file: string): Problem[] => {
         problems.push({ ...at, why: 'no such file' });
         continue;
       }
-      if (anchor && resolved.endsWith('.md') && statSync(resolved).isFile() && !anchorsOf(resolved).has(anchor.toLowerCase())) {
+      if (
+        anchor &&
+        resolved.endsWith('.md') &&
+        statSync(resolved).isFile() &&
+        !anchorsOf(resolved).has(anchor.toLowerCase())
+      ) {
         problems.push({ ...at, why: 'no such heading' });
       }
     }
@@ -165,7 +172,11 @@ export const filesUnder = (root: string, paths: string[]): string[] => {
     });
   }
   try {
-    const tracked = execFileSync('git', ['ls-files', '-z'], { cwd: root, encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] });
+    const tracked = execFileSync('git', ['ls-files', '-z'], {
+      cwd: root,
+      encoding: 'utf8',
+      stdio: ['ignore', 'pipe', 'ignore'],
+    });
     return tracked
       .split('\0')
       .filter(Boolean)
@@ -185,12 +196,19 @@ const main = () => {
 
   const problems = [
     ...files.filter((f) => f.endsWith('.md')).flatMap(checkFile),
-    ...(mentions ? files.filter((f) => CONFIG.mentionFiles.test(f)).flatMap((f) => checkMentions(f, root)) : []),
+    ...(mentions
+      ? files.filter((f) => CONFIG.mentionFiles.test(f)).flatMap((f) => checkMentions(f, root))
+      : []),
   ];
 
-  for (const p of problems) console.log(`${normalize(relative(root, p.file))}:${p.line}: ${p.target}: ${p.why}`);
+  for (const p of problems)
+    console.log(`${normalize(relative(root, p.file))}:${p.line}: ${p.target}: ${p.why}`);
   const checked = files.filter((f) => f.endsWith('.md')).length;
-  console.log(problems.length === 0 ? `ok: ${checked} Markdown files, every link resolves` : `${problems.length} broken`);
+  console.log(
+    problems.length === 0
+      ? `ok: ${checked} Markdown files, every link resolves`
+      : `${problems.length} broken`,
+  );
   process.exitCode = problems.length === 0 ? 0 : 1;
 };
 

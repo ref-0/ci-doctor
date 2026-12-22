@@ -21,7 +21,7 @@ Worker `ci-doctor-site` serves `ci-doctor.ref0.dev` as a server-rendered TanStac
 
 ## Scores
 
-- Show only measured reports from the D1 binding `DB` and the R2 binding `REPORTS` in `wrangler.jsonc`, populated by `ci-doctor-db`'s `loop/site.ts`. `/<owner>/<repo>`, its `.md` and `.json` responses, `/badge/<owner>/<repo>.svg` and the Findings tiles all read from those bindings.
+- Show only measured reports from the D1 binding `DB` and the R2 binding `REPORTS` in `cloudflare.config.ts`, populated by `ci-doctor-db`'s `loop/site.ts`. `/<owner>/<repo>`, its `.md` and `.json` responses, `/badge/<owner>/<repo>.svg` and the Findings tiles all read from those bindings.
 - Attribute reports sent with `ci-doctor --submit` from the report JSON's `submitted` field, read by `src/reports/submitted.ts`.
 - Keep the 308 redirects from `/leaderboard`, `/findings` and `/how-it-works` to `/scores`, `/scores/findings` and `/scores/how-it-works` in `src/server.ts`.
 - Score routes live in `src/leaderboard/`, `src/findings/`, `src/how-it-works/`, `src/reports/`, `src/compare/` and `src/history/`. Each page's rules live in its `*-page.tsx` doc comment.
@@ -49,12 +49,12 @@ Worker `ci-doctor-site` serves `ci-doctor.ref0.dev` as a server-rendered TanStac
 
 - Run `pnpm --filter @ref0/ci-doctor-site dev` to serve the site on port 5194.
 - Add `--mode workshop` to `dev` or `build` to bundle the full workshop floor and audio locally.
-- `/llms.txt` and `/llms-full.txt` return 503 locally unless `ci-doctor-guide` runs beside the site. Build both and run `wrangler dev -c dist/server/wrangler.json -c <guide-wrangler.jsonc>`, where the guide config serves `dist/site` as assets.
+- `/llms.txt` and `/llms-full.txt` return 503 locally unless `ci-doctor-guide` runs beside the site. Build the guide with `node scripts/site/build.ts` and, beside the site, run `CLOUDFLARE_DEV_REGISTRY_PATH=~/.config/cloudflare/dev-registry/v5 npx wrangler dev --name ci-doctor-guide --assets dist/site`. Wrangler keeps its own registry of local Workers, and that path is the one the site reads.
 - Run the root scripts `check:site`, `test:site` and `build:site` to match `.github/workflows/ci.yml`.
 
 ## Deploying
 
 - Cloudflare Workers Builds deploys `apps/site/` on merges to `main`, as [`.agents/repo/ci.md`](../../.agents/repo/ci.md) documents.
-- Other branches get no preview builds. Check a branch locally with `pnpm --filter @ref0/ci-doctor-site build` and `pnpm --filter @ref0/ci-doctor-site exec wrangler dev`.
-- Workers Builds does not migrate D1. Before you merge a change that reads a new file in `migrations/`, run `wrangler d1 migrations apply ci-doctor-site --remote` from `apps/site/`.
-- `wrangler.jsonc` binds `ci-doctor.ref0.dev` as a Custom Domain with `workers_dev` disabled. `ci-doctor-guide` has no domain or `workers.dev` URL and answers only through the `GUIDE` binding.
+- Other branches get no preview builds. Check a branch locally with `pnpm --filter @ref0/ci-doctor-site build` and `pnpm --filter @ref0/ci-doctor-site exec vp preview`.
+- Workers Builds does not migrate D1. Before you merge a change that reads a new file in `migrations/`, run `pnpm exec cf d1 migrations apply <DB's id> --dir migrations` from `apps/site/`, with the id in `cloudflare.config.ts`.
+- `cloudflare.config.ts` binds `ci-doctor.ref0.dev` as a Custom Domain in `domains`, with `workersDev` off. `ci-doctor-guide` has no domain or `workers.dev` URL and answers only through the `GUIDE` binding.

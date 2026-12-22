@@ -1,4 +1,4 @@
-// Worker "ci-doctor-site"'s bindings, as `wrangler.jsonc` declares them, read through
+// Worker "ci-doctor-site"'s bindings, as `cloudflare.config.ts` declares them, read through
 // `cloudflare:workers`.
 declare namespace Cloudflare {
   interface Env {

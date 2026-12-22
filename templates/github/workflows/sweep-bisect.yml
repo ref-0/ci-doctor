@@ -58,11 +58,11 @@ jobs:
           fetch-depth: 0
           persist-credentials: false
       # Node 24 runs the TypeScript as it is; the controller needs nothing installed but gh and git.
-      - uses: actions/setup-node@v5
+      - uses: actions/setup-node@v7
         with:
           node-version: 24
-          # setup-node turns this on by itself when package.json names a package manager, and
-          # then fails without one installed: this job installs nothing.
+          # setup-node turns this on by itself when package.json names npm. This job installs
+          # nothing, so it has nothing to cache.
           package-manager-cache: false
       - name: Rerun the failed jobs, and bisect a second failure
         env:

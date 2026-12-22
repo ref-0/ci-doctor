@@ -41,8 +41,8 @@ jobs:
       - uses: actions/setup-node@<pinned-sha> # pin by full commit
         with:
           node-version: 24
-          # setup-node turns this on by itself when package.json names a package manager, and
-          # then fails without one installed: this job installs none.
+          # setup-node turns this on by itself when package.json names npm. This job installs
+          # nothing, so it has nothing to cache.
           package-manager-cache: false
       - name: The skills CLI's update
         if: hashFiles('skills-lock.json') != ''

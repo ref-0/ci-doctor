@@ -5,9 +5,8 @@ import plexMono400 from '@fontsource/ibm-plex-mono/files/ibm-plex-mono-latin-400
 import { initWasm, Resvg } from '@resvg/resvg-wasm';
 import resvgWasm from '@resvg/resvg-wasm/index_bg.wasm';
 import type { ReactNode } from 'react';
-import satori, { init } from 'satori/wasm';
-import initYoga from 'yoga-wasm-web';
-import yogaWasm from 'yoga-wasm-web/dist/yoga.wasm';
+import layoutWasm from 'satori/layout.wasm';
+import satori, { init } from 'satori/standalone';
 
 import { CARD_HEIGHT, CARD_WIDTH, MONO, SANS } from './draw';
 
@@ -32,7 +31,7 @@ let started: Promise<void> | undefined;
  */
 const start = () => {
   started ??= (async () => {
-    init(await initYoga(yogaWasm));
+    await init(layoutWasm);
     // A module reloaded by the dev server starts again while resvg, which wasn't, is still up.
     await initWasm(resvgWasm).catch((error: Error) => {
       if (!error.message.includes('Already initialized')) throw error;
