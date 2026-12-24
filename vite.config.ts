@@ -1,6 +1,14 @@
 import { base, merge } from '@ref0/workspace/lint/config';
 import { antiSlop, antiSlopEffect, generic, t3code } from '@ref0/workspace/lint/plugins';
-import { defaultExclude, defineConfig } from 'vite-plus';
+import { defaultExclude, defineConfig, type UserConfig } from 'vite-plus';
+
+// Vitest runs the site's tests alone, `pnpm exec vp test run` from the root. The skills', the
+// scorer's and the scripts' tests are `node --test`'s, which `scripts/check.ts` runs.
+const test: NonNullable<UserConfig['test']> = {
+  include: ['apps/**/*.test.ts'],
+  exclude: [...defaultExclude, '**/dist/**', '**/.cloudflare/**'],
+};
+if (process.env.CI === undefined) test.maxWorkers = 4;
 
 // The shared format and lint settings from `@ref0/workspace`, and `vp staged`'s, which the
 // pre-commit hook runs: `vp fmt` on the staged files.
@@ -60,10 +68,5 @@ export default defineConfig({
   // fix would refuse commits. A commit of only files fmt ignores, such as `.agents/`'s, has nothing
   // to format, and passes.
   staged: { '*': 'vp fmt --no-error-on-unmatched-pattern' },
-  // Vitest runs the site's tests alone, `pnpm exec vp test run` from the root. The skills', the
-  // scorer's and the scripts' tests are `node --test`'s, which `scripts/check.ts` runs.
-  test: {
-    include: ['apps/**/*.test.ts'],
-    exclude: [...defaultExclude, '**/dist/**', '**/.cloudflare/**'],
-  },
+  test,
 });
